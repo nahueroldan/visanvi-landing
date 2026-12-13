@@ -39,8 +39,8 @@ export function toGalleryItem(row: Row): GalleryItemData | null {
   if (!r.success) return null;
   const m = r.data;
   return {
-    id: m.id, type: m.type, category: m.category, src: m.src, poster: nullToUndef(m.poster),
-    alt: m.alt_es, caption: nullToUndef(m.caption), order: m.order, mock: false,
+    id: m.id, type: m.type, category: m.category, src: m.src, thumb: nullToUndef(m.thumb_src), poster: nullToUndef(m.poster),
+    width: nullToUndef(m.width), height: nullToUndef(m.height), alt: m.alt_es, caption: nullToUndef(m.caption), order: m.order, mock: false,
   };
 }
 

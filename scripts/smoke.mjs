@@ -1,5 +1,7 @@
 // Smoke test del build: corre después de `npm run build` y revisa dist/.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const errors = [];
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -15,6 +17,20 @@ const strict = process.env.SITE_STRICT === '1';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const pages = ['es/index.html', 'es/privacidad/index.html'];
+
+// Accesibilidad y estabilidad de TODO el HTML público (no solo las páginas de arriba): cada <img> con alt (vacío solo
+// si es decorativa) y con width y height (sin saltos de diseño), y cada <video> con controls.
+const htmlFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? htmlFiles(join(dir, e.name)) : e.name.endsWith('.html') ? [join(dir, e.name)] : []));
+const rootDir = fileURLToPath(new URL(`../${root}/`, import.meta.url));
+for (const path of existsSync(rootDir) ? htmlFiles(rootDir) : []) {
+  const file = path.slice(rootDir.length);
+  const html = readFileSync(path, 'utf8');
+  for (const m of html.matchAll(/<img\b[^>]*>/g)) {
+    check(/\salt=/.test(m[0]), `${file}: <img> sin alt: ${m[0].slice(0, 80)}`);
+    check(/\swidth="\d+"/.test(m[0]) && /\sheight="\d+"/.test(m[0]), `${file}: <img> sin width o height: ${m[0].slice(0, 80)}`);
+  }
+  for (const m of html.matchAll(/<video\b[^>]*>/g)) check(/\scontrols[\s>=]/.test(m[0]), `${file}: <video> sin controls: ${m[0].slice(0, 80)}`);
+}
 
 for (const f of ['404.html', 'index.html', 'robots.txt', 'sitemap-index.xml', 'og.png', 'favicon.svg', 'favicon.ico', 'logo.webp']) {
   check(has(f), `falta ${root}/${f}`);
@@ -36,8 +52,6 @@ for (const file of pages) {
   check(html.includes('class="skip-link"'), `${file}: sin skip link`);
   check(!/\{\{|undefined|\[object Object\]/.test(html), `${file}: texto roto o placeholder`);
   check(!/Tu Marca|consultor[ií]a|mailto:|linkedin/i.test(html), `${file}: rastro de la plantilla, email o LinkedIn`);
-  // Todas las imágenes tienen alt (puede ser vacío solo si es decorativa)
-  for (const m of html.matchAll(/<img\b[^>]*>/g)) check(/\salt=/.test(m[0]), `${file}: <img> sin alt: ${m[0].slice(0, 80)}`);
   if (strict) check(!html.includes('example.com'), `${file}: contiene example.com`);
 }
 
