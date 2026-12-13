@@ -7,15 +7,17 @@ const site = json('src/content/site/es.json');
 const events = json('src/content/data/events.json');
 const gallery = json('src/content/data/gallery.json');
 const check = (cond, msg) => { if (!cond) errors.push(msg); };
-const has = (p) => existsSync(new URL(`../dist/${p}`, import.meta.url));
-const read = (p) => readFileSync(new URL(`../dist/${p}`, import.meta.url), 'utf8');
+// Con rutas SSR (/admin, /api) Astro separa la salida en dist/client (estático) y dist/server.
+const root = existsSync(new URL('../dist/client/', import.meta.url)) ? 'dist/client' : 'dist';
+const has = (p) => existsSync(new URL(`../${root}/${p}`, import.meta.url));
+const read = (p) => readFileSync(new URL(`../${root}/${p}`, import.meta.url), 'utf8');
 const strict = process.env.SITE_STRICT === '1';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const pages = ['es/index.html', 'es/privacidad/index.html'];
 
 for (const f of ['404.html', 'index.html', 'robots.txt', 'sitemap-index.xml', 'og.png', 'favicon.svg', 'favicon.ico', 'logo.webp']) {
-  check(has(f), `falta dist/${f}`);
+  check(has(f), `falta ${root}/${f}`);
 }
 // Solo español: no debe existir ninguna ruta en inglés
 check(!has('en/index.html') && !has('en'), 'dist/en no debería existir (sitio solo en español)');
@@ -106,8 +108,12 @@ if (strict) {
 
 // robots y sitemap
 check(read('robots.txt').includes('Sitemap:'), 'robots.txt sin Sitemap');
+check(/^Disallow: \/admin$/m.test(read('robots.txt')) && /^Disallow: \/api$/m.test(read('robots.txt')), 'robots.txt: faltan Disallow de /admin y /api');
+// El panel no es estático: no debe haber HTML de /admin ni de /api en la salida pública
+check(!has('admin') && !has('api'), 'el build estático no debe contener /admin ni /api');
 const sm = has('sitemap-0.xml') ? read('sitemap-0.xml') : '';
 check(sm.includes('/es/') && !sm.includes('/en/'), 'sitemap-0.xml: debe listar /es/ y ninguna ruta /en/');
+check(!/\/(admin|api)(\/|<)/.test(sm), 'sitemap-0.xml: no debe listar /admin ni /api');
 check(!/hreflang|xhtml:link/.test(sm), 'sitemap-0.xml: no debe tener alternos de idioma');
 
 if (errors.length) {

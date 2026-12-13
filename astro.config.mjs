@@ -21,12 +21,12 @@ if (site.includes('example.com')) {
 // https://astro.build/config
 export default defineConfig({
   site,
-  // Estático por defecto; solo /admin/** y /api/** (etapa 2) llevarán `prerender = false`.
+  // Estático por defecto; solo /admin/** y /api/** llevan `prerender = false`.
   adapter: vercel(),
   integrations: [
     icon(),
     // "/" es solo un redirect a /es/
-    sitemap({ filter: (page) => new URL(page).pathname !== '/' }),
+    sitemap({ filter: (page) => { const p = new URL(page).pathname; return p !== '/' && !/^\/(admin|api)(\/|$)/.test(p); } }),
   ],
   vite: { plugins: [tailwindcss()] },
 });
