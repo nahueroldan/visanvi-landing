@@ -1,5 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { getViteConfig } from 'astro/config';
 
-export default defineConfig({
-  test: { include: ['tests/**/*.test.ts'] },
-});
+// getViteConfig carga el plugin de Astro: permite renderizar componentes .astro con el Container API en los tests.
+export default getViteConfig({ test: { include: ['tests/**/*.test.ts'] } } as never);

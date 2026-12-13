@@ -57,6 +57,18 @@ Diseño del `architect`. Las dueñas y el desarrollador (3 admins, identificados
 - **Auditoría:** `login`, `login_denied` (sin email, solo el motivo), `logout`, `revoke_all_sessions`, `session_cut`.
 - **Pendiente para PRs siguientes:** CSP y demás headers (PR 7), tokens de subida y publicar con su rate limit.
 
+## Notas de implementación (PR 3: CRUD de eventos)
+
+- **Sin migración 002:** `events`, `audit_log` y `site_state` de la 001 alcanzan.
+- **Ids:** los eventos usan `text` (no uuid ni entero): el servidor genera el id como slug del título más 6 hex aleatorios (`taller-de-macetas-a1b2c3`). Los ids de ruta se validan con `^[a-z0-9-]{1,80}$` (`parseEventId`); cualquier otra cosa (`%2f`, `%25`, `..`, mayúsculas, vacío, largo) da 404 sin tocar la base. Las evasiones además ya las corta el middleware con 400.
+- **Atomicidad:** `src/lib/events-repo.ts` hace cada mutación en UNA sentencia con CTE (`UPDATE ... RETURNING` + `INSERT INTO audit_log` + `UPDATE site_state SET dirty = true`). El driver HTTP de Neon no tiene transacciones entre consultas, y así los tres cambios ocurren o ninguno. Si el evento no existe (o ya está en la papelera) no se escribe auditoría ni se marca `dirty`.
+- **Estados:** crear y editar aceptan `draft` o `published`; `deleted` solo se alcanza con "A la papelera" (soft delete, `deleted_at`) y se sale con "Restaurar", que devuelve el evento como borrador. Un evento borrado no se edita ni cambia de estado.
+- **Formularios sin JS:** todos son `POST` clásicos con redirect 303. Con errores de validación el endpoint guarda `{errores, valores}` en una cookie de un solo uso (`__Host-flash`, HttpOnly, 2 min) y redirige al formulario, que responde 422 con el resumen de errores (con `autofocus`), cada campo con `aria-invalid` y `aria-describedby` (ayuda y error) y los valores conservados. Si la descripción no entra en la cookie (4 KB) se omite al volver a mostrar. El texto de los mensajes de resultado sale de una lista fija (`?ok=clave`); la URL nunca aporta texto.
+- **Validación (`src/lib/event-form.ts`):** título 120, lugar 160, descripción 2000, mensaje de WhatsApp 300 y link 500 caracteres; fin estrictamente posterior al inicio; link de reserva solo `https://`; se rechaza el carácter NUL. El repositorio vuelve a validar (`assertEventInput` y `dbEventSchema`) antes de escribir.
+- **Escape:** las descripciones y todos los textos se renderizan como texto (Astro escapa); nunca se usa `set:html`. Hay tests que renderizan las páginas con el Container API de Astro (`vitest.config.ts` usa `getViteConfig` para eso).
+- **Rutas:** páginas `/admin/eventos`, `/admin/eventos/nuevo`, `/admin/eventos/[id]`; endpoints `POST /api/admin/eventos` y `POST /api/admin/eventos/[id]/{editar,estado,borrar,restaurar}`. El guard los cubre sin cambios (todo bajo `/admin` y `/api`).
+- **CSS:** el panel usa clases `adm-*` en un `<style is:global>` de `AdminLayout.astro` (solo se carga en las páginas del panel) y las clases ya existentes (`btn`, `paper`, `chip`). Tailwind escanea todo el repositorio, incluidos tests y docs: una palabra suelta que coincida con una utilidad agrega CSS a la hoja compartida y cambia el hash en el HTML público. Se verifica con `diff -r` de `dist/client` contra un build de `main`.
+
 ## Plan de PRs (cada uno con typecheck, test, build y smoke en verde)
 
 1. **Base:** adapter, `schemas`, `db.ts` (interfaz `query(text, params)`), `db/migrations/001_init.sql`, `scripts/migrate.mjs`, loader con fallback a fixtures, `.env.example`. Tests de esquemas, del loader y de las migraciones sobre PGlite. Criterio: con fixtures, el HTML de `dist/` es equivalente al anterior.
