@@ -28,7 +28,7 @@ async function run(path: string, o: { method?: string; origin?: string | null; t
 describe('rutas protegidas', () => {
   it('las rutas públicas retornan de inmediato sin tocar base, cookies ni cabeceras', async () => {
     for (const p of ['/', '/es/', '/es/privacidad', '/404', '/og.png', '/_astro/x.css', '/robots.txt', '/administracion', '/apiary', '/es/admin']) {
-      const { response, next } = await run(p, { db: null });
+      const { response, next } = await run(p, { db: null, pattern: p === '/es/' ? '/es' : p });
       expect(next).toHaveBeenCalledOnce();
       expect(response.headers.get('Cache-Control')).toBeNull();
     }
@@ -131,6 +131,27 @@ describe('bypass por rutas codificadas con rutas dinámicas reales', () => {
     expect((await run('/api/admin/events/abc-1', { token: s.token, pattern: '/api/admin/events/[id]' })).next).toHaveBeenCalledOnce();
     expect((await run('/api/admin/events/abc-1', { pattern: '/api/admin/events/[id]' })).response.status).toBe(401);
     expect((await run('/admin/eventos/nuevo', { pattern: '/admin/[...slug]' })).response.status).toBe(302);
+  });
+
+  it('imita a Astro: url.pathname decodificado, request.url crudo con %5C y routePattern dinámico: 400', async () => {
+    const make = (pattern: string | undefined) => {
+      const url = new URL(`${ORIGIN}/api/auth/login`); // lo que deja Astro tras decodeURI
+      const request = new Request(`${ORIGIN}/api/admin/events/x%5C..%5C..%5Cauth%5Clogin`);
+      const ctx: GuardContext = { request, url, routePattern: pattern, cookies: fakeJar().jar, locals: {} };
+      const next = vi.fn(async () => new Response('ok'));
+      return { ctx, next };
+    };
+    for (const pattern of ['/api/admin/events/[id]', '/es', '/404', undefined]) {
+      const { ctx, next } = make(pattern);
+      const res = await guard(ctx, { db: t.db, env, now: () => now }, next);
+      expect([pattern, res.status]).toEqual([pattern, 400]);
+      expect(next).not.toHaveBeenCalled();
+    }
+  });
+
+  it('sin routePattern todo se trata como protegido', async () => {
+    expect(isGuardedPath('/es/', undefined)).toBe(true);
+    expect((await run('/es/')).next).not.toHaveBeenCalled();
   });
 
   it('solo es pública la ruta cuyo patrón enrutado es exactamente el de login', async () => {

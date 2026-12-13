@@ -65,8 +65,10 @@ export const hasEvasionTraces = (pathname: string): boolean => /%2f|%5c|%25|%2e|
  * Astro enrutó a un patrón fuera de /admin y /api, Y cuyas vistas de la ruta cruda (cruda, decodeURI como
  * Astro, y decodificación agresiva) tampoco caen bajo /admin o /api.
  */
-export function isGuardedPath(pathname: string, routePattern?: string): boolean {
-  return (routePattern !== undefined && underPanel(routePattern.toLowerCase())) || guardedByPath(pathname);
+export function isGuardedPath(pathname: string, routePattern?: string, rawPathname: string = pathname): boolean {
+  // Sin patrón enrutado no se puede clasificar con certeza: protegida.
+  if (routePattern === undefined) return true;
+  return underPanel(routePattern.toLowerCase()) || guardedByPath(pathname) || guardedByPath(rawPathname);
 }
 
 function guardedByPath(pathname: string): boolean {
@@ -88,13 +90,24 @@ const HEADERS = {
   'Content-Security-Policy': "frame-ancestors 'none'",
 };
 
+function rawPathname(ctx: GuardContext): string {
+  try {
+    return new URL(ctx.request.url).pathname;
+  } catch {
+    return ctx.url.pathname;
+  }
+}
+
 export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Promise<Response>): Promise<Response> {
-  if (!isGuardedPath(ctx.url.pathname, ctx.routePattern)) return next();
+  // Astro entrega `url.pathname` ya decodificado con decodeURI: la ruta cruda está en `request.url`.
+  const rawPath = rawPathname(ctx);
+  if (!isGuardedPath(ctx.url.pathname, ctx.routePattern, rawPath)) return next();
 
   const now = (deps.now ?? (() => new Date()))();
   const done = (res: Response) => withHeaders(res, HEADERS);
   // Defensa en profundidad: nada de separadores, puntos ni doble codificación bajo /admin y /api.
-  if (hasEvasionTraces(ctx.url.pathname)) return done(json(400, { error: 'bad_request' }));
+  // Se revisan las dos vistas; funciona aunque se ignore el routePattern.
+  if (hasEvasionTraces(ctx.url.pathname) || hasEvasionTraces(rawPath)) return done(json(400, { error: 'bad_request' }));
 
   const p = normalizePath(ctx.url.pathname);
   const isApi = (ctx.routePattern !== undefined && under(ctx.routePattern.toLowerCase(), '/api')) || p === null || under(p, '/api') || under(astroView(ctx.url.pathname) ?? '/api', '/api');

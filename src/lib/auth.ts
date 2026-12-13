@@ -43,8 +43,11 @@ export function authConfig(env: Env): AuthConfig | null {
   const clientId = env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret || !env.DATABASE_URL) return null;
-  const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL_ENV);
-  const rateLimitSecret = env.RATE_LIMIT_SECRET?.trim() || (production ? '' : DEV_RATE_LIMIT_SECRET);
+  // El secreto por defecto solo se usa en `astro dev` explícito (DEV) y sin ninguna señal de producción.
+  const flag = (v: unknown) => v === true || v === 'true' || v === '1';
+  const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL_ENV) || flag(env.PROD);
+  const explicitDev = flag(env.DEV) && !production;
+  const rateLimitSecret = env.RATE_LIMIT_SECRET?.trim() || (explicitDev ? DEV_RATE_LIMIT_SECRET : '');
   if (!rateLimitSecret) return null;
   return { clientId, clientSecret, rateLimitSecret };
 }

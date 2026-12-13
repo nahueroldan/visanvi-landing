@@ -10,7 +10,7 @@ afterAll(async () => { await t.pg.close(); });
 beforeEach(async () => { await t.pg.exec('TRUNCATE sessions, rate_limits, audit_log'); });
 
 const now = new Date('2026-12-13T12:00:00Z');
-const env = { GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_CLIENT_SECRET: 's', DATABASE_URL: 'postgres://x', ADMIN_EMAILS: ' Ana@Example.com , vivi@example.com ,' };
+const env = { DEV: 'true', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_CLIENT_SECRET: 's', DATABASE_URL: 'postgres://x', ADMIN_EMAILS: ' Ana@Example.com , vivi@example.com ,' };
 const state = 'S'.repeat(22);
 const verifier = 'V'.repeat(43);
 const cookie = packOauthCookie(state, verifier);
@@ -145,6 +145,14 @@ describe('callback (completeLogin)', () => {
     expect(await login({ env: { ...env, VERCEL_ENV: 'preview' } })).toMatchObject({ ok: false, status: 503 });
     expect(await login({ env: { ...env, NODE_ENV: 'production', RATE_LIMIT_SECRET: 'x'.repeat(32) } })).toMatchObject({ ok: true });
     expect(await login({ env })).toMatchObject({ ok: true });
+  });
+
+  it('sin NODE_ENV ni VERCEL_ENV pero con PROD y sin secreto: 503; sin DEV explícito tampoco hay secreto por defecto', async () => {
+    const { DEV: _dev, ...noDev } = env;
+    expect(await login({ env: { ...noDev, PROD: 'true' } })).toMatchObject({ ok: false, status: 503 });
+    expect(await login({ env: { ...env, PROD: 'true' } })).toMatchObject({ ok: false, status: 503 });
+    expect(await login({ env: noDev })).toMatchObject({ ok: false, status: 503 });
+    expect(await login({ env: { ...noDev, PROD: 'true', RATE_LIMIT_SECRET: 'x'.repeat(32) } })).toMatchObject({ ok: true });
   });
 
   it('login_denied no se escribe más de 5 veces por minuto por IP (el 403 sigue igual)', async () => {
