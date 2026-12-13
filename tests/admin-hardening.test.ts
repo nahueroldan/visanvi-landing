@@ -8,6 +8,8 @@ vi.mock('../src/lib/db', () => ({ getDb: async () => h.db }));
 
 import Confirm from '../src/pages/admin/sesiones/cerrar-todas.astro';
 import Index from '../src/pages/admin/index.astro';
+import Gallery from '../src/pages/admin/galeria/index.astro';
+import { readFileSync } from 'node:fs';
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeAll(async () => { t = await createTestDb(); h.db = t.db; });
@@ -58,5 +60,27 @@ describe('/admin: limpieza automática', () => {
     expect(html).toContain('2 sesiones vencidas');
     expect(html).toContain('falló el aviso de publicación');
     expect(html).toContain('role="alert"');
+  });
+});
+
+describe('accesibilidad del panel', () => {
+  it('las miniaturas de la galería llevan el alt real solo si hay título; sin título el texto ya está al lado (alt vacío, sin duplicar)', async () => {
+    await t.pg.exec(`TRUNCATE media;
+      INSERT INTO media (id, type, category, src, thumb_src, alt_es, caption, status) VALUES
+      ('con-titulo','image','macetas','https://abc.public.blob.vercel-storage.com/media/img/a.webp','https://abc.public.blob.vercel-storage.com/media/thumb/a.webp','Maceta rosa con hojas pintadas','Maceta rosa','published'),
+      ('sin-titulo','image','macetas','https://abc.public.blob.vercel-storage.com/media/img/b.webp','https://abc.public.blob.vercel-storage.com/media/thumb/b.webp','Kokedama colgado en una ventana','','published')`);
+    const { html } = await render(Gallery as never, '/admin/galeria');
+    const imgs = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
+    expect(imgs).toHaveLength(2);
+    for (const i of imgs) expect(i).toMatch(/ alt(=|\s|>)/); // el atributo nunca falta
+    expect(imgs.some((i) => i.includes('alt="Maceta rosa con hojas pintadas"'))).toBe(true);
+    // Astro escribe el alt vacío como atributo sin valor (`alt`), equivalente a alt=""
+    expect(imgs.some((i) => / alt( |>)/.test(i))).toBe(true);
+  });
+
+  it('los links del resumen de errores miden al menos 44 px de alto (objetivo táctil)', () => {
+    const css = readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.adm-summary a \{[^}]*min-height: 44px/);
+    expect(css).toMatch(/\.adm-nav a \{[^}]*min-height: 44px/);
   });
 });
