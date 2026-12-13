@@ -179,7 +179,7 @@ export async function purgeAll(db: Db, now: Date, opts: PurgeOptions = {}): Prom
     result.blob_errors += o.errors;
     if (o.skipped === 'too_many' || o.skipped === 'empty_media') result.orphans_skipped = o.skipped;
     if (o.skipped === 'too_many') {
-      result.blob_errors++;
+      // La guarda funcionó: no es un fallo del store, así que no suma a blob_errors (queda en orphans_skipped y en audit_log).
       await audit(db, { actor: 'cron', action: 'purge_orphans_skipped', entity: 'media', detail: { reason: 'too_many_orphans', orphans: o.orphans, listed: o.listed } });
     }
   } catch (e) {

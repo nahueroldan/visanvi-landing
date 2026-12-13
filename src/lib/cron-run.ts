@@ -40,7 +40,7 @@ const PUBLISH_TEXT: Record<string, { text: string; error: boolean }> = {
 
 const ORPHAN_SKIP_TEXT: Record<string, { text: string; error: boolean }> = {
   empty_media: { text: 'Archivos sueltos: no se borró nada porque la galería está vacía (medida de seguridad).', error: false },
-  too_many: { text: 'Archivos sueltos: no se borró nada porque habría borrado más de la mitad de los archivos (medida de seguridad). Avisale al desarrollador.', error: true },
+  too_many: { text: 'Archivos sueltos: no se borró nada porque habría borrado más de la mitad de los archivos (medida de seguridad, no es un fallo). Si tarda varios días, revisalo con el desarrollador.', error: false },
 };
 
 export interface CronSummary {

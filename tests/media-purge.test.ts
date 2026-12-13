@@ -179,11 +179,11 @@ describe('purgeAll con store', () => {
     expect(await purgeAll(t.db, now, { store: on.store, orphans: true })).toMatchObject({ media: 1, orphan_blobs: 2, blob_errors: 0 });
   });
 
-  it('guarda (c): audita el motivo y suma a blob_errors, sin borrar huérfanos', async () => {
+  it('guarda (c): audita el motivo y NO suma a blob_errors (no es un fallo), sin borrar huérfanos', async () => {
     await row('viva');
     const f = fakeStore({ ...files('viva', ago(60 * D)), 'media/img/h1.webp': { ...IMG, uploadedAt: ago(30 * D) }, 'media/img/h2.webp': { ...IMG, uploadedAt: ago(30 * D) }, 'media/img/h3.webp': { ...IMG, uploadedAt: ago(30 * D) } });
     const r = await purgeAll(t.db, now, { store: f.store, orphans: true });
-    expect(r).toMatchObject({ orphan_blobs: 0, blob_errors: 1 });
+    expect(r).toMatchObject({ orphan_blobs: 0, blob_errors: 0, orphans_skipped: 'too_many' });
     expect(f.map.size).toBe(5);
     const [a] = await t.db.query<{ action: string; actor: string; detail: { reason: string; orphans: number; listed: number } }>('SELECT action, actor, detail FROM audit_log');
     expect(a).toMatchObject({ action: 'purge_orphans_skipped', actor: 'cron', detail: { reason: 'too_many_orphans', orphans: 3, listed: 5 } });

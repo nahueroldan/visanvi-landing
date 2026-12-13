@@ -47,10 +47,13 @@ describe('resumen de la última corrida', () => {
       'La limpieza falló y no se borró nada. Avisale al desarrollador.',
       'No se pudo reconstruir el sitio: falló el aviso de publicación a Vercel.',
     ]);
-    const s = summarizeCronRun(run({ blob_errors: 2, orphans_skipped: 'too_many' }, 'not_configured'), at);
-    expect(s.problems).toHaveLength(3);
+    const s = summarizeCronRun(run({ blob_errors: 2 }, 'not_configured'), at);
+    expect(s.problems).toHaveLength(2);
     expect(s.problems.join(' ')).toMatch(/2 archivos o lotes/);
-    expect(s.problems.join(' ')).toMatch(/más de la mitad/);
+    // La guarda de huérfanos que frena la purga no es un fallo: va como nota, sin errores del store
+    const g = summarizeCronRun(run({ orphans_skipped: 'too_many' }), at);
+    expect(g.problems).toEqual([]);
+    expect(g.notes.join(' ')).toMatch(/más de la mitad/);
     expect(summarizeCronRun(run({ orphans_skipped: 'empty_media' }), at)).toMatchObject({ problems: [], notes: [expect.stringMatching(/galería está vacía/), 'El sitio se reconstruyó.'] });
   });
 
