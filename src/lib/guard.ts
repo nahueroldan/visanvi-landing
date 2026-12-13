@@ -83,6 +83,17 @@ export function isPublicAuthPath(pathname: string, routePattern?: string): boole
   return PUBLIC_AUTH_PATHS.includes(pathname.replace(/\/+$/, ''));
 }
 
+/**
+ * Única ruta bajo /api que atiende sin sesión además del login: el cron diario de Vercel, que se autentica con
+ * su propio secreto (`Authorization: Bearer ${CRON_SECRET}`, verificado en el endpoint). La coincidencia es
+ * exacta: método GET, patrón enrutado por Astro, `url.pathname` y ruta cruda idénticos a `/api/cron/daily`
+ * (sin barra final, mayúsculas, codificaciones ni segmentos extra). Cualquier variante sigue exigiendo sesión.
+ */
+export const CRON_PATH = '/api/cron/daily';
+export function isCronPath(method: string, pathname: string, rawPath: string, routePattern?: string): boolean {
+  return method === 'GET' && routePattern === CRON_PATH && pathname === CRON_PATH && rawPath === CRON_PATH;
+}
+
 const HEADERS = {
   'Cache-Control': 'no-store',
   'X-Robots-Tag': 'noindex',
@@ -115,6 +126,8 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
 
   if (!isSameOrigin(ctx.request, ctx.url)) return done(json(403, { error: 'forbidden' }));
   if (isPublicAuthPath(ctx.url.pathname, ctx.routePattern)) return done(await next());
+  // El cron no lleva sesión: el endpoint exige CRON_SECRET (y responde 503 si no está configurado).
+  if (isCronPath(ctx.request.method, ctx.url.pathname, rawPath, ctx.routePattern)) return done(await next());
 
   const unauthorized = () =>
     isApi
