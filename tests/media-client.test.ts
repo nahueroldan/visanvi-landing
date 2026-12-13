@@ -95,7 +95,7 @@ describe('uploadPrepared', () => {
       type: 'image', width: 1600, height: 1200,
       files: { src: { blob: blob('image/webp', 100), mime: 'image/webp', kind: 'img' }, thumb_src: { blob: blob('image/webp', 10), mime: 'image/webp', kind: 'thumb' }, poster: undefined },
     };
-    const upload = vi.fn(async (pathname: string) => ({ url: `https://s.example/${pathname}-xyz` }));
+    const upload = vi.fn(async (pathname: string, _body: Blob, _o: { contentType: string; clientPayload: string }) => ({ url: `https://s.example/${pathname}-xyz` }));
     const out = await uploadPrepared(prepared, upload, () => new Uint8Array(9));
     expect(upload).toHaveBeenCalledTimes(2);
     expect(upload.mock.calls[0]![0]).toMatch(/^media\/img\/0{18}\.webp$/);
@@ -110,11 +110,11 @@ describe('uploadPrepared', () => {
       type: 'video', width: 1280, height: 720,
       files: { src: { blob: blob('video/mp4', 500), mime: 'video/mp4', kind: 'video' }, thumb_src: undefined, poster: { blob: blob('image/webp', 20), mime: 'image/webp', kind: 'poster' } },
     };
-    const ok = vi.fn(async (p: string) => ({ url: `https://s.example/${p}` }));
+    const ok = vi.fn(async (p: string, _b: Blob, _o: { contentType: string; clientPayload: string }) => ({ url: `https://s.example/${p}` }));
     const out = await uploadPrepared(prepared, ok);
     expect(out.src).toContain('media/video/');
     expect(out.poster).toContain('media/poster/');
-    const failing = vi.fn(async () => { throw new Error('red caída'); });
+    const failing = vi.fn(async (_p: string, _b: Blob, _o: { contentType: string; clientPayload: string }): Promise<{ url: string }> => { throw new Error('red caída'); });
     await expect(uploadPrepared(prepared, failing)).rejects.toThrow('red caída');
     expect(failing).toHaveBeenCalledTimes(1);
   });
