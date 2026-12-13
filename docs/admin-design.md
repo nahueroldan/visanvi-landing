@@ -34,6 +34,15 @@ Diseño del `architect`. Las dueñas y el desarrollador (3 admins, identificados
 - **Accesibilidad:** `alt_es` obligatorio (5 a 200 caracteres) en el esquema, la API (422), el formulario y el loader (descarta filas inválidas con `console.warn`). El smoke falla si algún `<img>` de `dist/` no tiene alt o falta `width`/`height`. Videos con `controls`, `preload="none"`, sin autoplay, con poster.
 - Las descripciones se renderizan como texto plano escapado; el link de reserva es solo `https`.
 
+## Notas de implementación (PR 1)
+
+- **Adapter en Astro 7:** `@astrojs/vercel` 12 acepta la salida estática por defecto de Astro y respeta `export const prerender = false` por ruta, así que el supuesto del diseño se cumple sin cambios. Con el adapter sin rutas dinámicas, `dist/` queda igual y además se genera `.vercel/output/` (ya ignorado).
+- **Driver:** `@neondatabase/serverless` por HTTP para consultas sueltas (loader y runtime). Los tests no lo usan: PGlite implementa la misma interfaz `Db` (`tests/helpers/pglite.ts`). `scripts/migrate.mjs` usa el `Pool` por WebSocket (el HTTP no admite varias sentencias por mensaje) con el `WebSocket` global de Node 22.
+- **Nombres:** la base usa `start_time`, `end_time`, `whatsapp_message`, `alt_es` y `sort_order`; el loader los traduce a la forma actual de las colecciones (`time`, `whatsappMessage`, `alt`, `order`), que no cambia.
+- **Esquema de fechas:** el esquema de eventos aceptaba `2026-02-31` (JS lo normaliza); ahora lo rechaza.
+- **Rol de solo lectura:** se crea a mano en Neon con el nombre `visanvi_ro`; la migración le da `SELECT` sobre las vistas si existe. Las vistas corren con permisos de su dueño, por lo que el rol no necesita acceso a las tablas.
+- **Producción:** con `VERCEL_ENV=production` el build falla sin `DATABASE_URL_RO`. Antes de mergear este PR a `main`, configurar la base en Vercel o el deploy de producción fallará (el anterior se mantiene).
+
 ## Plan de PRs (cada uno con typecheck, test, build y smoke en verde)
 
 1. **Base:** adapter, `schemas`, `db.ts` (interfaz `query(text, params)`), `db/migrations/001_init.sql`, `scripts/migrate.mjs`, loader con fallback a fixtures, `.env.example`. Tests de esquemas, del loader y de las migraciones sobre PGlite. Criterio: con fixtures, el HTML de `dist/` es equivalente al anterior.

@@ -24,3 +24,6 @@ pnpm-debug.log*
 .idea/
 .vercel
 .env*
+
+# plantilla de variables (sin valores reales)
+!.env.example
