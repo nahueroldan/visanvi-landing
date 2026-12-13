@@ -1,23 +1,24 @@
 import type { APIRoute } from 'astro';
-import { adminContext, readForm, see } from '../../../../lib/admin-http';
+import { adminPost, readForm, see } from '../../../../lib/admin-http';
 import { createEvent } from '../../../../lib/events-repo';
-import { parseEventForm } from '../../../../lib/event-form';
+import { isFormToken, parseEventForm } from '../../../../lib/event-form';
 import { setFlash } from '../../../../lib/flash';
-import { json } from '../../../../lib/http';
+import { problem } from '../../../../lib/http';
 
 export const prerender = false;
 
 // Crear evento. El middleware ya exigió sesión, Origin y rate limit.
-export const POST: APIRoute = async ({ request, locals, cookies, url }) => {
-  const c = await adminContext(locals);
-  if (c instanceof Response) return c;
+// El formulario trae un token de un solo uso (`form_token`): un doble clic o un reenvío no crea dos eventos.
+export const POST: APIRoute = adminPost(async ({ request, db, email, cookies, url }) => {
   const form = await readForm(request);
-  if (!form) return json(400, { error: 'bad_request' });
+  const token = form?.get('form_token');
+  if (!form || !isFormToken(token)) return problem(request, 400);
   const parsed = parseEventForm(form);
   if (!parsed.ok) {
     setFlash(cookies, url, { form: 'nuevo', errors: parsed.errors as Record<string, string>, values: parsed.values });
     return see('/admin/eventos/nuevo');
   }
-  await createEvent(c.db, c.email, parsed.value);
-  return see('/admin/eventos?ok=creado');
-};
+  const id = await createEvent(db, email, parsed.value, token);
+  if (id === null) return see('/admin/eventos?ok=duplicado');
+  return see(`/admin/eventos?ok=${parsed.value.status === 'published' ? 'creado_publicado' : 'creado_borrador'}`);
+});

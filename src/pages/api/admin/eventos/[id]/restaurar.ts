@@ -1,15 +1,14 @@
 import type { APIRoute } from 'astro';
-import { adminContext, notFound, see } from '../../../../../lib/admin-http';
+import { adminPost, see } from '../../../../../lib/admin-http';
 import { restoreEvent } from '../../../../../lib/events-repo';
 import { parseEventId } from '../../../../../lib/event-form';
+import { problem } from '../../../../../lib/http';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ params, locals }) => {
+export const POST: APIRoute = adminPost(async ({ request, params, db, email }) => {
   const id = parseEventId(params.id);
-  if (!id) return notFound();
-  const c = await adminContext(locals);
-  if (c instanceof Response) return c;
-  const found = await restoreEvent(c.db, c.email, id);
+  if (!id) return problem(request, 404);
+  const found = await restoreEvent(db, email, id);
   return see(found ? '/admin/eventos?ok=restaurado' : '/admin/eventos?ok=noexiste');
-};
+});
