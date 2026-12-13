@@ -4,7 +4,7 @@ import { authConfig, completeLogin, oauthCookieName, redirectUri } from '../../.
 import { getDb } from '../../../lib/db';
 import { errorPage } from '../../../lib/http';
 import { serverEnv } from '../../../lib/server-env';
-import { setSessionCookie } from '../../../lib/session';
+import { isLoopbackHttp, setSessionCookie } from '../../../lib/session';
 
 export const prerender = false;
 
@@ -18,7 +18,7 @@ export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) =
 
   const cookieName = oauthCookieName(url);
   const oauthCookie = cookies.get(cookieName)?.value;
-  cookies.delete(cookieName, { path: '/' }); // de un solo uso
+  cookies.delete(cookieName, { path: '/', secure: !isLoopbackHttp(url), httpOnly: true, sameSite: 'lax' }); // de un solo uso
 
   const now = new Date();
   const google = new Google(cfg.clientId, cfg.clientSecret, redirectUri(url));

@@ -108,8 +108,12 @@ describe('cookie de sesión', () => {
   });
 
   it('se borra con los mismos atributos', () => {
-    const { jar, deleted } = fakeJar({ '__Host-session': 'x' });
+    const { jar, deleted, deletes } = fakeJar({ '__Host-session': 'x' });
     clearSessionCookie(jar, prod);
     expect(deleted).toEqual(['__Host-session']);
+    expect(deletes[0]!.options).toEqual({ path: '/', secure: true, httpOnly: true, sameSite: 'lax' });
+    const local = fakeJar({ session: 'x' });
+    clearSessionCookie(local.jar, dev);
+    expect(local.deletes[0]).toEqual({ name: 'session', options: { path: '/', secure: false, httpOnly: true, sameSite: 'lax' } });
   });
 });

@@ -5,12 +5,13 @@ export function fakeJar(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
   const sets: { name: string; value: string; options?: Record<string, unknown> }[] = [];
   const deleted: string[] = [];
+  const deletes: { name: string; options?: Record<string, unknown> }[] = [];
   const jar: CookieJar = {
     get: (name) => (values.has(name) ? { value: values.get(name)! } : undefined),
     set: (name, value, options) => { values.set(name, value); sets.push({ name, value, options }); },
-    delete: (name) => { values.delete(name); deleted.push(name); },
+    delete: (name, options) => { values.delete(name); deleted.push(name); deletes.push({ name, options }); },
   };
-  return { jar, sets, deleted, values };
+  return { jar, sets, deleted, deletes, values };
 }
 
 export const CLIENT_ID = 'client-123.apps.googleusercontent.com';
