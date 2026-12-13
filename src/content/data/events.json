@@ -1,0 +1,23 @@
+[
+  {
+    "id": "taller-kokedamas-navidad-2026",
+    "type": "taller",
+    "title": "Taller de Kokedamas\u00a0· Edición navideña",
+    "subtitle": "Cierre de talleres 2026",
+    "date": "2026-12-19",
+    "time": "18:30",
+    "place": "En el espacio de Carezza Cerámica, José C. Paz",
+    "description": "¡El último del año! Armás tu kokedama navideña y te la llevás a casa. Incluye todos los materiales, coffee break y sorteos.",
+    "mock": false
+  },
+  {
+    "id": "feria-de-ejemplo",
+    "type": "feria",
+    "title": "Feria de plantas y cerámica",
+    "date": "2027-03-20",
+    "time": "11:00",
+    "place": "Plaza del barrio, Zona Norte",
+    "description": "Pasá a conocernos, mirá las macetas pintadas a mano y charlemos de plantas.",
+    "mock": true
+  }
+]
