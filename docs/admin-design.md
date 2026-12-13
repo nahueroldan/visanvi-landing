@@ -43,6 +43,19 @@ Diseño del `architect`. Las dueñas y el desarrollador (3 admins, identificados
 - **Rol de solo lectura:** se crea a mano en Neon con el nombre `visanvi_ro`; la migración le da `SELECT` sobre las vistas si existe. Las vistas corren con permisos de su dueño, por lo que el rol no necesita acceso a las tablas.
 - **Producción:** con `VERCEL_ENV=production` el build falla sin `DATABASE_URL_RO`. Antes de mergear este PR a `main`, configurar la base en Vercel o el deploy de producción fallará (el anterior se mantiene).
 
+## Notas de implementación (PR 2: autenticación)
+
+- **Sin migración 002:** `sessions`, `rate_limits` y `audit_log` de la 001 ya tienen todo lo necesario (hash, `last_seen_at`, `expires_at`, `absolute_expires_at`, ventana y contador).
+- **Salida del build:** con rutas SSR, Astro separa la salida en `dist/client` (estático) y `dist/server`. El HTML público es byte a byte el mismo que en `main`; solo cambia `robots.txt` (`Disallow: /admin` y `/api`). `scripts/smoke.mjs` lee `dist/client` si existe. `/admin` usa solo clases Tailwind que ya estaban en la hoja compartida (si se agregan clases nuevas, cambia el hash del CSS, no el HTML).
+- **Módulos:** `src/lib/auth.ts` (allowlist, claims, `completeLogin`), `session.ts` (token, SHA-256, cookie), `ratelimit.ts`, `origin.ts`, `audit.ts`, `http.ts`, y `guard.ts` con la lógica del middleware sin imports de Astro (así se prueba con Vitest). `src/middleware.ts` solo la conecta.
+- **Rutas:** `GET /api/auth/login`, `GET /api/auth/callback`, `POST /api/auth/logout`, `POST /api/admin/sessions/revoke-all`, `/admin`. El destino tras el login es fijo (`/admin`): no hay parámetro de redirección.
+- **Cookies:** `__Host-session` y `__Host-oauth` (HttpOnly, Secure, SameSite=Lax, Path=/, sin Domain). Solo en `http://localhost`, `127.0.0.1` o `[::1]` se usan `session` y `oauth` sin Secure; un http en otro host sigue con Secure y `__Host-` (falla cerrado). La cookie de OAuth vale 10 min, es de un solo uso y lleva `state.verifier`.
+- **Callback:** rate limit por IP (hasheada) antes de cualquier otra cosa; compara `state` en tiempo constante; valida `iss`, `aud`, `exp`, `sub`, `email_verified === true`. Cuenta no verificada, fuera de la lista o con token inválido: el mismo 403 genérico y ninguna fila en `sessions`. `arctic` decodifica el id_token sin verificar la firma: se confía en que viene directo del endpoint de tokens de Google por TLS (flujo de código con PKCE).
+- **Middleware:** la ruta se normaliza (decodifica `%`, `//`, `..`, mayúsculas) antes de decidir si es `/admin` o `/api`, y una ruta que no se puede decodificar se trata como protegida. Orden: Origin (403) → rutas de login → sesión (401 o redirect) → allowlist → rate limit de mutaciones (429). Todas las respuestas bajo `/admin` y `/api` llevan `Cache-Control: no-store` y `X-Robots-Tag: noindex`.
+- **Sesión:** se desliza como máximo una vez cada 5 minutos (y entonces se renueva la cookie). Quitar un email de `ADMIN_EMAILS` borra todas sus sesiones en el siguiente request.
+- **Auditoría:** `login`, `login_denied` (sin email, solo el motivo), `logout`, `revoke_all_sessions`, `session_cut`.
+- **Pendiente para PRs siguientes:** CSP y demás headers (PR 7), tokens de subida y publicar con su rate limit.
+
 ## Plan de PRs (cada uno con typecheck, test, build y smoke en verde)
 
 1. **Base:** adapter, `schemas`, `db.ts` (interfaz `query(text, params)`), `db/migrations/001_init.sql`, `scripts/migrate.mjs`, loader con fallback a fixtures, `.env.example`. Tests de esquemas, del loader y de las migraciones sobre PGlite. Criterio: con fixtures, el HTML de `dist/` es equivalente al anterior.
