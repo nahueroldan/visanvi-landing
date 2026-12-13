@@ -1,0 +1,94 @@
+[
+  {
+    "id": "taller-mesa",
+    "type": "image",
+    "category": "taller",
+    "src": "/mock/taller-mesa.svg",
+    "alt": "Ilustración de ejemplo: una mesa de taller con tres kokedamas, dos macetas y luces cálidas",
+    "caption": "Armando kokedamas en el taller",
+    "order": 1,
+    "mock": true
+  },
+  {
+    "id": "maceta-terracota",
+    "type": "image",
+    "category": "macetas",
+    "src": "/mock/maceta-terracota.svg",
+    "alt": "Ilustración de ejemplo: maceta terracota pintada a mano con flores blancas y una planta de hojas verdes",
+    "caption": "Maceta terracota con flores pintadas",
+    "order": 2,
+    "mock": true
+  },
+  {
+    "id": "kokedama-verde",
+    "type": "image",
+    "category": "kokedamas",
+    "src": "/mock/kokedama-verde.svg",
+    "alt": "Ilustración de ejemplo: kokedama colgante, una bola de musgo con hojas verdes",
+    "caption": "Kokedama colgante",
+    "order": 3,
+    "mock": true
+  },
+  {
+    "id": "video-taller",
+    "type": "video",
+    "category": "taller",
+    "src": "/mock/video-taller.mp4",
+    "poster": "/mock/video-taller.svg",
+    "alt": "Video de ejemplo: dos kokedamas sobre una mesa de madera, en un taller",
+    "caption": "Así se arma una kokedama",
+    "order": 4,
+    "mock": true
+  },
+  {
+    "id": "maceta-rosa",
+    "type": "image",
+    "category": "macetas",
+    "src": "/mock/maceta-rosa.svg",
+    "alt": "Ilustración de ejemplo: maceta rosa con puntitos blancos y amarillos y una suculenta",
+    "caption": "Maceta rosa con puntitos",
+    "order": 5,
+    "mock": true
+  },
+  {
+    "id": "kokedama-navidena",
+    "type": "image",
+    "category": "kokedamas",
+    "src": "/mock/kokedama-navidena.svg",
+    "alt": "Ilustración de ejemplo: kokedama navideña con gorrito rojo y barba blanca sobre un posavasos de soga",
+    "caption": "Kokedama navideña",
+    "order": 6,
+    "mock": true
+  },
+  {
+    "id": "feria-puesto",
+    "type": "image",
+    "category": "ferias",
+    "src": "/mock/feria-puesto.svg",
+    "alt": "Ilustración de ejemplo: puesto de feria con toldo a rayas y estantes llenos de macetas",
+    "caption": "Nuestro puesto en la feria",
+    "order": 7,
+    "mock": true
+  },
+  {
+    "id": "video-macetas",
+    "type": "video",
+    "category": "macetas",
+    "src": "/mock/video-macetas.mp4",
+    "poster": "/mock/video-macetas.svg",
+    "alt": "Video de ejemplo: un pincel rosa pintando flores sobre una maceta blanca",
+    "caption": "Pintando una maceta a mano",
+    "order": 8,
+    "mock": true
+  },
+  {
+    "id": "maceta-cactus",
+    "type": "image",
+    "category": "macetas",
+    "src": "/mock/maceta-cactus.svg",
+    "alt": "Ilustración de ejemplo: maceta blanca con rayas verdes y dos cactus, uno con flor rosa",
+    "caption": "Cactus en maceta rayada",
+    "order": 9,
+    "mock": true
+  }
+]

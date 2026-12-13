@@ -1,0 +1,141 @@
+---
+import { Icon } from 'astro-icon/components';
+import type { GalleryItemData, SiteData } from '../lib/schemas';
+
+interface Props { items: GalleryItemData[]; site: SiteData }
+const { items, site: c } = Astro.props;
+const g = c.gallery;
+// Solo se muestran las categorías que tienen ítems
+const present = (['taller', 'macetas', 'kokedamas', 'ferias'] as const).filter((k) => items.some((i) => i.category === k));
+const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
+---
+<div data-gallery data-label-video={g.video} data-label-video-mock={g.videoMock} data-label-mock={g.mockBadge}>
+  <div class="filter-bar mb-8 flex-wrap justify-center gap-2" role="group" aria-label={g.filterLabel}>
+    <button type="button" class="filter" data-filter="all" aria-pressed="true">{g.categories.all}</button>
+    {present.map((k) => <button type="button" class="filter" data-filter={k} aria-pressed="false">{catLabel(k)}</button>)}
+  </div>
+
+  <ul class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+    {items.map((i) => (
+      <li class="contents">
+        <button
+          type="button"
+          class="tile"
+          data-tile
+          data-category={i.category}
+          data-type={i.type}
+          data-src={i.src}
+          data-poster={i.poster ?? ''}
+          data-alt={i.alt}
+          data-caption={i.caption ?? ''}
+          data-mock={String(i.mock)}
+          aria-label={`${g.open}: ${i.caption ?? i.alt}${i.type === 'video' ? ` (${g.video})` : ''}`}
+        >
+          <img src={i.type === 'video' ? i.poster : i.src} alt={i.alt} width="400" height="500" loading="lazy" decoding="async" />
+          {i.type === 'video' && <span class="tile-play" aria-hidden="true"><span><Icon name="ph:play-fill" /></span></span>}
+          {i.mock && <span class="chip chip-mock tile-tag" aria-hidden="true">{g.mockBadge}</span>}
+        </button>
+      </li>
+    ))}
+  </ul>
+
+  <dialog class="lightbox" data-lightbox aria-label={g.dialogLabel}>
+    <button type="button" class="lb-close" data-lb-close aria-label={g.close}><Icon name="ph:x" aria-hidden="true" /></button>
+    <figure>
+      <div class="lb-media" data-lb-media></div>
+      <figcaption class="px-6 pt-4 text-center">
+        <p class="font-display text-2xl text-forest" data-lb-caption style="font-family: var(--font-display);"></p>
+        <p class="mt-1 text-sm font-bold text-muted" data-lb-note></p>
+      </figcaption>
+    </figure>
+    <div class="flex items-center justify-between gap-2 px-4 pb-6 pt-3 sm:px-6">
+      <button type="button" class="btn btn-ghost !px-4" data-lb-prev><Icon name="ph:caret-left" aria-hidden="true" />{g.prev}</button>
+      <p class="whitespace-nowrap text-sm font-bold text-muted" data-lb-count aria-live="polite"></p>
+      <button type="button" class="btn btn-ghost !px-4" data-lb-next>{g.next}<Icon name="ph:caret-right" aria-hidden="true" /></button>
+    </div>
+  </dialog>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-gallery]');
+  if (root) {
+    const tiles = [...root.querySelectorAll<HTMLButtonElement>('[data-tile]')];
+    const dlg = root.querySelector<HTMLDialogElement>('[data-lightbox]')!;
+    const media = dlg.querySelector<HTMLElement>('[data-lb-media]')!;
+    const cap = dlg.querySelector<HTMLElement>('[data-lb-caption]')!;
+    const note = dlg.querySelector<HTMLElement>('[data-lb-note]')!;
+    const count = dlg.querySelector<HTMLElement>('[data-lb-count]')!;
+    const L = root.dataset;
+    let current = -1;
+    let opener: HTMLElement | null = null;
+    const visible = () => tiles.filter((t) => !t.hidden);
+
+    // Filtro por categoría (sin JS se ven todas)
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+    chips.forEach((chip) => chip.addEventListener('click', () => {
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+      tiles.forEach((t) => { t.hidden = chip.dataset.filter !== 'all' && t.dataset.category !== chip.dataset.filter; });
+    }));
+
+    const show = (i: number) => {
+      const list = visible();
+      current = (i + list.length) % list.length;
+      const t = list[current];
+      media.replaceChildren();
+      const mockVideo = t.dataset.type === 'video' && t.dataset.mock === 'true';
+      if (t.dataset.type === 'video' && !mockVideo) {
+        const v = document.createElement('video');
+        v.controls = true; v.playsInline = true; v.preload = 'none';
+        v.poster = t.dataset.poster ?? ''; v.src = t.dataset.src ?? ''; v.setAttribute('aria-label', t.dataset.alt ?? '');
+        media.append(v);
+      } else {
+        const img = document.createElement('img');
+        img.src = (t.dataset.type === 'video' ? t.dataset.poster : t.dataset.src) ?? '';
+        img.alt = t.dataset.alt ?? '';
+        media.append(img);
+        if (mockVideo) {
+          const play = document.createElement('span');
+          play.className = 'tile-play';
+          play.setAttribute('aria-hidden', 'true');
+          play.innerHTML = '<span><svg viewBox="0 0 256 256" width="1em" height="1em" fill="currentColor"><path d="M232.4 114.5 88.3 26.6A15.9 15.9 0 0 0 64 40.1v175.8a15.9 15.9 0 0 0 24.3 13.5l144.1-87.9a15.8 15.8 0 0 0 0-26.9Z"/></svg></span>';
+          media.append(play);
+        }
+      }
+      cap.textContent = t.dataset.caption || '';
+      const parts = [];
+      if (mockVideo) parts.push(L.labelVideoMock);
+      else if (t.dataset.mock === 'true') parts.push(L.labelMock);
+      note.textContent = parts.join(' · ');
+      count.textContent = `${current + 1} / ${list.length}`;
+      // Si el foco estaba en el video que se reemplazó, vuelve al diálogo
+      if (!dlg.contains(document.activeElement)) dlg.querySelector<HTMLElement>('[data-lb-close]')?.focus();
+    };
+    const close = () => { if (dlg.open) dlg.close(); };
+
+    tiles.forEach((t) => t.addEventListener('click', () => {
+      opener = t;
+      show(visible().indexOf(t));
+      dlg.showModal();
+      dlg.querySelector<HTMLElement>('[data-lb-close]')?.focus();
+    }));
+    dlg.querySelector('[data-lb-prev]')!.addEventListener('click', () => show(current - 1));
+    dlg.querySelector('[data-lb-next]')!.addEventListener('click', () => show(current + 1));
+    dlg.querySelector('[data-lb-close]')!.addEventListener('click', close);
+    // Clic en el fondo (fuera del contenido) cierra
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+    dlg.addEventListener('close', () => { media.replaceChildren(); opener?.focus(); });
+    dlg.addEventListener('keydown', (e) => {
+      // En un <video> las flechas son del reproductor (buscar/volumen)
+      const inVideo = e.target instanceof HTMLVideoElement;
+      if (e.key === 'ArrowLeft' && !inVideo) show(current - 1);
+      else if (e.key === 'ArrowRight' && !inVideo) show(current + 1);
+      else if (e.key === 'Tab') {
+        // Trampa de foco: el Tab circula solo entre los controles del diálogo
+        const f = [...dlg.querySelectorAll<HTMLElement>('button, video[controls]')].filter((el) => !(el as HTMLButtonElement).disabled);
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+  }
+</script>

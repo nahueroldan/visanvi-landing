@@ -1,4 +1,4 @@
-// Genera public/og.png (1200x630) renderizando HTML con Chromium y las fuentes del sitio.
+// Genera public/og.png (1200x630) renderizando HTML con Chromium, las fuentes del sitio y el logo.
 // Uso: npm run og
 // Requiere Chromium: `npx playwright install chromium`, o CHROMIUM_PATH con la ruta a un ejecutable.
 import { chromium } from 'playwright-core';
@@ -8,14 +8,12 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const fontUrl = (pkg, file) =>
-  pathToFileURL(fileURLToPath(new URL(`node_modules/@fontsource-variable/${pkg}/files/${file}`, root))).href;
+const nm = (pkg, file) => pathToFileURL(fileURLToPath(new URL(`node_modules/${pkg}/files/${file}`, root))).href;
+const logo = pathToFileURL(fileURLToPath(new URL('public/logo.webp', root))).href;
 
-// Nombre, título y líneas de la terminal salen de src/content/site/es.json (fuente única)
+// Nombre, lema y líneas salen de src/content/site/es.json (fuente única)
 const site = JSON.parse(readFileSync(new URL('src/content/site/es.json', root), 'utf8'));
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const termOut = (cmd) => site.terminal.lines.find((l) => l.cmd === cmd)?.out ?? '';
-const role = site.brand.jobTitle.charAt(0) + site.brand.jobTitle.slice(1).toLowerCase();
 
 function resolveChromium() {
   const candidates = [];
@@ -35,30 +33,27 @@ function resolveChromium() {
 }
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Montserrat;font-weight:100 900;src:url("${fontUrl('montserrat', 'montserrat-latin-wght-normal.woff2')}") format("woff2")}
-@font-face{font-family:"Geist Mono";font-weight:100 900;src:url("${fontUrl('geist-mono', 'geist-mono-latin-wght-normal.woff2')}") format("woff2")}
+@font-face{font-family:"Kaushan Script";src:url("${nm('@fontsource/kaushan-script', 'kaushan-script-latin-400-normal.woff2')}") format("woff2")}
+@font-face{font-family:Nunito;font-weight:200 1000;src:url("${nm('@fontsource-variable/nunito', 'nunito-latin-wght-normal.woff2')}") format("woff2")}
+@font-face{font-family:Caveat;font-weight:400 700;src:url("${nm('@fontsource-variable/caveat', 'caveat-latin-wght-normal.woff2')}") format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-weight:300 700;src:url("${nm('@fontsource-variable/cormorant-garamond', 'cormorant-garamond-latin-wght-normal.woff2')}") format("woff2")}
 *{margin:0;box-sizing:border-box}
-body{width:1200px;height:630px;background:#000;font-family:Montserrat,sans-serif;color:#fff;position:relative;overflow:hidden}
-.card{position:absolute;inset:40px;background:#181818;border:2px solid #313131;border-radius:24px;padding:96px 64px 56px}
-h1{margin-top:0;font-size:84px;line-height:1;font-weight:600;letter-spacing:-0.02em}
-.sub{margin-top:20px;font-size:36px;font-weight:500;color:#fff}
-.stack{margin-top:18px;font-size:26px;font-weight:400;color:#9b9b9b}
-.term{position:absolute;right:56px;bottom:40px;width:390px;background:#000;border:2px solid #313131;border-radius:16px;overflow:hidden}
-.bar{display:flex;gap:8px;padding:11px 16px;border-bottom:2px solid #313131}
-.bar i{width:12px;height:12px;border-radius:50%;background:#313131}
-.body{padding:12px 18px 14px;font-family:"Geist Mono",monospace;font-size:15px;line-height:1.3}
-.cmd{color:#fff;margin-top:8px}.cmd:first-child{margin-top:0}
-.cmd b{color:#7cffb2;font-weight:500}
-.out{color:#9b9b9b;white-space:nowrap}
+body{width:1200px;height:630px;background:#F6F0DC;font-family:Nunito,sans-serif;color:#33402B;position:relative;overflow:hidden}
+.card{position:absolute;inset:36px;background:#FFFBEF;border:3px solid #3E8A3C;border-radius:48px;padding:0 64px;display:flex;align-items:center;gap:56px}
+.logo{flex:none;width:384px;height:384px;border-radius:50%;box-shadow:0 18px 40px -22px rgba(47,74,34,.6)}
+.eyebrow{font-family:"Cormorant Garamond",serif;font-weight:700;font-size:28px;letter-spacing:.32em;text-transform:uppercase;color:#2F7A2D}
+h1{margin-top:14px;font-family:"Kaushan Script",cursive;font-weight:400;font-size:92px;line-height:1.05;color:#2F4A22}
+.brush{display:inline-block;margin-top:6px;padding:0 10px 0 4px;background:linear-gradient(transparent 62%,rgba(156,176,143,.7) 62%,rgba(156,176,143,.7) 92%,transparent 92%)}
+.sub{margin-top:26px;font-size:34px;font-weight:700;color:#33402B;line-height:1.25}
+.hand{margin-top:20px;font-family:Caveat,cursive;font-weight:600;font-size:46px;color:#B93C52}
 </style></head><body><div class="card">
+<img class="logo" src="${logo}" alt="">
+<div>
+<div class="eyebrow">${esc(site.brand.tagline)}</div>
 <h1>${esc(site.brand.name)}</h1>
-<div class="sub">${esc(site.hero.eyebrow)}</div>
-<div class="stack">${esc(site.brand.knowsAbout.slice(0, 4).join(' · '))}</div>
-<div class="term"><div class="bar"><i></i><i></i><i></i></div><div class="body">
-<div class="cmd"><b>$</b> whoami</div><div class="out">${esc(role)}</div>
-<div class="cmd"><b>$</b> ai</div><div class="out">${esc(termOut('ai'))}</div>
-<div class="cmd"><b>$</b> status</div><div class="out">${esc(termOut('status'))}</div>
-</div></div></div></body></html>`;
+<div class="sub">${esc(site.hero.title)}</div>
+<div class="hand">${esc(site.brand.location)} ♡</div>
+</div></div></body></html>`;
 
 const browser = await chromium.launch({ executablePath: resolveChromium() });
 try {
@@ -70,8 +65,8 @@ try {
   await page.goto(pathToFileURL(htmlPath).href, { waitUntil: 'load' });
   rmSync(tmp, { recursive: true, force: true });
   await page.evaluate(() => document.fonts.ready);
-  const fonts = await page.evaluate(() => [document.fonts.check('600 20px Montserrat'), document.fonts.check('400 20px "Geist Mono"')]);
-  if (!fonts.every(Boolean)) throw new Error('No se cargaron las fuentes Montserrat / Geist Mono');
+  const fonts = await page.evaluate(() => ['400 20px "Kaushan Script"', '700 20px Nunito', '600 20px Caveat', '700 20px "Cormorant Garamond"'].map((f) => document.fonts.check(f)));
+  if (!fonts.every(Boolean)) throw new Error('No se cargaron las fuentes Kaushan Script / Nunito / Caveat / Cormorant Garamond');
   await page.screenshot({ path: fileURLToPath(new URL('public/og.png', root)), type: 'png' });
 } finally {
   await browser.close();

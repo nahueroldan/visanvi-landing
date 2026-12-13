@@ -2,90 +2,116 @@
 import { existsSync, readFileSync } from 'node:fs';
 
 const errors = [];
-// Marca y contacto salen del JSON (fuente única): el smoke no lleva datos fijos
-const site = (lang) => JSON.parse(readFileSync(new URL(`../src/content/site/${lang}.json`, import.meta.url), 'utf8'));
+const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
+const site = json('src/content/site/es.json');
+const events = json('src/content/data/events.json');
+const gallery = json('src/content/data/gallery.json');
 const check = (cond, msg) => { if (!cond) errors.push(msg); };
+const has = (p) => existsSync(new URL(`../dist/${p}`, import.meta.url));
 const read = (p) => readFileSync(new URL(`../dist/${p}`, import.meta.url), 'utf8');
 const strict = process.env.SITE_STRICT === '1';
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
-const pages = {
-  'es/index.html': 'es',
-  'en/index.html': 'en',
-  'es/privacidad/index.html': 'es',
-  'en/privacy/index.html': 'en',
-};
+const pages = ['es/index.html', 'es/privacidad/index.html'];
 
-for (const f of ['404.html', 'index.html', 'robots.txt', 'sitemap-index.xml', 'og.png', 'favicon.svg']) {
-  check(existsSync(new URL(`../dist/${f}`, import.meta.url)), `falta dist/${f}`);
+for (const f of ['404.html', 'index.html', 'robots.txt', 'sitemap-index.xml', 'og.png', 'favicon.svg', 'favicon.ico', 'logo.webp']) {
+  check(has(f), `falta dist/${f}`);
 }
+// Solo español: no debe existir ninguna ruta en inglés
+check(!has('en/index.html') && !has('en'), 'dist/en no debería existir (sitio solo en español)');
+check(read('index.html').includes('/es/'), 'index.html debe redirigir a /es/');
 
-for (const [file, lang] of Object.entries(pages)) {
-  if (!existsSync(new URL(`../dist/${file}`, import.meta.url))) { errors.push(`falta dist/${file}`); continue; }
+for (const file of pages) {
+  if (!has(file)) { errors.push(`falta dist/${file}`); continue; }
   const html = read(file);
-  check(html.includes(`<html lang="${lang}"`), `${file}: lang distinto de ${lang}`);
+  check(html.includes('<html lang="es"'), `${file}: lang distinto de es`);
   check((html.match(/<h1[\s>]/g) ?? []).length === 1, `${file}: debe tener exactamente un h1`);
   check(/<title>[^<]+<\/title>/.test(html), `${file}: sin title`);
   check(/<meta name="description" content="[^"]+"/.test(html), `${file}: sin meta description`);
   check(/<link rel="canonical" href="https?:\/\//.test(html), `${file}: sin canonical absoluto`);
+  check(!/hreflang=/.test(html), `${file}: no debe tener hreflang`);
+  check(/<main[\s>]/.test(html), `${file}: sin landmark main`);
+  check(html.includes('class="skip-link"'), `${file}: sin skip link`);
   check(!/\{\{|undefined|\[object Object\]/.test(html), `${file}: texto roto o placeholder`);
+  check(!/Tu Marca|consultor[ií]a|mailto:|linkedin/i.test(html), `${file}: rastro de la plantilla, email o LinkedIn`);
+  // Todas las imágenes tienen alt (puede ser vacío solo si es decorativa)
+  for (const m of html.matchAll(/<img\b[^>]*>/g)) check(/\salt=/.test(m[0]), `${file}: <img> sin alt: ${m[0].slice(0, 80)}`);
   if (strict) check(!html.includes('example.com'), `${file}: contiene example.com`);
 }
 
 const home = read('es/index.html');
-for (const id of ['ai', 'services', 'process', 'budget', 'faq', 'contact']) {
+for (const id of ['hacemos', 'talleres', 'galeria', 'clientes', 'encargar', 'faq', 'contacto']) {
   check(home.includes(`id="${id}"`), `es/index.html: falta la sección #${id}`);
 }
-check(/href="mailto:[^"]+"/.test(home), 'es/index.html: sin enlace mailto');
 
-// Logos del carrusel: si companies.items tiene N logos, N <img> distintos en la copia visible (la copia duplicada los repite) y cada archivo en dist/.
-// Sin empresas, la sección no se renderiza.
-const companies = site('es').companies.items;
-const expectedLogos = companies.filter((i) => i.logo).length;
-const logoSrcs = [...home.matchAll(/<img[^>]*src="(\/logos\/[^"]+)"/g)].map((m) => m[1]);
-const uniqueLogos = [...new Set(logoSrcs)];
-check(uniqueLogos.length === expectedLogos, `es/index.html: se esperaban ${expectedLogos} logos distintos, hay ${uniqueLogos.length}`);
-check(logoSrcs.length === expectedLogos * 2, `es/index.html: se esperaban ${expectedLogos} <img> de logos por copia del carrusel (${expectedLogos * 2}), hay ${logoSrcs.length}`);
-check((companies.length > 0) === home.includes('id="companies-title"'), 'es/index.html: la sección de empresas debe aparecer solo si hay items');
-for (const src of uniqueLogos) check(existsSync(new URL(`../dist${src}`, import.meta.url)), `falta dist${src}`);
+// WhatsApp: los dos números y el mensaje precargado del taller
+for (const w of site.contact.whatsapp) check(home.includes(`https://wa.me/${w.phone}`), `es/index.html: falta el link de WhatsApp ${w.phone}`);
+check(home.includes(site.contact.instagram.url), 'es/index.html: falta el link de Instagram');
 
-// Timeline de contratacion: 8 items por idioma y sin el texto de los pasos viejos
-for (const [file, old] of [['es/index.html', 'Lanzar y acompañar'], ['en/index.html', 'Launch and support']]) {
-  const h = read(file);
-  check((h.match(/data-timeline-item/g) ?? []).length === 8, `${file}: el timeline debe tener 8 items`);
-  check(!h.includes(old), `${file}: sigue el paso viejo "${old}"`);
+// Eventos: solo los vigentes (fecha >= hoy en Argentina) y cada uno con su botón de reserva
+const upcoming = events.filter((e) => e.date >= today);
+for (const e of events) {
+  const shown = home.includes(`data-event="${e.id}"`);
+  check(shown === e.date >= today, `es/index.html: el evento ${e.id} (${e.date}) ${shown ? 'no debería mostrarse' : 'debería mostrarse'}`);
+}
+if (upcoming.length) {
+  // El mensaje precargado sale de la plantilla del JSON (hasta el título del taller)
+  const first = [...upcoming].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  const start = site.events.reserveMessage.split('{title}')[0] + first.title;
+  const href = `wa.me/${site.contact.whatsapp[0].phone}?text=${encodeURIComponent(start)}`;
+  check(home.includes(href), 'es/index.html: el botón de reserva no tiene el mensaje precargado');
+} else {
+  check(home.includes(site.events.empty), 'es/index.html: sin eventos vigentes debe mostrar el mensaje vacío');
 }
 
-// 404: sin canonical, hreflang ni JSON-LD, y con noindex
+// ids únicos (el loader de Astro pisaría los repetidos sin avisar)
+for (const [name, list] of [['events.json', events], ['gallery.json', gallery]]) {
+  check(new Set(list.map((i) => i.id)).size === list.length, `${name}: hay ids repetidos`);
+}
+
+// Galería: un botón por ítem, con alt reales, y el lightbox accesible
+check((home.match(/<button[^>]*\sdata-tile[\s>]/g) ?? []).length === gallery.length, 'es/index.html: la galería debe tener un tile por ítem');
+check(home.includes('<dialog'), 'es/index.html: falta el <dialog> del lightbox');
+for (const g of gallery) {
+  check(home.includes(`data-src="${g.src}"`), `es/index.html: falta ${g.src} en la galería`);
+  check(has((g.type === 'video' ? g.poster : g.src).slice(1)), `falta dist${g.type === 'video' ? g.poster : g.src}`);
+}
+
+// JSON-LD: teléfono e Instagram, sin email
+const ld = JSON.parse(home.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1] ?? '{}');
+check(ld.telephone === `+${site.contact.whatsapp[0].phone}`, 'JSON-LD: telephone incorrecto');
+check(Array.isArray(ld.sameAs) && ld.sameAs.includes(site.contact.instagram.url), 'JSON-LD: sameAs debe incluir Instagram');
+check(!('email' in ld), 'JSON-LD: no debe tener email');
+check(ld.name === site.brand.name, 'JSON-LD: name debe ser brand.name');
+check(!/application\/ld\+json/.test(read('es/privacidad/index.html')), 'privacidad: no debe tener JSON-LD');
+check(home.includes(`<meta name="theme-color" content="${site.brand.themeColor}"`), 'es/index.html: theme-color debe ser brand.themeColor');
+check(home.includes(site.brand.copyrightHolder), 'es/index.html: falta el titular del copyright');
+
+// 404: sin canonical ni JSON-LD, y con noindex
 const nf = read('404.html');
 check(!/rel="canonical"/.test(nf), '404.html: no debe tener canonical');
-check(!/hreflang=/.test(nf), '404.html: no debe tener hreflang');
 check(!/application\/ld\+json/.test(nf), '404.html: no debe tener JSON-LD');
 check(/<meta name="robots" content="noindex"/.test(nf), '404.html: falta noindex');
 
-// x-default apunta a la version es de la misma pagina
-const xd = (html) => html.match(/hreflang="x-default" href="([^"]+)"/)?.[1] ?? '';
-check(new URL(xd(read('en/privacy/index.html')) || 'http://x/').pathname === '/es/privacidad/', 'en/privacy: x-default debe apuntar a /es/privacidad/');
-check(new URL(xd(read('en/index.html')) || 'http://x/').pathname === '/es/', 'en/index.html: x-default debe apuntar a /es/');
+// Build de producción (SITE_STRICT=1): no puede salir con ejemplos ni textos pendientes
+if (strict) {
+  for (const file of pages) {
+    check(!read(file).includes('[Editar]'), `${file}: contiene "[Editar]" (completar o borrar los textos pendientes)`);
+  }
+  check(!/data-mock="true"/.test(home), 'es/index.html: la galería tiene ítems de ejemplo (mock)');
+  check(!/class="[^"]*chip-mock/.test(home), 'es/index.html: hay eventos, testimonios o ítems marcados como ejemplo (mock)');
+  const mocks = [...events.filter((e) => e.mock && e.date >= today), ...gallery.filter((g) => g.mock), ...site.clients.items.filter((t) => t.mock)];
+  check(mocks.length === 0, `hay ${mocks.length} elementos mock vigentes en los datos`);
+}
 
-// JSON-LD solo en el home
-for (const [file] of Object.entries(pages)) {
-  const has = /application\/ld\+json/.test(read(file));
-  check(file.endsWith('privacidad/index.html') || file.endsWith('privacy/index.html') ? !has : has, `${file}: JSON-LD ${has ? 'no esperado' : 'faltante'}`);
-}
-// Marca y LinkedIn: mismos datos del JSON en el botón, en sameAs y en el JSON-LD de ambos idiomas
-for (const [f, lang] of [['es/index.html', 'es'], ['en/index.html', 'en']]) {
-  const html = read(f);
-  const { brand, contact } = site(lang);
-  check(html.includes(`"sameAs":[${JSON.stringify(contact.linkedin)}]`), `${f}: sameAs debe usar la URL de LinkedIn del JSON`);
-  check(html.includes(`href="${contact.linkedin}"`), `${f}: falta el enlace a LinkedIn`);
-  check(html.includes(`"name":${JSON.stringify(brand.name)}`), `${f}: el JSON-LD debe usar brand.name`);
-  check(html.includes(`<meta name="theme-color" content="${brand.themeColor}"`), `${f}: theme-color debe ser brand.themeColor`);
-  check(html.includes(brand.copyrightHolder), `${f}: falta el titular del copyright`);
-}
+// robots y sitemap
 check(read('robots.txt').includes('Sitemap:'), 'robots.txt sin Sitemap');
+const sm = has('sitemap-0.xml') ? read('sitemap-0.xml') : '';
+check(sm.includes('/es/') && !sm.includes('/en/'), 'sitemap-0.xml: debe listar /es/ y ninguna ruta /en/');
+check(!/hreflang|xhtml:link/.test(sm), 'sitemap-0.xml: no debe tener alternos de idioma');
 
 if (errors.length) {
   console.error('Smoke test FALLÓ:\n- ' + errors.join('\n- '));
   process.exit(1);
 }
-console.log(`Smoke test OK (${Object.keys(pages).length} páginas revisadas)`);
+console.log(`Smoke test OK (${pages.length} páginas revisadas)`);

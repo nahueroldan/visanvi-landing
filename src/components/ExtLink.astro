@@ -1,0 +1,8 @@
+---
+// Enlace externo: abre en pestaña nueva y avisa a lectores de pantalla.
+import { getEntry } from 'astro:content';
+interface Props { href: string; class?: string; label?: string }
+const { href, class: cls, label } = Astro.props;
+const hint = (await getEntry('site', 'es'))?.data.a11y.external;
+---
+<a href={href} class={cls} target="_blank" rel="noopener noreferrer" aria-label={label ? `${label} (${hint})` : undefined}><slot />{!label && <span class="sr-only"> ({hint})</span>}</a>

@@ -1,0 +1,44 @@
+---
+import { Icon } from 'astro-icon/components';
+import type { EventData, SiteData } from '../lib/schemas';
+import { capitalize, formatEventDate } from '../lib/events';
+import { fillTemplate, waLink } from '../lib/whatsapp';
+import ExtLink from './ExtLink.astro';
+
+interface Props { event: EventData; site: SiteData; phone: string; level?: 'h2' | 'h3'; featured?: boolean; label?: string }
+const { event: e, site: c, phone, level = 'h3', featured = false, label } = Astro.props;
+const Heading = level;
+const dateLong = capitalize(formatEventDate(e.date));
+const message = e.whatsappMessage ?? fillTemplate(c.events.reserveMessage, { title: e.title, date: formatEventDate(e.date) });
+const cta = e.cta ?? c.events.cta[e.type];
+const info = [
+  { icon: 'ph:calendar-dots', label: c.events.labels.date, value: dateLong },
+  { icon: 'ph:clock', label: c.events.labels.time, value: `${e.time} ${c.events.labels.hoursSuffix}` },
+  { icon: 'ph:map-pin', label: c.events.labels.place, value: e.place },
+];
+---
+<article class:list={['paper relative overflow-hidden p-6 sm:p-8', featured && 'border-2 border-leaf']} data-event={e.id} data-date={e.date}>
+  <div class="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
+    <div>
+      <p class="flex flex-wrap items-center gap-2">
+        {label && <span class="hand -rotate-2 text-2xl">{label}</span>}
+        <span class="chip">{c.events.typeLabels[e.type]}</span>
+        {e.mock && <span class="chip chip-mock">{c.events.mockBadge}</span>}
+      </p>
+      <Heading class="mt-3 text-3xl sm:text-4xl" style="font-family: var(--font-display); font-weight: 400;">{e.title}</Heading>
+      {e.subtitle && <p class="hand mt-1 text-2xl sm:text-3xl text-leaf-deep">{e.subtitle}</p>}
+      {e.description && <p class="mt-4 text-muted">{e.description}</p>}
+    </div>
+    <div class="flex flex-col justify-between gap-6">
+      <ul class="grid gap-4">
+        {info.map((i) => (
+          <li class="flex items-center gap-4">
+            <span class="icon-circle" aria-hidden="true"><Icon name={i.icon} /></span>
+            <span class="leading-tight"><span class="block text-sm font-bold text-muted">{i.label}</span><span class="block text-lg font-extrabold text-forest">{i.value}</span></span>
+          </li>
+        ))}
+      </ul>
+      <ExtLink href={waLink(phone, message)} class="btn btn-primary w-full sm:w-auto sm:self-start" label={`${cta}: ${e.title}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" />{cta}</ExtLink>
+    </div>
+  </div>
+</article>
