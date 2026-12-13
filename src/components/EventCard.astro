@@ -17,7 +17,7 @@ const info = [
   { icon: 'ph:map-pin', label: c.events.labels.place, value: e.place },
 ];
 ---
-<article class:list={['paper relative overflow-hidden p-6 sm:p-8', featured && 'border-2 border-leaf']} data-event={e.id}>
+<article class:list={['paper relative overflow-hidden p-6 sm:p-8', featured && 'border-2 border-leaf']} data-event={e.id} data-date={e.date}>
   <div class="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
     <div>
       <p class="flex flex-wrap items-center gap-2">

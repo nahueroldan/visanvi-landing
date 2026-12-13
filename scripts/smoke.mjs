@@ -55,10 +55,18 @@ for (const e of events) {
   check(shown === e.date >= today, `es/index.html: el evento ${e.id} (${e.date}) ${shown ? 'no debería mostrarse' : 'debería mostrarse'}`);
 }
 if (upcoming.length) {
-  const first = upcoming.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
-  check(home.includes(`wa.me/${site.contact.whatsapp[0].phone}?text=${encodeURIComponent('¡Hola Visanví! Quiero reservar mi cupo para "' + first.title + '"').slice(0, 60)}`), 'es/index.html: el botón de reserva no tiene el mensaje precargado');
+  // El mensaje precargado sale de la plantilla del JSON (hasta el título del taller)
+  const first = [...upcoming].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  const start = site.events.reserveMessage.split('{title}')[0] + first.title;
+  const href = `wa.me/${site.contact.whatsapp[0].phone}?text=${encodeURIComponent(start)}`;
+  check(home.includes(href), 'es/index.html: el botón de reserva no tiene el mensaje precargado');
 } else {
   check(home.includes(site.events.empty), 'es/index.html: sin eventos vigentes debe mostrar el mensaje vacío');
+}
+
+// ids únicos (el loader de Astro pisaría los repetidos sin avisar)
+for (const [name, list] of [['events.json', events], ['gallery.json', gallery]]) {
+  check(new Set(list.map((i) => i.id)).size === list.length, `${name}: hay ids repetidos`);
 }
 
 // Galería: un botón por ítem, con alt reales, y el lightbox accesible
@@ -84,6 +92,17 @@ const nf = read('404.html');
 check(!/rel="canonical"/.test(nf), '404.html: no debe tener canonical');
 check(!/application\/ld\+json/.test(nf), '404.html: no debe tener JSON-LD');
 check(/<meta name="robots" content="noindex"/.test(nf), '404.html: falta noindex');
+
+// Build de producción (SITE_STRICT=1): no puede salir con ejemplos ni textos pendientes
+if (strict) {
+  for (const file of pages) {
+    check(!read(file).includes('[Editar]'), `${file}: contiene "[Editar]" (completar o borrar los textos pendientes)`);
+  }
+  check(!/data-mock="true"/.test(home), 'es/index.html: la galería tiene ítems de ejemplo (mock)');
+  check(!/class="[^"]*chip-mock/.test(home), 'es/index.html: hay eventos, testimonios o ítems marcados como ejemplo (mock)');
+  const mocks = [...events.filter((e) => e.mock && e.date >= today), ...gallery.filter((g) => g.mock), ...site.clients.items.filter((t) => t.mock)];
+  check(mocks.length === 0, `hay ${mocks.length} elementos mock vigentes en los datos`);
+}
 
 // robots y sitemap
 check(read('robots.txt').includes('Sitemap:'), 'robots.txt sin Sitemap');

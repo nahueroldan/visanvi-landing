@@ -107,6 +107,8 @@ const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
       else if (t.dataset.mock === 'true') parts.push(L.labelMock);
       note.textContent = parts.join(' · ');
       count.textContent = `${current + 1} / ${list.length}`;
+      // Si el foco estaba en el video que se reemplazó, vuelve al diálogo
+      if (!dlg.contains(document.activeElement)) dlg.querySelector<HTMLElement>('[data-lb-close]')?.focus();
     };
     const close = () => { if (dlg.open) dlg.close(); };
 
@@ -123,8 +125,10 @@ const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
     dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
     dlg.addEventListener('close', () => { media.replaceChildren(); opener?.focus(); });
     dlg.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') show(current - 1);
-      else if (e.key === 'ArrowRight') show(current + 1);
+      // En un <video> las flechas son del reproductor (buscar/volumen)
+      const inVideo = e.target instanceof HTMLVideoElement;
+      if (e.key === 'ArrowLeft' && !inVideo) show(current - 1);
+      else if (e.key === 'ArrowRight' && !inVideo) show(current + 1);
       else if (e.key === 'Tab') {
         // Trampa de foco: el Tab circula solo entre los controles del diálogo
         const f = [...dlg.querySelectorAll<HTMLElement>('button, video[controls]')].filter((el) => !(el as HTMLButtonElement).disabled);

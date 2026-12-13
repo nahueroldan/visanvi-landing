@@ -16,8 +16,12 @@ const phone = c.contact.whatsapp[0].phone;
 // Eventos pasados no se muestran: se filtran por fecha al construir el sitio
 const events = upcomingEvents((await getCollection('events')).map((e) => e.data));
 const gallery = (await getCollection('gallery')).map((g) => g.data).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-const next = events[0];
-const [titleBefore, titleAfter = ''] = c.hero.title.split(c.hero.highlight);
+// Destacado del hero: solo eventos reales (los de ejemplo no). Se renderizan todos y se muestra el primero vigente.
+const heroEvents = events.filter((e) => !e.mock);
+// Solo la primera aparición del fragmento lleva la pincelada, sin perder texto
+const hi = c.hero.title.indexOf(c.hero.highlight);
+const titleBefore = c.hero.title.slice(0, hi);
+const titleAfter = c.hero.title.slice(hi + c.hero.highlight.length);
 const menuLinks = [
   { id: 'hacemos', label: c.nav.what },
   { id: 'talleres', label: c.nav.events },
@@ -37,7 +41,7 @@ const menuLinks = [
       {menuLinks.filter((l) => l.id !== 'clientes').map((l) => <a class="nav-link" href={`#${l.id}`}>{l.label}</a>)}
     </nav>
     <div class="flex items-center gap-1 sm:gap-2">
-      <ExtLink href={waLink(phone, c.contact.message)} class="btn btn-primary !px-3 sm:!px-5" label={c.hero.cta}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="hidden sm:inline">{c.nav.contact}</span></ExtLink>
+      <ExtLink href={waLink(phone, c.contact.message)} class="btn btn-primary !px-3 sm:!px-5" label={`${c.nav.contact}: ${c.hero.cta}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="hidden sm:inline">{c.nav.contact}</span></ExtLink>
       <details class="menu xl:hidden" data-menu>
         <summary class="icon-btn cursor-pointer" aria-label={c.a11y.menu}>
           <Icon aria-hidden="true" name="ph:list" class="menu-open" /><Icon aria-hidden="true" name="ph:x" class="menu-close" />
@@ -74,9 +78,13 @@ const menuLinks = [
         </div>
       </div>
 
-      {next && (
-        <div class="reveal relative mt-14">
-          <EventCard event={next} site={c} phone={phone} level="h2" featured label={c.hero.nextLabel} />
+      {heroEvents.length > 0 && (
+        <div class="relative mt-14" data-hero-next>
+          {heroEvents.map((e, i) => (
+            <div class="reveal" data-hero-card data-date={e.date} hidden={i > 0}>
+              <EventCard event={e} site={c} phone={phone} level="h2" featured label={c.hero.nextLabel[e.type]} />
+            </div>
+          ))}
         </div>
       )}
       </div>
@@ -107,13 +115,10 @@ const menuLinks = [
           <h2 id="talleres-title" class="section-title mt-3"><span class="brush brush-pink">{c.events.heading}</span></h2>
           <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.events.intro}</p>
         </div>
-        {events.length > 0 ? (
-          <div class="mt-12 grid gap-6">
-            {events.map((e) => <div class="reveal"><EventCard event={e} site={c} phone={phone} /></div>)}
-          </div>
-        ) : (
-          <p class="paper mx-auto mt-12 max-w-xl p-6 text-center text-lg">{c.events.empty}</p>
-        )}
+        <div class="mt-12 grid gap-6" data-events-list>
+          {events.map((e) => <div class="reveal" data-event-item data-date={e.date}><EventCard event={e} site={c} phone={phone} /></div>)}
+        </div>
+        <p class="paper mx-auto mt-12 max-w-xl p-6 text-center text-lg" data-events-empty hidden={events.length > 0}>{c.events.empty}</p>
         {events.some((e) => e.mock) && <p class="mt-6 text-center text-sm font-bold text-muted">{c.events.mockNote}</p>}
       </div>
     </section>
@@ -215,3 +220,18 @@ const menuLinks = [
     <p class="hand mt-1 text-xl">{c.footer.madeWith}</p>
   </footer>
 </Layout>
+
+<script>
+  // El sitio es estático: al cargar se ocultan los eventos que ya pasaron (hoy en Argentina) y se recalcula el destacado.
+  // Sin JS se ve lo que quedó vigente al construir.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const expired = (el: HTMLElement) => (el.dataset.date ?? '9999-12-31') < today;
+  const items = [...document.querySelectorAll<HTMLElement>('[data-event-item]')];
+  items.forEach((el) => { if (expired(el)) el.hidden = true; });
+  document.querySelector<HTMLElement>('[data-events-empty]')!.hidden = items.some((el) => !el.hidden);
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-hero-card]')];
+  const first = cards.find((el) => !expired(el));
+  cards.forEach((el) => { el.hidden = el !== first; });
+  const wrap = document.querySelector<HTMLElement>('[data-hero-next]');
+  if (wrap) wrap.hidden = !first;
+</script>

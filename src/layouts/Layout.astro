@@ -58,7 +58,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
-    {schema && !noindex && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    {schema && !noindex && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
     <meta name="theme-color" content={brand.themeColor} />
   </head>
   <body>

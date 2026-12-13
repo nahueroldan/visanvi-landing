@@ -6,7 +6,7 @@ const entry = await getEntry('site', 'es');
 if (!entry) throw new Error('Falta src/content/site/es.json');
 const c = entry.data;
 ---
-<Layout title={`${c.privacy.title} | ${c.brand.name}`} description={c.privacy.title}>
+<Layout title={`${c.privacy.title} | ${c.brand.name}`} description={c.privacy.description}>
   <main id="main" class="mx-auto max-w-3xl px-4 py-20">
     <a href="/es/" class="inline-flex min-h-11 items-center font-bold text-forest underline underline-offset-4">← {c.privacy.back}</a>
     <h1 class="mt-8 text-4xl sm:text-5xl">{c.privacy.title}</h1>

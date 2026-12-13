@@ -20,7 +20,7 @@ Landing de Visanví Garden (@visanvi.garden): macetas pintadas a mano, kokedamas
 | `npm test` | Tests de contenido, eventos, galería y links de WhatsApp (Vitest) |
 | `npm run build` | Genera el sitio estático en `dist/` |
 | `npm run preview` | Sirve `dist/` localmente |
-| `npm run smoke` | Revisa `dist/` después del build (páginas, SEO, WhatsApp, eventos, galería). Requiere `npm run build` antes |
+| `npm run smoke` | Revisa `dist/` después del build (páginas, SEO, WhatsApp, eventos, galería). Con `SITE_STRICT=1` falla si quedan `[Editar]` o ejemplos (`mock`). Requiere `npm run build` antes |
 | `npm run og` | Regenera `public/og.png` con Chromium, las fuentes y el logo. Requiere Chromium: `npx playwright install chromium`, o `CHROMIUM_PATH` con la ruta al ejecutable |
 
 ## Editar contenido

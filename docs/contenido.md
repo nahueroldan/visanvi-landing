@@ -12,7 +12,7 @@ Estos formatos están pensados para que un panel admin los pueda leer y escribir
 
 ## Eventos (`events.json`)
 
-Array de objetos:
+Array de objetos con `id` único (un id repetido falla la validación):
 
 ```json
 {
@@ -44,7 +44,9 @@ Array de objetos:
 | `whatsappMessage` | no | Mensaje precargado. Si falta se arma con `site.events.reserveMessage` (`{title}` y `{date}`). |
 | `mock` | no | `true` marca un dato de ejemplo: se muestra con la etiqueta "Ejemplo". Por defecto `false`. |
 
-**Eventos pasados.** No se muestran: al construir el sitio se descartan los eventos con `date` anterior a hoy (hora de Argentina; el día del evento todavía se ve). Se ordenan por fecha y hora, y el primero aparece destacado en el inicio. Como el sitio es estático, hay que volver a publicar (build) para que un evento caduque; conviene programar un build diario o publicar al editar el panel. Sin eventos vigentes se muestra el mensaje `site.events.empty`.
+**Eventos pasados.** No se muestran. Al construir el sitio se descartan los eventos con `date` anterior a hoy (hora de Argentina; el día del evento todavía se ve) y se ordenan por fecha y hora. Además, cada tarjeta lleva `data-date` y un script mínimo en el navegador oculta los que vencieron después del build y recalcula el destacado del inicio, así que no hace falta reconstruir el sitio cada día. Sin JavaScript se ve lo que estaba vigente al construir. Sin eventos vigentes se muestra el mensaje `site.events.empty`.
+
+**Destacado del inicio.** Es el primer evento vigente que no sea `mock`. La etiqueta depende del `type` ("Próximo taller" o "Próxima feria", en `site.hero.nextLabel`).
 
 Los links de WhatsApp se arman con `src/lib/whatsapp.ts` (`waLink(telefono, mensaje)`), con el número del contacto principal (`site.contact.whatsapp[0]`) y el mensaje codificado.
 
@@ -69,7 +71,7 @@ Los links de WhatsApp se arman con `src/lib/whatsapp.ts` (`waLink(telefono, mens
 | `id` | sí | Único. Minúsculas, números y guiones. |
 | `type` | sí | `image` o `video`. |
 | `category` | sí | `taller`, `macetas`, `kokedamas` o `ferias`. Alimenta los filtros. |
-| `src` | sí | Ruta dentro de `public/` (empieza con `/`) o URL `https`. Para `video`, el archivo de video. |
+| `src` | sí | Ruta dentro de `public/` que empieza con `/` (no `//`) o URL `https://`; cualquier otra cosa falla el build. Para `video`, el archivo de video. |
 | `poster` | solo `video` | Imagen que se ve antes de reproducir. Un video sin `poster` falla el build. |
 | `alt` | sí | Texto alternativo real (qué se ve). En videos describe el video. |
 | `caption` | no | Epígrafe que se ve en el lightbox. |
@@ -79,6 +81,8 @@ Los links de WhatsApp se arman con `src/lib/whatsapp.ts` (`waLink(telefono, mens
 El lightbox usa `<dialog>` nativo: se cierra con Escape, con la X o tocando afuera, navega con las flechas y los botones, y devuelve el foco a la miniatura. Un ítem `video` con `mock: true` muestra el póster con la nota "Acá va a ir el video real"; con `mock: false` reproduce `src` con controles.
 
 ## Cosas de ejemplo que hay que reemplazar
+
+**Guardia de producción.** Con `SITE_STRICT=1` (el build de producción), `npm run smoke` falla si el sitio todavía contiene `[Editar]` o algo marcado como ejemplo (`mock`): galería, feria, testimonios. Así no se publica con material de muestra. Sin `SITE_STRICT` (desarrollo y CI) esos ejemplos están permitidos.
 
 Hoy no hay material real. Todo lo siguiente está marcado `mock: true` y se ve con la etiqueta "Ejemplo" en el sitio. Para pasarlo a producción:
 
