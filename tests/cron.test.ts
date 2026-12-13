@@ -84,9 +84,9 @@ describe('GET /api/cron/daily: trabajo', () => {
     const f = ok();
     vi.stubGlobal('fetch', f);
     const res = await call(`Bearer ${SECRET}`);
-    expect(await res.json()).toEqual({ purged: { events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, blob_errors: 0 }, purge_ok: true, publish: 'published' });
+    expect(await res.json()).toEqual({ purged: { events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, audit_log: 0, blob_errors: 0 }, purge_ok: true, publish: 'published' });
     expect(f).toHaveBeenCalledOnce();
-    expect((await t.db.query<{ actor: string; action: string }>('SELECT actor, action FROM audit_log'))).toEqual([{ actor: 'cron', action: 'publish' }]);
+    expect((await t.db.query<{ actor: string; action: string }>('SELECT actor, action FROM audit_log'))).toEqual([{ actor: 'cron', action: 'publish' }, { actor: 'cron', action: 'cron_run' }]);
   });
 
   it('respeta el cooldown: una segunda llamada seguida no dispara otro deploy', async () => {
@@ -145,12 +145,12 @@ describe('purga', () => {
         ('vencida', 'a@x.test', now() - interval '1 day', now() + interval '10 days'),
         ('tope', 'a@x.test', now() + interval '10 days', now() - interval '1 day'),
         ('viva', 'a@x.test', now() + interval '10 days', now() + interval '20 days');`);
-    expect(await purgeAll(t.db, now)).toEqual({ events: 1, media: 0, orphan_blobs: 0, rate_limits: 1, sessions: 2, form_tokens: 1, blob_errors: 0 });
+    expect(await purgeAll(t.db, now)).toEqual({ events: 1, media: 0, orphan_blobs: 0, rate_limits: 1, sessions: 2, form_tokens: 1, audit_log: 0, blob_errors: 0 });
     expect((await t.db.query<{ id: string }>('SELECT id FROM events ORDER BY id')).map((r) => r.id)).toEqual(['borrado-29d', 'borrado-ayer', 'borrador-viejo', 'publicado-viejo']);
     expect((await t.db.query<{ key: string }>('SELECT key FROM rate_limits')).map((r) => r.key)).toEqual(['reciente']);
     expect((await t.db.query<{ token_hash: string }>('SELECT token_hash FROM sessions')).map((r) => r.token_hash)).toEqual(['viva']);
     expect((await t.db.query<{ token_hash: string }>('SELECT token_hash FROM form_tokens')).map((r) => r.token_hash)).toEqual(['reciente']);
-    expect(await purgeAll(t.db, now)).toEqual({ events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, blob_errors: 0 }); // idempotente
+    expect(await purgeAll(t.db, now)).toEqual({ events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, audit_log: 0, blob_errors: 0 }); // idempotente
   });
 
   it('la retención es configurable y un borrado sin fecha nunca se purga', async () => {
@@ -164,6 +164,6 @@ describe('purga', () => {
     await t.pg.exec(`INSERT INTO events (id, type, title, date, start_time, place, status, deleted_at) VALUES ('v','taller','V','2026-01-01','10:00','L','deleted', now() - interval '40 days')`);
     vi.stubGlobal('fetch', ok());
     await call(`Bearer ${SECRET}`);
-    expect((await t.db.query<{ action: string; detail: unknown }>('SELECT action, detail FROM audit_log ORDER BY id')).map((r) => r.action)).toEqual(['purge', 'publish']);
+    expect((await t.db.query<{ action: string; detail: unknown }>('SELECT action, detail FROM audit_log ORDER BY id')).map((r) => r.action)).toEqual(['purge', 'publish', 'cron_run']);
   });
 });

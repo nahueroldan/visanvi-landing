@@ -1,7 +1,9 @@
 ---
 import PublishBanner from '../../components/PublishBanner.astro';
+import CronSummary from '../../components/CronSummary.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { PUBLISH_MESSAGES } from '../../lib/admin-http';
+import { getLastCronRun, summarizeCronRun } from '../../lib/cron-run';
 import { getDb } from '../../lib/db';
 import { getSiteState } from '../../lib/publish';
 import { serverEnv } from '../../lib/server-env';
@@ -15,6 +17,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
 const db = await getDb('rw', serverEnv());
 const state = db ? await getSiteState(db) : null;
+const cron = db ? await getLastCronRun(db) : null;
+const cronSummary = cron ? summarizeCronRun(cron, new Date()) : null;
 const key = Astro.url.searchParams.get('p') ?? '';
 const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : null;
 ---
@@ -24,14 +28,25 @@ const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : nu
   <p class="adm-lead">Estás dentro del panel de administración.</p>
   {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
   {state && <PublishBanner state={state} />}
+  <CronSummary summary={cronSummary} />
   <div class="adm-actions">
     <a href="/admin/eventos" class="btn btn-primary">Eventos</a>
     <a href="/admin/galeria" class="btn btn-primary">Galería</a>
     <form method="post" action="/api/auth/logout">
       <button type="submit" class="btn btn-ghost">Salir</button>
     </form>
-    <form method="post" action="/api/admin/sessions/revoke-all">
-      <button type="submit" class="btn btn-ghost">Cerrar todas las sesiones</button>
-    </form>
   </div>
+  <section class="adm-sessions" aria-labelledby="sesiones">
+    <h2 id="sesiones">Sesiones</h2>
+    <p class="adm-meta">Cerrar mis sesiones sale de tu cuenta en todos tus dispositivos: no afecta a las demás personas.</p>
+    <div class="adm-actions">
+      <form method="post" action="/api/admin/sessions/revoke-all">
+        <button type="submit" class="btn btn-ghost">Cerrar todas mis sesiones</button>
+      </form>
+    </div>
+    <p class="adm-meta">Si se perdió un celular o una computadora, cerrá las sesiones de todas las personas: cada una vuelve a entrar con Google.</p>
+    <div class="adm-actions">
+      <a href="/admin/sesiones/cerrar-todas" class="btn btn-ghost">Cerrar las sesiones de todas</a>
+    </div>
+  </section>
 </AdminLayout>

@@ -170,10 +170,10 @@ describe('páginas', () => {
   const evil = '<script>alert(1)</script><img src=x onerror=alert(2)>';
   // Etiquetas reales del HTML (el tokenizador respeta las comillas: `<` dentro de un atributo entre comillas es inerte)
   const tags = (html: string) => [...html.matchAll(/<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g)].map((m) => m[1]!.toLowerCase());
-  // El layout trae tres scripts propios (dos del sitio y el del panel); cualquier otro, o un img/b/svg, vendría del contenido
+  // El layout trae un solo script propio (/admin.js, externo); cualquier otro, o un img/b/svg, vendría del contenido
   const noInjected = (html: string) => {
     const names = tags(html);
-    expect(names.filter((n) => n === 'script')).toHaveLength(3);
+    expect(names.filter((n) => n === 'script')).toHaveLength(1);
     for (const n of ['img', 'b', 'svg', 'iframe']) expect(names).not.toContain(n);
   };
 
@@ -255,8 +255,9 @@ describe('textos, mensajes y errores amigables', () => {
     const tokenB = /name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec((await render(NewPage as never, '/admin/eventos/nuevo')).html)?.[1];
     expect(tokenA).toBeTruthy();
     expect(tokenA).not.toBe(tokenB);
-    // el script que deshabilita el botón vive en el layout (el formulario funciona sin él)
-    expect(readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8')).toContain('form[data-once]');
+    // el script que deshabilita el botón es un archivo propio (la CSP del panel no admite scripts inline); el formulario funciona sin él
+    expect(readFileSync(new URL('../public/admin.js', import.meta.url), 'utf8')).toContain('form[data-once]');
+    expect(readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8')).toContain('src="/admin.js"');
   });
 
   it('mensajes: según el estado al crear, y "guardado" y "estado" avisan que falta publicar, con link al Panel', async () => {

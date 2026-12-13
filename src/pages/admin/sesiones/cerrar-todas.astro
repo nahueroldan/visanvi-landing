@@ -1,0 +1,24 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+
+export const prerender = false;
+
+// Página de confirmación (sin JavaScript): el cierre global solo se ejecuta con el POST de este formulario.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+<AdminLayout title="Cerrar las sesiones de todas" current="panel">
+  <p class="eyebrow">Seguridad</p>
+  <h1>¿Cerrar las sesiones de todas?</h1>
+  <p class="adm-lead">Usalo si se perdió o te robaron un celular o una computadora donde alguien entró al panel.</p>
+  <ul class="adm-steps">
+    <li>Se cierran las sesiones de <strong>todas las personas</strong> del panel, en todos sus dispositivos, y también la tuya.</li>
+    <li>Cada una tiene que volver a entrar con su cuenta de Google.</li>
+    <li>No se borra ningún evento, foto ni cambio guardado.</li>
+    <li>Si el celular perdido todavía tiene la sesión de Google abierta, cambiá también la contraseña de esa cuenta de Google.</li>
+  </ul>
+  <form method="post" action="/api/admin/sessions/revoke-all-global" class="adm-actions" data-once>
+    <button type="submit" class="btn btn-primary">Sí, cerrar todas las sesiones</button>
+    <a href="/admin" class="btn btn-ghost">No, volver al panel</a>
+  </form>
+</AdminLayout>

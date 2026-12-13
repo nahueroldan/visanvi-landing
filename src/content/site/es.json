@@ -187,21 +187,33 @@
   },
   "privacy": {
     "title": "Política de privacidad",
-    "description": "Cómo cuidamos tus datos en el sitio de Visanví Garden: sin cookies ni analítica, y datos solo por WhatsApp o Instagram.",
+    "description": "Cómo cuidamos tus datos en el sitio de Visanví Garden: el sitio público no usa cookies ni analítica, y explicamos qué guarda el panel de las administradoras.",
     "updated": "Última actualización: diciembre de 2026",
     "back": "Volver al inicio",
     "sections": [
       {
         "title": "Qué datos recolectamos",
-        "text": "Este sitio no recolecta datos personales de forma automática. No tiene formularios, cuentas de usuario ni registros propios de visitantes."
+        "text": "El sitio público no recolecta datos personales de forma automática. No tiene formularios, cuentas de usuario ni registros propios de visitantes. Aparte existe un panel de administración, solo para las personas que cuidan el sitio, que explicamos más abajo."
       },
       {
         "title": "Cookies y analítica",
-        "text": "No usamos cookies ni herramientas de analítica o seguimiento, propias ni de terceros. Tu visita no deja ningún rastro en este sitio."
+        "text": "El sitio público no usa cookies ni herramientas de analítica o seguimiento, propias ni de terceros. No dejamos cookies ni rastros propios por tu visita; el servicio que aloja el sitio (Vercel) guarda registros técnicos de acceso, que incluyen la dirección IP, para que el sitio funcione y para su seguridad. Solo el panel de administración usa cookies técnicas, imprescindibles para mantener la sesión iniciada y proteger los formularios; no se usan para nada más y no las ves si solo visitás el sitio."
       },
       {
         "title": "Cuando nos escribís",
         "text": "Si nos contactás por WhatsApp o Instagram, usamos tus datos (nombre, número y el contenido del mensaje) solo para responderte y, si avanzamos, para coordinar tu pedido o tu lugar en un taller. No los compartimos ni los vendemos. Esos mensajes quedan en esas aplicaciones, que tienen sus propias políticas."
+      },
+      {
+        "title": "Panel de administración",
+        "text": "Las administradoras del sitio inician sesión con su cuenta de Google; de Google solo recibimos su correo, para comprobar que está autorizada. En nuestra base solo se guarda una huella cifrada de la sesión (no la sesión en sí) y un registro de las acciones del panel, por ejemplo \"se editó un evento\", con la fecha y quién la hizo. Ese registro no tiene datos personales de visitantes y se borra al año. Para frenar abusos, los intentos de ingreso se cuentan con una versión cifrada de la dirección IP que se borra en un día como máximo."
+      },
+      {
+        "title": "Fotos y videos",
+        "text": "Las fotos y videos de la galería los suben las administradoras. Las fotos se procesan antes de subirse: se achican y se les elimina la ubicación y otros datos ocultos. Los videos no se procesan: pueden conservar la ubicación (GPS) del teléfono donde se grabaron y otros datos ocultos. Si aparecés en una foto o un video y querés que lo saquemos, escribinos por WhatsApp. Lo que se manda a la papelera deja de aparecer en el sitio, pero el archivo sigue accesible por su dirección directa hasta 30 días; si nos lo pedís por una cuestión de privacidad, lo borramos de inmediato."
+      },
+      {
+        "title": "Servicios que usamos",
+        "text": "El sitio se aloja en Vercel, los datos del panel se guardan en una base de datos de Neon y los archivos en Vercel Blob. Google se usa solo para iniciar sesión en el panel. Cada uno de esos servicios tiene su propia política de privacidad."
       },
       {
         "title": "Enlaces externos",
