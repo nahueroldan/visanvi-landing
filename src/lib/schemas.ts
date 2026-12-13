@@ -8,6 +8,12 @@ const assetPath = z.string().refine((s) => /^\/(?!\/)/.test(s) || s.startsWith('
 const uniqueIds = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 const item = z.object({ title: text, text });
 
+// Descarta fechas que JS normaliza en silencio (por ejemplo 2026-02-31)
+const isRealDate = (d: string) => {
+  const t = Date.parse(`${d}T12:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(d);
+};
+
 export const EVENT_TYPES = ['taller', 'feria'] as const;
 export const GALLERY_CATEGORIES = ['taller', 'macetas', 'kokedamas', 'ferias'] as const;
 
@@ -18,7 +24,7 @@ export const eventSchema = z.object({
   title: text,
   subtitle: z.string().optional(),
   // YYYY-MM-DD (día del evento, hora de Argentina)
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD').refine((d) => !Number.isNaN(Date.parse(`${d}T12:00:00Z`)), 'Fecha inválida'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD').refine(isRealDate, 'Fecha inválida'),
   // HH:MM en 24 hs
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Formato HH:MM'),
   place: text,
@@ -32,21 +38,21 @@ export const eventSchema = z.object({
 });
 
 // Ítem de galería: foto o video. En video, `poster` es obligatorio (imagen que se ve antes de reproducir).
-export const galleryItemSchema = z
-  .object({
-    id: z.string().regex(/^[a-z0-9-]+$/, 'id en minúsculas, números y guiones'),
-    type: z.enum(['image', 'video']),
-    category: z.enum(GALLERY_CATEGORIES),
-    // Ruta en public/ (empieza con /) o URL https
-    src: assetPath,
-    poster: assetPath.optional(),
-    alt: text,
-    caption: z.string().optional(),
-    // Posición en la grilla (menor primero); a igual orden, por id
-    order: z.number().default(0),
-    mock: z.boolean().default(false),
-  })
-  .refine((g) => g.type !== 'video' || !!g.poster, { message: 'Un video necesita poster', path: ['poster'] });
+const galleryItemBase = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/, 'id en minúsculas, números y guiones'),
+  type: z.enum(['image', 'video']),
+  category: z.enum(GALLERY_CATEGORIES),
+  // Ruta en public/ (empieza con /) o URL https
+  src: assetPath,
+  poster: assetPath.optional(),
+  alt: text,
+  caption: z.string().optional(),
+  // Posición en la grilla (menor primero); a igual orden, por id
+  order: z.number().default(0),
+  mock: z.boolean().default(false),
+});
+const videoNeedsPoster = (g: { type: string; poster?: string }) => g.type !== 'video' || !!g.poster;
+export const galleryItemSchema = galleryItemBase.refine(videoNeedsPoster, { message: 'Un video necesita poster', path: ['poster'] });
 
 export const eventsFileSchema = z.array(eventSchema).refine(uniqueIds, 'Hay ids repetidos en events.json');
 export const galleryFileSchema = z.array(galleryItemSchema).refine(uniqueIds, 'Hay ids repetidos en gallery.json');
@@ -150,6 +156,49 @@ export const siteSchema = z.object({
   footer: z.object({ rights: text, privacy: text, madeWith: text }),
   notFound: z.object({ title: text, text, home: text }),
 });
+
+// ---------------------------------------------------------------------------
+// Base de datos (panel admin, etapa 2): filas de `events` y `media`.
+// Se derivan de los esquemas de arriba para no duplicar reglas.
+// ---------------------------------------------------------------------------
+
+export const CONTENT_STATUSES = ['draft', 'published', 'deleted'] as const;
+const status = z.enum(CONTENT_STATUSES);
+const hhmm = eventSchema.shape.time;
+
+// Texto de alt obligatorio: 5 a 200 caracteres (sin contar espacios de los extremos)
+export const altEsSchema = z.string().trim().min(5, 'alt_es: mínimo 5 caracteres').max(200, 'alt_es: máximo 200 caracteres');
+
+// Evento en la base: `time` pasa a `start_time`, se agrega `end_time` y el link de reserva (solo https).
+export const dbEventSchema = eventSchema.omit({ time: true, mock: true, whatsappMessage: true }).extend({
+  // La base guarda NULL donde el JSON omite el campo
+  subtitle: z.string().nullish(),
+  description: z.string().nullish(),
+  cta: z.string().nullish(),
+  whatsapp_message: z.string().nullish(),
+  start_time: hhmm,
+  end_time: hhmm.nullish(),
+  reserve_url: httpsUrl.nullish(),
+  status,
+});
+
+// Media en la base: `alt` pasa a `alt_es` (obligatorio), las URLs son solo https y se guardan las dimensiones.
+export const dbMediaSchema = galleryItemBase
+  .omit({ alt: true, mock: true, src: true, poster: true })
+  .extend({
+    src: httpsUrl,
+    thumb_src: httpsUrl.nullish(),
+    poster: httpsUrl.nullish(),
+    alt_es: altEsSchema,
+    caption: z.string().nullish(),
+    width: z.number().int().positive().nullish(),
+    height: z.number().int().positive().nullish(),
+    status,
+  })
+  .refine((m) => videoNeedsPoster({ type: m.type, poster: m.poster ?? undefined }), { message: 'Un video necesita poster', path: ['poster'] });
+
+export type DbEvent = z.infer<typeof dbEventSchema>;
+export type DbMedia = z.infer<typeof dbMediaSchema>;
 
 export type SiteData = z.infer<typeof siteSchema>;
 export type EventData = z.infer<typeof eventSchema>;

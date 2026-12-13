@@ -42,6 +42,14 @@ El formato de los textos, los eventos y la galería está en [docs/contenido.md]
 SITE_URL=https://tu-dominio.com SITE_STRICT=1 npm run build
 ```
 
+## Panel admin (etapa 2)
+
+En desarrollo: un panel `/admin` para que las dueñas suban fotos y administren eventos sin tocar código. Diseño, plan de PRs y variables necesarias en [`docs/admin-design.md`](docs/admin-design.md); plantilla de variables en `.env.example`.
+
+- Sin `DATABASE_URL_RO` el sitio usa los JSON de `src/content/data/`, como hasta ahora.
+- Con `VERCEL_ENV=production` y sin esa variable el build falla a propósito.
+- `npm run db:migrate` aplica `db/migrations/*.sql` con `DATABASE_URL`.
+
 ## CI
 
 `.github/workflows/ci.yml` corre en cada pull request y en `main`: `npm run typecheck`, `npm test`, `npm run build` y `npm run smoke`.
@@ -57,7 +65,9 @@ tests/                    Tests de Vitest
 src/components/           EventCard, Gallery (lightbox), Leaf, ExtLink
 src/content/site/es.json  Textos
 src/content/data/         events.json y gallery.json
-src/content.config.ts     Colecciones
+src/content.config.ts     Colecciones (loader: base o JSON)
+src/lib/                  Esquemas, db.ts y origen de datos del loader
+db/migrations/            Migraciones SQL del panel admin
 src/lib/                  Esquemas Zod, filtrado de eventos y links de WhatsApp
 src/layouts/Layout.astro  Head, SEO, JSON-LD y scripts
 src/pages/es/             Landing y privacidad
