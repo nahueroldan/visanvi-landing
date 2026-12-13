@@ -66,6 +66,9 @@ const { title, current = 'panel' } = Astro.props;
   .adm-thumb { width: 96px; height: 120px; flex: none; object-fit: cover; border-radius: 14px; background: var(--color-sage-soft); }
   .adm-preview { margin-top: 0.75rem; }
   .adm-preview img, .adm-preview video { max-width: 100%; max-height: 18rem; border-radius: 16px; background: var(--color-sage-soft); }
+  .adm-preview img { width: auto; height: auto; object-fit: contain; }
+  .adm-progress { height: 0.75rem; margin-top: 0.5rem; border-radius: 9999px; background: var(--color-sage-soft); overflow: hidden; }
+  .adm-progress div { height: 100%; width: 0; background: var(--color-forest); }
   .adm-filebox { padding: 1rem 1.25rem; border-width: 2px; border-style: dashed; border-color: var(--color-forest); border-radius: 16px; }
   .adm-row { display: grid; gap: 1.25rem; }
   @media (min-width: 40rem) { .adm-row { grid-template-columns: 1fr 1fr; } }

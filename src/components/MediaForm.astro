@@ -48,6 +48,8 @@ const a11y = (f: EditField, hint = false) => ({
         {uploaded && (values.type === 'video' ? <img src={values.poster} alt="Portada del video subido" width="160" height="200" /> : <img src={values.thumb_src || values.src} alt="Foto subida" width="160" height="200" />)}
       </div>
       <p class="adm-hint" role="status" data-status></p>
+      <div class="adm-progress" role="progressbar" aria-label="Progreso de la subida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-progress hidden><div data-progress-bar></div></div>
+      <p class="adm-hint" aria-hidden="true" data-progress-text hidden></p>
       <input type="hidden" name="type" value={values.type} data-field="type" />
       <input type="hidden" name="src" value={values.src} data-field="src" />
       <input type="hidden" name="thumb_src" value={values.thumb_src} data-field="thumb_src" />

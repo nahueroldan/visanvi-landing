@@ -38,7 +38,7 @@ const token = randomBytes(18).toString('base64url');
 </AdminLayout>
 <script>
   import { upload } from '@vercel/blob/client';
-  import { prepareFile, uploadPrepared, UPLOAD_FAILED, type PreparedMedia } from '../../../lib/media-client';
+  import { prepareFile, trackTokenStatus, uploadErrorMessage, UploadError, uploadPrepared, type PreparedMedia } from '../../../lib/media-client';
 
   // La subida es directa del navegador a Blob: el servidor solo entrega un token y después verifica el archivo.
   const form = document.querySelector<HTMLFormElement>('[data-media-form]');
@@ -46,6 +46,17 @@ const token = randomBytes(18).toString('base64url');
     const input = form.querySelector<HTMLInputElement>('[data-file]')!;
     const fileError = form.querySelector<HTMLElement>('[data-file-error]')!;
     const status = form.querySelector<HTMLElement>('[data-status]')!;
+    const progress = form.querySelector<HTMLElement>('[data-progress]')!;
+    const progressBar = form.querySelector<HTMLElement>('[data-progress-bar]')!;
+    const progressText = form.querySelector<HTMLElement>('[data-progress-text]')!;
+    const setProgress = (p: number | null) => {
+      progress.hidden = p === null;
+      progressText.hidden = p === null;
+      if (p === null) return;
+      progress.setAttribute('aria-valuenow', String(p));
+      progressBar.style.width = `${p}%`;
+      progressText.textContent = `Subiendo… ${p} %`;
+    };
     const preview = form.querySelector<HTMLElement>('[data-preview]')!;
     const submit = form.querySelector<HTMLButtonElement>('[data-submit]')!;
     const field = (name: string) => form.querySelector<HTMLInputElement>(`[data-field="${name}"]`)!;
@@ -93,10 +104,13 @@ const token = randomBytes(18).toString('base64url');
       showError('');
       status.textContent = 'Subiendo… no cierres la página.';
       try {
-        const urls = await uploadPrepared(prepared, async (pathname, body, o) => {
-          const r = await upload(pathname, body, { access: 'public', handleUploadUrl: '/api/admin/blob-upload', contentType: o.contentType, clientPayload: o.clientPayload });
-          return { url: r.url };
-        });
+        // El SDK pierde el estado HTTP del pedido de token: se anota para distinguir "demasiados archivos" (429) de un error de red.
+        const urls = await trackTokenStatus(window, '/api/admin/blob-upload', () =>
+          uploadPrepared(prepared!, async (pathname, body, o) => {
+            const r = await upload(pathname, body, { access: 'public', handleUploadUrl: '/api/admin/blob-upload', contentType: o.contentType, clientPayload: o.clientPayload, onUploadProgress: (e) => o.onProgress?.(e.loaded, e.total) });
+            return { url: r.url };
+          }, undefined, setProgress),
+        );
         field('type').value = prepared.type;
         field('src').value = urls.src;
         field('thumb_src').value = urls.thumb_src;
@@ -105,10 +119,12 @@ const token = randomBytes(18).toString('base64url');
         field('height').value = String(prepared.height);
         uploaded = true;
         status.textContent = 'Guardando…';
+        setProgress(null);
         form.submit();
-      } catch {
+      } catch (e) {
         status.textContent = '';
-        showError(UPLOAD_FAILED);
+        setProgress(null);
+        showError(uploadErrorMessage(e instanceof UploadError ? e.status : null));
         submit.disabled = false;
       }
     });

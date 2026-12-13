@@ -32,6 +32,10 @@ export function detectMime(file: { type: string; name: string }): string {
 export const IMAGE_INPUT_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const ACCEPT = [...IMAGE_INPUT_MIMES, ...VIDEO_MIMES].join(',');
 
+/** El iPhone graba .mov (QuickTime) por defecto: se explica cómo conseguir un mp4. */
+export const MOV_MESSAGE =
+  'Este video es .mov (el formato que graba el iPhone) y no se puede subir. Mandalo como mp4: en el iPhone, Ajustes > Cámara > Formatos > "Más compatible" y grabalo de nuevo; o abrí el video, tocá Compartir y elegí "Más compatible" (o "Compatible") antes de enviarlo. También sirve exportarlo como mp4 desde la computadora.';
+
 export type Classified = { ok: true; kind: 'image' | 'video'; mime: string } | { ok: false; message: string };
 
 export function classifyFile(file: { type: string; name: string; size: number }): Classified {
@@ -39,7 +43,7 @@ export function classifyFile(file: { type: string; name: string; size: number })
   if ((IMAGE_INPUT_MIMES as readonly string[]).includes(mime)) return { ok: true, kind: 'image', mime };
   if ((VIDEO_MIMES as readonly string[]).includes(mime)) return { ok: true, kind: 'video', mime };
   if (mime === 'image/heic' || mime === 'image/heif') return { ok: false, message: 'Las fotos HEIC no se pueden subir. Exportala como JPG o elegí la opción "Más compatible" en los ajustes de la cámara.' };
-  if (mime === 'video/quicktime') return { ok: false, message: 'Los videos .mov no se pueden subir: probá exportarlo como mp4.' };
+  if (mime === 'video/quicktime') return { ok: false, message: MOV_MESSAGE };
   return { ok: false, message: 'Ese tipo de archivo no se puede subir. Elegí una foto (JPG, PNG o WebP) o un video (mp4 o webm).' };
 }
 
@@ -79,22 +83,80 @@ export const uploadPayload = (blob: { type: string; size: number }): string => J
 
 export interface PreparedFile { blob: Blob; mime: string; kind: MediaKind }
 export interface PreparedMedia { type: 'image' | 'video'; width: number; height: number; files: Record<'src' | 'thumb_src' | 'poster', PreparedFile | undefined> }
-export type UploadFn = (pathname: string, body: Blob, opts: { contentType: string; clientPayload: string }) => Promise<{ url: string }>;
+export interface UploadOpts { contentType: string; clientPayload: string; onProgress?: (loaded: number, total: number) => void }
+export type UploadFn = (pathname: string, body: Blob, opts: UploadOpts) => Promise<{ url: string }>;
+
+/** Porcentaje (0-100) del conjunto: bytes de los archivos ya subidos más lo cargado del actual. */
+export function overallPercent(totalBytes: number, doneBytes: number, currentLoaded: number): number {
+  if (!(totalBytes > 0)) return 0;
+  return Math.max(0, Math.min(100, Math.round(((doneBytes + currentLoaded) / totalBytes) * 100)));
+}
 
 /** Sube cada archivo preparado con `upload` (el del SDK, inyectado) y devuelve las URLs por campo. Falla con el primer error. */
-export async function uploadPrepared(prepared: PreparedMedia, upload: UploadFn, random?: () => Uint8Array): Promise<{ src: string; thumb_src: string; poster: string }> {
+export async function uploadPrepared(prepared: PreparedMedia, upload: UploadFn, random?: () => Uint8Array, onPercent?: (percent: number) => void): Promise<{ src: string; thumb_src: string; poster: string }> {
   const out = { src: '', thumb_src: '', poster: '' };
-  for (const field of ['src', 'thumb_src', 'poster'] as const) {
-    const f = prepared.files[field];
-    if (!f) continue;
+  const fields = (['src', 'thumb_src', 'poster'] as const).filter((f) => prepared.files[f]);
+  const totalBytes = fields.reduce((n, f) => n + prepared.files[f]!.blob.size, 0);
+  let done = 0;
+  onPercent?.(0);
+  for (const field of fields) {
+    const f = prepared.files[field]!;
     const pathname = buildPathname(f.kind, f.mime, random?.());
-    const r = await upload(pathname, f.blob, { contentType: f.mime, clientPayload: uploadPayload({ type: f.mime, size: f.blob.size }) });
+    const r = await upload(pathname, f.blob, {
+      contentType: f.mime,
+      clientPayload: uploadPayload({ type: f.mime, size: f.blob.size }),
+      onProgress: (loaded) => onPercent?.(overallPercent(totalBytes, done, loaded)),
+    });
+    done += f.blob.size;
+    onPercent?.(overallPercent(totalBytes, done, 0));
     out[field] = r.url;
   }
   return out;
 }
 
-export const UPLOAD_FAILED = 'No pudimos subir el archivo. Revisá la conexión y probá de nuevo. Si sigue fallando, quizás llegaste al límite de 30 archivos por hora.';
+/** Error de subida con el estado HTTP que respondió el servidor al pedir el token (el SDK lo pierde). */
+export class UploadError extends Error {
+  constructor(message: string, readonly status: number | null) {
+    super(message);
+  }
+}
+
+export const UPLOAD_RATE_LIMITED = 'Subiste muchos archivos esta hora: esperá un rato o probá con menos; cada foto cuenta doble.';
+export const UPLOAD_SESSION_EXPIRED = 'Tu sesión venció. Volvé a entrar y subí el archivo de nuevo.';
+export const UPLOAD_REJECTED = 'El servidor no aceptó este archivo (tipo o tamaño fuera de lo permitido). Probá con otro.';
+
+/** Mensaje según el estado del pedido de token: 429 no es un error de red. */
+export function uploadErrorMessage(status: number | null): string {
+  if (status === 429) return UPLOAD_RATE_LIMITED;
+  if (status === 401) return UPLOAD_SESSION_EXPIRED;
+  if (status === 400 || status === 422) return UPLOAD_REJECTED;
+  if (status === 503) return 'La subida no está configurada. Avisale al desarrollador.';
+  return UPLOAD_FAILED;
+}
+
+/**
+ * Corre `fn` anotando el estado HTTP de las respuestas de `endpoint` (el pedido de token) con un `fetch` envuelto
+ * y siempre lo restaura. Si `fn` falla, lanza un `UploadError` con ese estado.
+ */
+export async function trackTokenStatus<T>(target: { fetch: typeof fetch }, endpoint: string, fn: () => Promise<T>): Promise<T> {
+  const original = target.fetch;
+  let status: number | null = null;
+  target.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const res = await original.call(target, input, init);
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (u.includes(endpoint)) status = res.status;
+    return res;
+  }) as typeof fetch;
+  try {
+    return await fn();
+  } catch (e) {
+    throw new UploadError(e instanceof Error ? e.message : 'error', status);
+  } finally {
+    target.fetch = original;
+  }
+}
+
+export const UPLOAD_FAILED = 'No pudimos subir el archivo. Revisá la conexión y probá de nuevo.';
 
 // ---------------------------------------------------------------------------
 // Navegador: canvas y DOM (no se prueba con Vitest; se verifica a mano en el navegador)
