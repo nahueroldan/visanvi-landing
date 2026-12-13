@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ipKey, purgeRateLimits, rateLimit } from '../src/lib/ratelimit';
+import { ipBucket, ipKey, purgeRateLimits, rateLimit } from '../src/lib/ratelimit';
 import { createTestDb } from './helpers/pglite';
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -36,9 +36,20 @@ describe('rate limit', () => {
     expect((await t.db.query('SELECT 1 FROM rate_limits')).length).toBe(1);
   });
 
-  it('la clave de IP no guarda la IP en claro', () => {
-    const k = ipKey('callback', '203.0.113.7');
+  it('la clave de IP es un HMAC con secreto: no guarda la IP y cambia con el secreto', () => {
+    const k = ipKey('callback', '203.0.113.7', 's1');
     expect(k).toMatch(/^callback:[0-9a-f]{32}$/);
     expect(k).not.toContain('203.0.113.7');
+    expect(ipKey('callback', '203.0.113.7', 's2')).not.toBe(k);
+    expect(ipKey('callback', '203.0.113.7', 's1')).toBe(k);
+  });
+
+  it('IPv6 se agrupa por /64; IPv4 e IPv4 mapeada no', () => {
+    expect(ipBucket('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe(ipBucket('2001:db8:1:2::1'));
+    expect(ipBucket('2001:db8:1:2::1')).not.toBe(ipBucket('2001:db8:1:3::1'));
+    expect(ipKey('c', '2001:db8:1:2:1::9', 's')).toBe(ipKey('c', '2001:DB8:1:2:ffff::1', 's'));
+    expect(ipBucket('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(ipBucket('203.0.113.7')).toBe('203.0.113.7');
+    expect(ipBucket('no-es-una-ip:')).toBe('no-es-una-ip:');
   });
 });

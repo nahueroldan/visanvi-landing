@@ -27,14 +27,26 @@ export const isAllowed = (email: string, raw: string | undefined): boolean => pa
 export interface AuthConfig {
   clientId: string;
   clientSecret: string;
+  /** Secreto para el HMAC de las claves de rate limit por IP. */
+  rateLimitSecret: string;
 }
 
-/** null si falta algo para operar el panel (Google o base). El sitio público no depende de esto. */
+const DEV_RATE_LIMIT_SECRET = 'dev-only-rate-limit-secret';
+/** Máximo de `login_denied` escritos en audit_log por minuto y por IP. */
+export const DENIED_AUDIT_LIMIT = 5;
+
+/**
+ * null si falta algo para operar el panel (Google, base o, en producción, RATE_LIMIT_SECRET): falla cerrado.
+ * El sitio público no depende de esto.
+ */
 export function authConfig(env: Env): AuthConfig | null {
   const clientId = env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret || !env.DATABASE_URL) return null;
-  return { clientId, clientSecret };
+  const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL_ENV);
+  const rateLimitSecret = env.RATE_LIMIT_SECRET?.trim() || (production ? '' : DEV_RATE_LIMIT_SECRET);
+  if (!rateLimitSecret) return null;
+  return { clientId, clientSecret, rateLimitSecret };
 }
 
 export const redirectUri = (url: URL): string => `${url.origin}/api/auth/callback`;
@@ -100,7 +112,7 @@ export async function completeLogin(i: LoginInput): Promise<LoginResult> {
   const cfg = authConfig(i.env);
   if (!cfg) return { ok: false, status: 503, reason: 'not_configured' };
 
-  const rl = await rateLimit(i.db, ipKey('callback', i.ip), CALLBACK_LIMIT, 60, i.now);
+  const rl = await rateLimit(i.db, ipKey('callback', i.ip, cfg.rateLimitSecret), CALLBACK_LIMIT, 60, i.now);
   if (!rl.allowed) return { ok: false, status: 429, reason: 'rate_limited', retryAfterSeconds: rl.retryAfterSeconds };
   await purgeRateLimits(i.db, i.now);
 
@@ -109,17 +121,23 @@ export async function completeLogin(i: LoginInput): Promise<LoginResult> {
     return { ok: false, status: 400, reason: 'bad_state' };
   }
 
+  // Una IP no puede inflar audit_log: pasado el límite se deja de escribir `login_denied`.
+  const auditDenied = async (reason: string) => {
+    const r = await rateLimit(i.db, ipKey('denied', i.ip, cfg.rateLimitSecret), DENIED_AUDIT_LIMIT, 60, i.now);
+    if (r.allowed) await audit(i.db, { actor: 'anonymous', action: 'login_denied', entity: 'session', detail: { reason } });
+  };
+
   let email: string;
   try {
     ({ email } = verifyIdTokenClaims(await i.exchange(i.query.code, cookie.verifier), cfg.clientId, i.now));
   } catch (err) {
     const reason = err instanceof AuthError ? `id_token:${err.message}` : 'exchange_failed';
-    await audit(i.db, { actor: 'anonymous', action: 'login_denied', entity: 'session', detail: { reason } });
+    await auditDenied(reason);
     return { ok: false, status: 403, reason };
   }
 
   if (!isAllowed(email, i.env.ADMIN_EMAILS)) {
-    await audit(i.db, { actor: 'anonymous', action: 'login_denied', entity: 'session', detail: { reason: 'not_allowed' } });
+    await auditDenied('not_allowed');
     return { ok: false, status: 403, reason: 'not_allowed' };
   }
 

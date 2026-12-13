@@ -140,6 +140,24 @@ describe('callback (completeLogin)', () => {
     expect(await login({ now: new Date(now.getTime() + 61_000) })).toMatchObject({ ok: true });
   });
 
+  it('RATE_LIMIT_SECRET: en producción falta => falla cerrado (503); en desarrollo hay valor por defecto', async () => {
+    expect(await login({ env: { ...env, NODE_ENV: 'production' } })).toMatchObject({ ok: false, status: 503 });
+    expect(await login({ env: { ...env, VERCEL_ENV: 'preview' } })).toMatchObject({ ok: false, status: 503 });
+    expect(await login({ env: { ...env, NODE_ENV: 'production', RATE_LIMIT_SECRET: 'x'.repeat(32) } })).toMatchObject({ ok: true });
+    expect(await login({ env })).toMatchObject({ ok: true });
+  });
+
+  it('login_denied no se escribe más de 5 veces por minuto por IP (el 403 sigue igual)', async () => {
+    const denied = () => login({ exchange: async () => goodClaims({ email: 'intrusa@example.com' }, now.getTime()), query: { code: 'abc', state } });
+    // el rate limit del callback (10/min) corta antes que el de auditoría si se supera; 8 intentos < 10
+    for (let i = 0; i < 8; i++) expect(await denied()).toMatchObject({ ok: false, status: 403 });
+    const n = Number((await t.db.query<{ n: string }>("SELECT count(*) AS n FROM audit_log WHERE action = 'login_denied'"))[0]!.n);
+    expect(n).toBe(5);
+    // otra IP no se ve afectada
+    await login({ ip: '198.51.100.9', exchange: async () => goodClaims({ email: 'intrusa@example.com' }, now.getTime()) });
+    expect(Number((await t.db.query<{ n: string }>("SELECT count(*) AS n FROM audit_log WHERE action = 'login_denied'"))[0]!.n)).toBe(6);
+  });
+
   it('el cookie de oauth se empaqueta y desempaqueta, y rechaza formas inválidas', () => {
     expect(unpackOauthCookie(cookie)).toEqual({ state, verifier });
     expect(unpackOauthCookie('a.b')).toBeNull();
