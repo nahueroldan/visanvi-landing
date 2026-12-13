@@ -14,9 +14,9 @@ const { title, current = 'panel' } = Astro.props;
   <main id="main" class="adm-main">
     <slot />
   </main>
+  <!-- Script externo (public/admin.js), dentro del body: la CSP del panel no admite scripts inline. -->
+  <script slot="scripts" is:inline src="/admin.js" defer></script>
 </Layout>
-<!-- Script externo (public/admin.js): la CSP del panel no admite scripts inline. -->
-<script is:inline src="/admin.js" defer></script>
 <style is:global>
   .adm-bar { background: var(--color-paper); border-bottom: 1.5px solid var(--color-line); }
   .adm-nav { max-width: 40rem; margin: 0 auto; padding: 0.5rem 1rem; display: flex; gap: 0.25rem; flex-wrap: wrap; }

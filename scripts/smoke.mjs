@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkPanelBuild, loadPanelBuild } from './panel-csp-check.mjs';
 
 const errors = [];
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -129,6 +130,12 @@ const sm = has('sitemap-0.xml') ? read('sitemap-0.xml') : '';
 check(sm.includes('/es/') && !sm.includes('/en/'), 'sitemap-0.xml: debe listar /es/ y ninguna ruta /en/');
 check(!/\/(admin|api)(\/|<)/.test(sm), 'sitemap-0.xml: no debe listar /admin ni /api');
 check(!/hreflang|xhtml:link/.test(sm), 'sitemap-0.xml: no debe tener alternos de idioma');
+
+// La CSP del panel (script-src 'self', sin estilos inline) exige que las rutas /admin y /api no produzcan nada inline.
+// Solo se puede revisar si el build dejó la salida del servidor (.vercel/output).
+const panel = loadPanelBuild(fileURLToPath(new URL('../', import.meta.url)));
+if (panel) errors.push(...checkPanelBuild(panel).map((e) => `panel/CSP: ${e}`));
+else console.warn('smoke: no hay .vercel/output; se omite el chequeo de la CSP del panel');
 
 if (errors.length) {
   console.error('Smoke test FALLÓ:\n- ' + errors.join('\n- '));

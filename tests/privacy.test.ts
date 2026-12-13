@@ -5,7 +5,7 @@ const es = JSON.parse(readFileSync(new URL('../src/content/site/es.json', import
 const all = es.privacy.sections.map((s) => `${s.title}. ${s.text}`).join('\n');
 const section = (title: string) => es.privacy.sections.find((s) => s.title === title)?.text ?? '';
 
-describe('política de privacidad: refleja que el panel existe', () => {
+describe('texto fuente de la política de privacidad (es.json): refleja que el panel existe', () => {
   it('el sitio público sigue sin cookies ni analítica y las cookies técnicas son solo del panel', () => {
     const t = section('Cookies y analítica');
     expect(t).toMatch(/sitio público no usa cookies/);

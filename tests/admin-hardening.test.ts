@@ -63,12 +63,12 @@ describe('/admin: limpieza automática', () => {
   });
 });
 
-describe('accesibilidad del panel', () => {
+describe('accesibilidad del panel (render con el Container API y CSS fuente)', () => {
   it('las miniaturas de la galería llevan el alt real solo si hay título; sin título el texto ya está al lado (alt vacío, sin duplicar)', async () => {
     await t.pg.exec(`TRUNCATE media;
       INSERT INTO media (id, type, category, src, thumb_src, alt_es, caption, status) VALUES
       ('con-titulo','image','macetas','https://abc.public.blob.vercel-storage.com/media/img/a.webp','https://abc.public.blob.vercel-storage.com/media/thumb/a.webp','Maceta rosa con hojas pintadas','Maceta rosa','published'),
-      ('sin-titulo','image','macetas','https://abc.public.blob.vercel-storage.com/media/img/b.webp','https://abc.public.blob.vercel-storage.com/media/thumb/b.webp','Kokedama colgado en una ventana','','published')`);
+      ('sin-titulo','image','macetas','https://abc.public.blob.vercel-storage.com/media/img/b.webp','https://abc.public.blob.vercel-storage.com/media/thumb/b.webp','Kokedama colgado en una ventana',NULL,'published')`);
     const { html } = await render(Gallery as never, '/admin/galeria');
     const imgs = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
     expect(imgs).toHaveLength(2);
@@ -76,9 +76,12 @@ describe('accesibilidad del panel', () => {
     expect(imgs.some((i) => i.includes('alt="Maceta rosa con hojas pintadas"'))).toBe(true);
     // Astro escribe el alt vacío como atributo sin valor (`alt`), equivalente a alt=""
     expect(imgs.some((i) => / alt( |>)/.test(i))).toBe(true);
+    // Sin título (caption NULL) el <h3> muestra el alt_es: por eso la miniatura queda con alt vacío
+    expect(html).toMatch(/<h3>Kokedama colgado en una ventana<\/h3>/);
+    expect(html).toMatch(/<h3>Maceta rosa<\/h3>/);
   });
 
-  it('los links del resumen de errores miden al menos 44 px de alto (objetivo táctil)', () => {
+  it('CSS fuente: los links del resumen de errores y del menú declaran min-height de 44 px (objetivo táctil; el tamaño real se midió en un navegador)', () => {
     const css = readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8');
     expect(css).toMatch(/\.adm-summary a \{[^}]*min-height: 44px/);
     expect(css).toMatch(/\.adm-nav a \{[^}]*min-height: 44px/);

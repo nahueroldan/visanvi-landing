@@ -67,5 +67,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <a href="#main" class="skip-link">{site.a11y.skip}</a>
     <slot />
     {!panel && <PublicScripts />}
+    <slot name="scripts" />
   </body>
 </html>
