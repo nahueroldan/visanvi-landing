@@ -30,8 +30,18 @@ const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : nu
     <form method="post" action="/api/auth/logout">
       <button type="submit" class="btn btn-ghost">Salir</button>
     </form>
-    <form method="post" action="/api/admin/sessions/revoke-all">
-      <button type="submit" class="btn btn-ghost">Cerrar todas las sesiones</button>
-    </form>
   </div>
+  <section class="adm-sessions" aria-labelledby="sesiones">
+    <h2 id="sesiones">Sesiones</h2>
+    <p class="adm-meta">Cerrar mis sesiones sale de tu cuenta en todos tus dispositivos: no afecta a las demás personas.</p>
+    <div class="adm-actions">
+      <form method="post" action="/api/admin/sessions/revoke-all">
+        <button type="submit" class="btn btn-ghost">Cerrar todas mis sesiones</button>
+      </form>
+    </div>
+    <p class="adm-meta">Si se perdió un celular o una computadora, cerrá las sesiones de todas las personas: cada una vuelve a entrar con Google.</p>
+    <div class="adm-actions">
+      <a href="/admin/sesiones/cerrar-todas" class="btn btn-ghost">Cerrar las sesiones de todas</a>
+    </div>
+  </section>
 </AdminLayout>
