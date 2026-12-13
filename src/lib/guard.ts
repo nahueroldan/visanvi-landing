@@ -15,6 +15,8 @@ export const MUTATION_LIMIT = 60; // por minuto y por sesión
 export interface GuardContext {
   request: Request;
   url: URL;
+  /** Patrón de la ruta que Astro realmente enrutó (por ejemplo `/api/admin/events/[id]`). */
+  routePattern?: string;
   cookies: CookieJar;
   locals: { user?: { email: string; tokenHash: string } };
 }
@@ -26,9 +28,8 @@ export interface GuardDeps {
 }
 
 /**
- * Ruta normalizada como la ve el router de Astro: decodifica el porcentaje (varias veces), colapsa
- * `//` y `..`, pasa a minúsculas y quita la barra final. Si no se puede decodificar devuelve null
- * y el llamador trata la ruta como protegida.
+ * Ruta normalizada de forma agresiva: decodifica el porcentaje (varias veces), colapsa `//` y `..`,
+ * pasa a minúsculas y quita la barra final. Si no se puede decodificar devuelve null.
  */
 export function normalizePath(pathname: string): string | null {
   let p = pathname;
@@ -42,30 +43,65 @@ export function normalizePath(pathname: string): string | null {
 }
 
 const under = (p: string, base: string) => p === base || p.startsWith(`${base}/`);
+const underPanel = (p: string) => under(p, '/admin') || under(p, '/api');
 
-/** Solo /admin y /api pasan por el guard. Todo lo demás (sitio público) retorna de inmediato. */
-export function isGuardedPath(pathname: string): boolean {
-  const p = normalizePath(pathname);
-  return p === null || under(p, '/admin') || under(p, '/api');
+/** Lo mismo que hace el router de Astro (`decodeURI` una vez), para no discrepar con él. */
+function astroView(pathname: string): string | null {
+  try {
+    return decodeURI(pathname).toLowerCase().replace(/\/+$/, '') || '/';
+  } catch {
+    return null;
+  }
 }
 
-/** Rutas que el propio flujo de login atiende sin sesión previa. */
-export const PUBLIC_AUTH_PATHS = ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'];
-export const isPublicAuthPath = (pathname: string): boolean => PUBLIC_AUTH_PATHS.includes(normalizePath(pathname) ?? '');
+/**
+ * Rastros de evasión en la ruta cruda: separadores o puntos codificados (`%2f`, `%5c`, `%2e`),
+ * doble codificación (`%25`), barra invertida y segmentos `.` o `..`.
+ */
+export const hasEvasionTraces = (pathname: string): boolean => /%2f|%5c|%25|%2e|\\/i.test(pathname) || /(^|\/)\.{1,2}(\/|$)/.test(pathname);
 
-const HEADERS = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+/**
+ * Por defecto TODO lo que no se pueda clasificar con certeza es protegido. Solo es pública una ruta que:
+ * Astro enrutó a un patrón fuera de /admin y /api, Y cuyas vistas de la ruta cruda (cruda, decodeURI como
+ * Astro, y decodificación agresiva) tampoco caen bajo /admin o /api.
+ */
+export function isGuardedPath(pathname: string, routePattern?: string): boolean {
+  return (routePattern !== undefined && underPanel(routePattern.toLowerCase())) || guardedByPath(pathname);
+}
+
+function guardedByPath(pathname: string): boolean {
+  const views = [pathname.toLowerCase().replace(/\/+$/, '') || '/', astroView(pathname), normalizePath(pathname)];
+  return views.some((v) => v === null || underPanel(v));
+}
+
+/** Rutas que el propio flujo de login atiende sin sesión previa: coincidencia exacta con el patrón enrutado. */
+export const PUBLIC_AUTH_PATHS = ['/api/auth/login', '/api/auth/callback', '/api/auth/logout'];
+export function isPublicAuthPath(pathname: string, routePattern?: string): boolean {
+  if (routePattern !== undefined) return PUBLIC_AUTH_PATHS.includes(routePattern) && PUBLIC_AUTH_PATHS.includes(pathname.replace(/\/+$/, ''));
+  return PUBLIC_AUTH_PATHS.includes(pathname.replace(/\/+$/, ''));
+}
+
+const HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "frame-ancestors 'none'",
+};
 
 export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Promise<Response>): Promise<Response> {
-  if (!isGuardedPath(ctx.url.pathname)) return next();
+  if (!isGuardedPath(ctx.url.pathname, ctx.routePattern)) return next();
 
   const now = (deps.now ?? (() => new Date()))();
-  const p = normalizePath(ctx.url.pathname);
-  const isApi = p === null || under(p, '/api');
-  const mutating = !isSafeMethod(ctx.request.method);
   const done = (res: Response) => withHeaders(res, HEADERS);
+  // Defensa en profundidad: nada de separadores, puntos ni doble codificación bajo /admin y /api.
+  if (hasEvasionTraces(ctx.url.pathname)) return done(json(400, { error: 'bad_request' }));
+
+  const p = normalizePath(ctx.url.pathname);
+  const isApi = (ctx.routePattern !== undefined && under(ctx.routePattern.toLowerCase(), '/api')) || p === null || under(p, '/api') || under(astroView(ctx.url.pathname) ?? '/api', '/api');
+  const mutating = !isSafeMethod(ctx.request.method);
 
   if (!isSameOrigin(ctx.request, ctx.url)) return done(json(403, { error: 'forbidden' }));
-  if (isPublicAuthPath(ctx.url.pathname)) return done(await next());
+  if (isPublicAuthPath(ctx.url.pathname, ctx.routePattern)) return done(await next());
 
   const unauthorized = () =>
     isApi

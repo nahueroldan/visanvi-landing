@@ -13,13 +13,13 @@ const ORIGIN = 'https://visanvi.example';
 const now = new Date('2026-12-13T12:00:00Z');
 const env = { ADMIN_EMAILS: 'ana@example.com,vivi@example.com' };
 
-async function run(path: string, o: { method?: string; origin?: string | null; token?: string; env?: Record<string, string>; db?: typeof t.db | null; at?: Date } = {}) {
+async function run(path: string, o: { method?: string; origin?: string | null; token?: string; env?: Record<string, string>; db?: typeof t.db | null; at?: Date; pattern?: string } = {}) {
   const method = o.method ?? 'GET';
   const url = new URL(ORIGIN + path);
   const headers: Record<string, string> = {};
   if (o.origin !== null && (o.origin !== undefined || method !== 'GET')) headers.origin = o.origin ?? ORIGIN;
   const jar = fakeJar(o.token ? { '__Host-session': o.token } : {});
-  const ctx: GuardContext = { request: new Request(url, { method, headers }), url, cookies: jar.jar, locals: {} };
+  const ctx: GuardContext = { request: new Request(url, { method, headers }), url, routePattern: o.pattern, cookies: jar.jar, locals: {} };
   const next = vi.fn(async () => new Response('ok', { status: 200 }));
   const response = await guard(ctx, { db: o.db === undefined ? t.db : o.db, env: o.env ?? env, now: () => o.at ?? now }, next);
   return { response, next, ctx, jar };
@@ -75,6 +75,8 @@ describe('rutas protegidas', () => {
     expect(ctx.locals.user).toEqual({ email: 'ana@example.com', tokenHash: hashToken(s.token) });
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+    expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
   });
 
   it('las rutas del login pasan sin sesión', async () => {
@@ -86,6 +88,63 @@ describe('rutas protegidas', () => {
     const s = await createSession(t.db, 'ana@example.com', now);
     const r = await run('/api/admin/x', { token: s.token, at: new Date(now.getTime() + 31 * 24 * 3600 * 1000) });
     expect(r.response.status).toBe(401);
+  });
+});
+
+describe('bypass por rutas codificadas con rutas dinámicas reales', () => {
+  // Astro enruta con decodeURI (no decodifica %2F): estas URLs llegan a una ruta dinámica con el patrón de abajo.
+  const vectors: [string, string, string][] = [
+    ['hacia /api/auth/login', '/api/admin/events/x%2F..%2F..%2F..%2Fauth%2Flogin', '/api/admin/events/[id]'],
+    ['hacia /api/auth/callback', '/api/admin/events/x%2F..%2F..%2F..%2Fauth%2Fcallback', '/api/admin/events/[id]'],
+    ['hacia /es (pública)', '/api/admin/events/x%2F..%2F..%2F..%2F..%2Fes', '/api/admin/events/[id]'],
+    ['doble codificación', '/api/admin/events/x%252F..%252F..%252Fauth%252Flogin', '/api/admin/events/[id]'],
+    ['%2f en minúscula', '/api/admin/events/x%2f..%2f..%2f..%2fes', '/api/admin/events/[id]'],
+    ['%5C (barra invertida)', '/api/admin/events/x%5C..%5C..%5Cauth%5Clogin', '/api/admin/events/[id]'],
+    ['punto codificado', '/api/admin/events/%2e%2e/%2e%2e/auth/login', '/api/admin/events/[id]'],
+    ['segmentos .. literales', '/api/admin/events/x/../../auth/login', '/api/admin/events/[id]'],
+    ['/admin/[...slug] hacia /es', '/admin/x%2F..%2F..%2Fes', '/admin/[...slug]'],
+    ['/admin/[...slug] hacia login', '/admin/x%2F..%2F..%2Fapi%2Fauth%2Flogin', '/admin/[...slug]'],
+    ['mayúsculas', '/API/ADMIN/events/X%2F..%2F..%2FAUTH%2FLOGIN', '/api/admin/events/[id]'],
+    ['barra invertida', '/admin\\x%5c..%5c..%5ces', '/admin/[...slug]'],
+    ['sin patrón (no clasificable)', '/api/admin/events/x%2F..%2F..%2F..%2Fauth%2Flogin', ''],
+  ];
+  for (const method of ['GET', 'POST']) {
+    for (const [name, path, pattern] of vectors) {
+      it(`${method} ${name}: nunca llega a next() sin sesión`, async () => {
+        const { response, next } = await run(path, { method, pattern: pattern || undefined });
+        expect(next).not.toHaveBeenCalled();
+        expect([302, 303, 400, 401, 403]).toContain(response.status);
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+      });
+    }
+  }
+
+  it('las evasiones se rechazan con 400, también con sesión válida', async () => {
+    const s = await createSession(t.db, 'ana@example.com', now);
+    const r = await run('/api/admin/events/x%2F..%2F..%2F..%2Fes', { token: s.token, pattern: '/api/admin/events/[id]' });
+    expect(r.response.status).toBe(400);
+    expect(r.next).not.toHaveBeenCalled();
+  });
+
+  it('una ruta dinámica legítima con sesión sí pasa; sin sesión da 401', async () => {
+    const s = await createSession(t.db, 'ana@example.com', now);
+    expect((await run('/api/admin/events/abc-1', { token: s.token, pattern: '/api/admin/events/[id]' })).next).toHaveBeenCalledOnce();
+    expect((await run('/api/admin/events/abc-1', { pattern: '/api/admin/events/[id]' })).response.status).toBe(401);
+    expect((await run('/admin/eventos/nuevo', { pattern: '/admin/[...slug]' })).response.status).toBe(302);
+  });
+
+  it('solo es pública la ruta cuyo patrón enrutado es exactamente el de login', async () => {
+    expect((await run('/api/auth/login', { pattern: '/api/auth/login' })).next).toHaveBeenCalledOnce();
+    expect((await run('/api/auth/login', { pattern: '/api/admin/events/[id]' })).response.status).toBe(401);
+    expect((await run('/api/auth/callback', { pattern: '/api/[...rest]' })).response.status).toBe(401);
+  });
+
+  it('páginas públicas con su patrón siguen pasando sin tocar la base', async () => {
+    for (const [p, pattern] of [['/es/', '/es'], ['/es/privacidad', '/es/privacidad'], ['/404', '/404'], ['/', '/']] as const) {
+      const r = await run(p, { db: null, pattern });
+      expect(r.next).toHaveBeenCalledOnce();
+      expect(r.response.headers.get('Content-Security-Policy')).toBeNull();
+    }
   });
 });
 
