@@ -1,0 +1,185 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/montserrat';
+@import '@fontsource-variable/geist-mono';
+
+@theme {
+  --font-sans: 'Montserrat Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-bg: #000000;
+  --color-surface: #181818;
+  --color-surface-2: #1f1f1f;
+  --color-line: #313131;
+  --color-muted: #9b9b9b;
+  --color-accent: #7cffb2;
+  --ease-base: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 96px; background: var(--color-bg); }
+body { font-family: var(--font-sans); color: #fff; background: var(--color-bg); font-style: normal; }
+h1, h2, h3 { text-wrap: balance; font-weight: 600; }
+p { text-wrap: pretty; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.text-fade { background: linear-gradient(#fff, #9b9b9b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (forced-colors: active) { .text-fade { color: CanvasText; background: none; } }
+
+/* Scroll reveal: sube 32px, aparece una sola vez */
+.js .reveal { opacity: 0; transform: translateY(32px); transition: opacity 700ms var(--ease-base), transform 700ms var(--ease-base); }
+.js .reveal.is-in { opacity: 1; transform: none; }
+
+/* Tagline reveal: palabras de 50% a 100% en orden de lectura */
+.js .tag-word { opacity: 0.5; transition: opacity 400ms var(--ease-base); }
+.js .tag-word.is-on { opacity: 1; }
+
+.btn { display: inline-flex; min-height: 44px; justify-content: center; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; font-weight: 600; transition: transform 300ms var(--ease-base), background-color 300ms var(--ease-base), opacity 300ms var(--ease-base); }
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: #fff; color: #000; }
+.btn-primary:hover { opacity: 0.88; }
+.btn-ghost { border: 1px solid var(--color-line); }
+.btn-ghost:hover { background: var(--color-surface-2); }
+
+.cta-link { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--color-line); }
+.cta-link:hover { text-decoration-color: #fff; }
+.cta-link svg { transition: transform 300ms var(--ease-base); }
+.cta-link:hover svg { transform: translateX(4px); }
+
+/* Botones de solo icono (44x44) con tooltip CSS: aparece con hover y focus-visible, solo opacity y transform */
+.icon-btn { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 9999px; border: 1px solid var(--color-line); font-size: 20px; transition: scale 300ms var(--ease-base), background-color 300ms var(--ease-base); }
+.icon-btn:hover { background: var(--color-surface-2); scale: 1.05; }
+.icon-btn:active { scale: 0.98; }
+.tip { position: relative; }
+.tip::after { content: attr(aria-label); position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 50; padding: 4px 8px; border: 1px solid var(--color-line); border-radius: 8px; background: #272727; color: #fff; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity 200ms var(--ease-base), transform 200ms var(--ease-base); }
+.tip-below::after { bottom: auto; top: calc(100% + 8px); transform: translate(-50%, -4px); }
+.tip-end::after { left: auto; right: 0; transform: translateY(-4px); }
+.tip:hover::after, .tip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.tip-end:hover::after, .tip-end:focus-visible::after { transform: none; }
+
+/* Tarjetas: elevacion de 2px con la propiedad translate (independiente del reveal), sin sombras */
+.card { transition: translate 300ms var(--ease-base), background-color 300ms var(--ease-base); }
+.card:hover { translate: 0 -2px; }
+.js .reveal.card { transition: opacity 700ms var(--ease-base), transform 700ms var(--ease-base), translate 300ms var(--ease-base), background-color 300ms var(--ease-base); }
+
+/* Punto de estado del eyebrow: pulso suave de opacity */
+.pulse { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+/* Aparicion escalonada de hijos (visible sin JS; con JS entra al llegar al viewport, una vez) */
+.js .stagger > * { opacity: 0; transform: translateY(16px); transition: opacity 500ms var(--ease-base), transform 500ms var(--ease-base); transition-delay: calc(var(--i, 0) * var(--step, 80ms)); }
+.js .stagger.is-in > * { opacity: 1; transform: none; }
+
+/* Flujo SDD: pasos numerados con conector que se dibuja (scaleY en mobile, scaleX en lg) */
+.flow { --step: 120ms; }
+.flow-step { position: relative; }
+.flow-step:not(:last-child)::before, .flow-step:not(:last-child)::after { content: ''; position: absolute; left: 19px; top: 48px; bottom: 8px; width: 2px; background: var(--color-line); }
+.flow-step:not(:last-child)::after { background: var(--color-accent); transform-origin: top; }
+.js .flow-step:not(:last-child)::after { transform: scaleY(0); transition: transform 700ms var(--ease-base); transition-delay: calc(var(--i, 0) * var(--step) + 300ms); }
+.js .flow.is-in .flow-step:not(:last-child)::after { transform: scaleY(1); }
+.flow-node { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9999px; border: 1px solid var(--color-line); background: #272727; font-size: 14px; font-weight: 600; color: var(--color-accent); }
+@media (min-width: 1024px) {
+  .flow-step:not(:last-child)::before, .flow-step:not(:last-child)::after { left: 48px; right: 8px; top: 19px; bottom: auto; width: auto; height: 2px; }
+  .flow-step:not(:last-child)::after { transform-origin: left; }
+  .js .flow-step:not(:last-child)::after { transform: scaleX(0); }
+  .js .flow.is-in .flow-step:not(:last-child)::after { transform: scaleX(1); }
+}
+
+/* Timeline de contratacion: nodo 44px y conector vertical que se dibuja (scaleY) al entrar cada item */
+.tl-node { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 9999px; border: 1px solid var(--color-line); background: #272727; font-size: 14px; font-weight: 600; color: var(--color-accent); }
+.tl-item:not(:last-child)::before, .tl-item:not(:last-child)::after { content: ''; position: absolute; left: 21px; top: 48px; bottom: 4px; width: 2px; background: var(--color-line); }
+.tl-item:not(:last-child)::after { background: var(--color-accent); transform-origin: top; }
+.js .tl-node, .js .tl-body { opacity: 0; transform: translateY(16px); transition: opacity 500ms var(--ease-base), transform 500ms var(--ease-base); }
+.js .tl-body { transition-delay: 100ms; }
+.js .tl-item.is-in .tl-node, .js .tl-item.is-in .tl-body { opacity: 1; transform: none; }
+.js .tl-item:not(:last-child)::after { transform: scaleY(0); transition: transform 700ms var(--ease-base) 300ms; }
+.js .tl-item.is-in:not(:last-child)::after { transform: scaleY(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .js .tl-node, .js .tl-body, .js .tl-item.is-in .tl-node, .js .tl-item.is-in .tl-body { opacity: 1; transform: none; transition: none; }
+  .js .tl-item:not(:last-child)::after, .js .tl-item.is-in:not(:last-child)::after { transform: none; transition: none; }
+  .icon-btn { transition: none; }
+  .icon-btn:hover, .icon-btn:active { scale: none; }
+  .tip::after { transition: none; }
+  .card, .js .reveal.card { transition: none; }
+  .card:hover { translate: none; }
+  .pulse { animation: none; }
+  .js .stagger > *, .js .stagger.is-in > * { opacity: 1; transform: none; transition: none; }
+  .js .flow-step:not(:last-child)::after, .js .flow.is-in .flow-step:not(:last-child)::after { transform: none; transition: none; }
+  .cta-link svg { transition: none; }
+  .cta-link:hover svg { transform: none; }
+  html { scroll-behavior: auto; }
+  .js .reveal, .js .tag-word { opacity: 1; transform: none; transition: none; }
+  .btn { transition: none; }
+  .btn:active { transform: none; }
+}
+
+@media print {
+  .reveal, .tag-word, .stagger > * { opacity: 1 !important; transform: none !important; }
+}
+
+summary::-webkit-details-marker { display: none; }
+
+.cursor { animation: blink 1.1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+
+/* Hero sin JS: entrada escalonada (60ms entre elementos) solo con opacity y transform */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-in { animation: hero-in 600ms var(--ease-base) both; animation-delay: calc(var(--i, 0) * 60ms); }
+}
+@keyframes hero-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* Terminal: las líneas ya están en el HTML (alto reservado) y aparecen una a una con fade */
+@media (prefers-reduced-motion: no-preference) {
+  .term-line { animation: term-in 250ms var(--ease-base) both; animation-delay: calc(500ms + var(--i, 0) * 250ms); }
+}
+@keyframes term-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Carrusel de empresas: solo transform, pausa con hover/focus, mascara lateral (no es fondo) */
+.marquee { overflow: hidden; -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+.marquee-track { display: flex; width: max-content; animation: marquee 40s linear infinite; }
+.marquee:hover .marquee-track, .marquee:focus-within .marquee-track, .marquee-track.is-paused { animation-play-state: paused; }
+.marquee-list { display: flex; flex-shrink: 0; align-items: center; }
+.marquee-item { padding: 0 24px; white-space: nowrap; font-weight: 600; font-size: 20px; color: var(--color-muted); }
+.marquee-item { display: flex; align-items: center; min-height: 32px; }
+/* Logos en gris muted uniforme: silueta clara (brightness 0 + invert) con opacity .6 */
+.marquee-logo { display: block; max-height: 28px; max-width: 140px; object-fit: contain; flex: none; filter: brightness(0) invert(1); opacity: .6; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+/* Boton de pausa: solo con JS y sin reduced motion (ahi el carrusel no se anima) */
+.marquee-toggle-wrap { display: none; }
+.js .marquee-toggle-wrap { display: flex; }
+.marquee-toggle .i-play, .marquee-toggle[aria-pressed="true"] .i-pause { display: none; }
+.marquee-toggle[aria-pressed="true"] .i-play { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .js .marquee-toggle-wrap { display: none; }
+  .marquee { -webkit-mask-image: none; mask-image: none; }
+  .marquee-track { animation: none; width: auto; display: block; }
+  .marquee-list { flex-wrap: wrap; justify-content: center; row-gap: 12px; }
+  .marquee-list[aria-hidden="true"]:last-child { display: none; }
+}
+
+/* Tabla de presupuesto: numeros tabulares; en mobile se apila por fila sin desbordar */
+.budget-table th, .budget-table td { padding: 12px 16px 12px 0; }
+.budget-table thead th { font-size: 14px; color: var(--color-muted); font-weight: 600; border-bottom: 1px solid var(--color-line); }
+.budget-table tbody tr { border-bottom: 1px solid var(--color-line); }
+.budget-table tbody th { font-weight: 500; }
+.budget-table tfoot th, .budget-table tfoot td { font-weight: 600; }
+.budget-table .num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; }
+.num { font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) {
+  .budget-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .budget-table, .budget-table tbody, .budget-table tfoot, .budget-table tr { display: block; }
+  .budget-table tr { padding: 12px 0; }
+  .budget-table th, .budget-table td { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; text-align: left; }
+  .budget-table tbody th { display: block; font-weight: 600; }
+  .budget-table td[data-label]::before { content: attr(data-label); color: var(--color-muted); }
+  .budget-table tfoot tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+  .budget-table tfoot th, .budget-table tfoot td { flex: 1 0 100%; }
+}
+
+/* Menu mobile (details sin JS): panel con apertura por opacity y transform */
+.menu .menu-close, .menu[open] .menu-open { display: none; }
+.menu[open] .menu-close { display: block; }
+.menu-panel { z-index: 40; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu[open] .menu-panel { animation: menu-in 200ms var(--ease-base) both; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

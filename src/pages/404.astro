@@ -1,0 +1,33 @@
+---
+import { getEntry } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+
+const brand = (await getEntry('site', 'es'))?.data.brand;
+
+// Página estática: el idioma se elige en el cliente según el prefijo de la URL o el idioma del navegador.
+const copy = {
+  es: { title: 'Esta página no existe', home: 'Inicio', href: '/es/' },
+  en: { title: 'This page does not exist', home: 'Home', href: '/en/' },
+};
+---
+<Layout title={`404 | ${brand?.name}`} description="Page not found" lang="es" noindex>
+  <main class="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 text-center">
+    <p class="text-sm text-accent">404</p>
+    {Object.entries(copy).map(([l, t]) => (
+      <div data-lang={l} lang={l} hidden={l !== 'es'}>
+        <h1 class="text-fade mt-4 text-4xl sm:text-6xl">{t.title}</h1>
+        <div class="mt-10 flex justify-center gap-3">
+          <a href={t.href} class="btn btn-primary">{t.home}</a>
+        </div>
+      </div>
+    ))}
+  </main>
+  <script is:inline>
+    (function () {
+      var m = location.pathname.match(/^\/(es|en)(\/|$)/);
+      var l = m ? m[1] : (navigator.language || 'es').slice(0, 2) === 'en' ? 'en' : 'es';
+      document.documentElement.lang = l;
+      document.querySelectorAll('[data-lang]').forEach(function (el) { el.hidden = el.getAttribute('data-lang') !== l; });
+    })();
+  </script>
+</Layout>

@@ -1,0 +1,425 @@
+{
+  "brand": {
+    "name": "Tu Marca",
+    "jobTitle": "[Editar] Cargo o rol",
+    "knowsAbout": [
+      "[Editar] Especialidad 1",
+      "[Editar] Especialidad 2",
+      "[Editar] Especialidad 3"
+    ],
+    "themeColor": "#000000",
+    "copyrightHolder": "Tu Marca"
+  },
+  "meta": {
+    "title": "[Editar] Consultoría de desarrollo web, API y fullstack | Tu Marca",
+    "description": "[Editar] Consultoría IT y AI assisted development para equipos y fundadores: spec driven development, APIs con OAuth y clean architecture, productos fullstack y DevOps.",
+    "ogAlt": "[Editar] Tu Marca, desarrollo con IA y consultoría IT. Web, APIs, fullstack y DevOps, con una terminal que muestra Senior software engineer y disponible para nuevos proyectos"
+  },
+  "a11y": {
+    "skip": "Saltar al contenido",
+    "nav": "Principal",
+    "switchLang": "English",
+    "menu": "Menú"
+  },
+  "nav": {
+    "ai": "IA",
+    "services": "Servicios",
+    "process": "Proceso",
+    "faq": "Preguntas",
+    "contact": "Contacto",
+    "budget": "Presupuesto",
+    "projects": "Proyectos",
+    "leadership": "Liderazgo"
+  },
+  "hero": {
+    "eyebrow": "[Editar] Desarrollo con IA · Consultoría IT",
+    "title": "[Editar] Software que llega a producción y se sostiene",
+    "subtitle": "[Editar] Ingeniero de software senior con más de 10 años en web, APIs y dashboards para fintech y salud. Lidero el desarrollo de punta a punta con agentes de IA bajo mi supervisión y dejo a tu equipo listo para seguir solo.",
+    "cta": "Contame tu proyecto",
+    "proof": "[Editar] Experiencia en fintech, salud y educación",
+    "ctaNote": "Se abre tu correo. Te respondo con próximos pasos."
+  },
+  "ai": {
+    "heading": "Desarrollo con IA, con criterio de ingeniería",
+    "intro": "[Editar] Uso agentes de IA para entregar más rápido sin perder el control: la IA propone, yo decido, reviso y verifico.",
+    "flowTitle": "Mi flujo de desarrollo guiado por especificaciones (SDD)",
+    "flow": [
+      {
+        "title": "Especificar",
+        "text": "[Editar] Escribo la especificación y los criterios de aceptación antes de tocar código."
+      },
+      {
+        "title": "Planificar",
+        "text": "[Editar] Divido el trabajo en tareas chicas y elijo el agente adecuado para cada etapa."
+      },
+      {
+        "title": "Implementar",
+        "text": "[Editar] Los agentes escriben código acotado, con tests, en ramas aisladas."
+      },
+      {
+        "title": "Verificar",
+        "text": "[Editar] Chequeo de tipos, tests y build reales antes de dar algo por terminado."
+      },
+      {
+        "title": "Revisar y entregar",
+        "text": "[Editar] Revisión con criterio humano y un agente revisor, y entrega por pull request."
+      }
+    ],
+    "toolsTitle": "Herramientas de IA con las que trabajo",
+    "tools": [
+      {
+        "name": "Claude Code",
+        "icon": "simple-icons:claude"
+      },
+      {
+        "name": "opencode",
+        "icon": "simple-icons:opencode"
+      },
+      {
+        "name": "Cursor",
+        "icon": "simple-icons:cursor"
+      },
+      {
+        "name": "GitHub Copilot",
+        "icon": "simple-icons:githubcopilot"
+      }
+    ],
+    "chips": [
+      "Desarrollo guiado por especificaciones",
+      "Agentes por etapa",
+      "Integraciones automatizadas",
+      "Revisión asistida"
+    ]
+  },
+  "services": {
+    "heading": "Qué puedo hacer por tu proyecto",
+    "items": [
+      {
+        "title": "Desarrollo web",
+        "text": "[Editar] Interfaces rápidas, accesibles y mantenibles, con dashboards de datos para fintech y salud.",
+        "tags": [
+          "TypeScript",
+          "React",
+          "Next.js"
+        ]
+      },
+      {
+        "title": "APIs y backend",
+        "text": "[Editar] APIs con clean architecture, autenticación OAuth y documentación clara, en Node.js o Java Spring Boot.",
+        "tags": [
+          "Node.js",
+          "Spring Boot",
+          "OAuth"
+        ]
+      },
+      {
+        "title": "Producto end to end",
+        "text": "[Editar] Desarrollo completo a mi cargo: definición, arquitectura, código, despliegue y operación.",
+        "tags": [
+          "Next.js",
+          "Astro",
+          "TypeScript"
+        ]
+      },
+      {
+        "title": "Integraciones y automatización",
+        "text": "[Editar] Conecto sistemas y automatizo procesos con webhooks, APIs de terceros y flujos asistidos por IA.",
+        "tags": [
+          "Webhooks",
+          "REST",
+          "Automatización"
+        ]
+      },
+      {
+        "title": "DevOps e infraestructura escalable",
+        "text": "[Editar] CI/CD con GitHub Actions, despliegues en Vercel, Postgres serverless en Neon y observabilidad: el mismo flujo que uso en mis propios proyectos.",
+        "tags": [
+          "GitHub Actions",
+          "Docker",
+          "Vercel",
+          "Neon"
+        ]
+      },
+      {
+        "title": "Liderazgo técnico y consultoría",
+        "text": "[Editar] Referente frontend, mentoría al equipo y mejoras de CI/CD, testing y observabilidad para que entreguen con confianza.",
+        "tags": [
+          "CI/CD",
+          "Cypress",
+          "New Relic"
+        ]
+      }
+    ]
+  },
+  "leadership": {
+    "heading": "Liderazgo técnico, no solo código",
+    "intro": "[Editar] Además de construir, ayudo a decidir qué construir, cómo y con quién.",
+    "items": [
+      {
+        "title": "Dirección de punta a punta",
+        "text": "[Editar] Llevo el desarrollo desde la definición hasta producción, con decisiones documentadas y un único responsable."
+      },
+      {
+        "title": "Diseño funcional",
+        "text": "[Editar] Traduzco la necesidad del negocio en un diseño funcional que tu equipo puede estimar y construir."
+      },
+      {
+        "title": "Referente frontend",
+        "text": "[Editar] Defino criterios de componentes, testing y accesibilidad, y acompaño su adopción."
+      },
+      {
+        "title": "Mentoría al equipo",
+        "text": "[Editar] Revisiones de código y trabajo en conjunto para que el equipo gane autonomía."
+      },
+      {
+        "title": "Entrega confiable",
+        "text": "[Editar] Optimizo CI/CD y observabilidad para detectar problemas antes que tus usuarios."
+      }
+    ]
+  },
+  "tagline": "[Editar] Decisiones claras, código mantenible y un equipo que entiende lo que construyó.",
+  "timeline": {
+    "heading": "Del primer contacto a producción",
+    "intro": "[Editar] Así es trabajar conmigo, paso a paso, desde la primera conversación hasta que tu producto está en producción.",
+    "deliverableLabel": "Qué recibís",
+    "items": [
+      {
+        "title": "Primer contacto",
+        "text": "[Editar] Me escribís por email o WhatsApp y coordinamos una primera conversación para entender tu objetivo.",
+        "deliverable": "Una respuesta con los próximos pasos"
+      },
+      {
+        "title": "Descubrimiento y especificación",
+        "text": "[Editar] Definimos alcance, usuarios, riesgos y criterios de aceptación, y los dejo por escrito antes de tocar código.",
+        "deliverable": "Especificación y criterios de aceptación"
+      },
+      {
+        "title": "Propuesta y acuerdo",
+        "text": "[Editar] Armo un presupuesto a medida con alcance, etapas y modalidad de trabajo, y lo ajustamos hasta que cierre.",
+        "deliverable": "Propuesta cerrada y acuerdo de trabajo"
+      },
+      {
+        "title": "Arquitectura y diseño",
+        "text": "[Editar] Elijo el stack, defino la arquitectura y el modelo de datos, y diseño la autenticación y las integraciones.",
+        "deliverable": "Decisiones técnicas documentadas"
+      },
+      {
+        "title": "Desarrollo iterativo",
+        "text": "[Editar] Construyo por etapas con entregas que podés ver y probar, con ritmo de sprints o semanal según tu equipo.",
+        "deliverable": "Entregas funcionando en un entorno de pruebas"
+      },
+      {
+        "title": "Verificación",
+        "text": "[Editar] Cada cambio pasa por chequeo de tipos, tests, build y revisión antes de integrarse, con CI/CD desde el primer día.",
+        "deliverable": "Pipeline en verde y código revisado"
+      },
+      {
+        "title": "Despliegue a producción",
+        "text": "[Editar] Publico en producción con dominio, variables de entorno y monitoreo configurados.",
+        "deliverable": "Aplicación en producción y accesos"
+      },
+      {
+        "title": "Traspaso y soporte",
+        "text": "[Editar] Entrego documentación y repositorio a tu equipo, y queda disponible el soporte y la mejora continua.",
+        "deliverable": "Documentación, repositorio y soporte opcional"
+      }
+    ]
+  },
+  "faq": {
+    "heading": "Preguntas frecuentes",
+    "items": [
+      {
+        "q": "¿Qué formas de trabajo ofrecés?",
+        "a": "[Editar] Un proyecto con alcance cerrado, sumarme a tu equipo como referente técnico por un período, o una consultoría puntual, como una revisión de arquitectura o de CI/CD. Lo definimos en la primera conversación."
+      },
+      {
+        "q": "¿En qué idioma y horario trabajás?",
+        "a": "[Editar] En español e inglés. Trabajo desde Argentina, en UTC menos 3, y acordamos al empezar un horario de solapamiento con tu equipo."
+      },
+      {
+        "q": "¿Con qué tecnologías trabajás?",
+        "a": "[Editar] Mi base es TypeScript, React, Next.js y Node.js, y Java con Spring Boot en backend. Para entrega uso CI/CD, Docker y observabilidad. Si tu stack es otro, te digo con honestidad si encajo."
+      },
+      {
+        "q": "¿Con qué tipo de clientes trabajás?",
+        "a": "[Editar] Con fundadores, startups y equipos que necesitan sumar capacidad técnica o resolver algo puntual."
+      },
+      {
+        "q": "¿Cómo se define el precio?",
+        "a": "[Editar] Según el alcance. Después de la primera conversación te paso una propuesta clara con entregables y plazos."
+      },
+      {
+        "q": "¿Puedo contratarte solo para una parte del proyecto?",
+        "a": "[Editar] Sí. Podés pedir solo una API, una revisión de código o una landing, sin compromiso de un proyecto completo."
+      },
+      {
+        "q": "¿Quién es dueño del código?",
+        "a": "[Editar] Vos. Todo el código y la documentación quedan en tu repositorio desde el primer día."
+      },
+      {
+        "q": "¿Cuánto tarda en empezar un proyecto?",
+        "a": "[Editar] Depende de mi agenda del momento. Escribime y te confirmo la fecha de inicio en la primera respuesta."
+      },
+      {
+        "q": "¿Ofrecés mantenimiento después del lanzamiento?",
+        "a": "[Editar] Sí, con soporte mensual opcional para cambios, mejoras y monitoreo."
+      }
+    ]
+  },
+  "contact": {
+    "heading": "Hablemos de tu proyecto",
+    "text": "[Editar] Contame qué necesitás y te respondo con los próximos pasos.",
+    "email": "hola@tumarca.com",
+    "whatsapp": "https://wa.me/5490000000000",
+    "linkedin": "https://www.linkedin.com/company/editar-linkedin/",
+    "mailSubject": "Consulta desde la web"
+  },
+  "footer": {
+    "rights": "Todos los derechos reservados.",
+    "privacy": "Privacidad"
+  },
+  "projects": {
+    "heading": "Proyectos recientes"
+  },
+  "terminal": {
+    "title": "tu-marca@consultoria",
+    "lines": [
+      {
+        "cmd": "whoami",
+        "out": "Senior software engineer"
+      },
+      {
+        "cmd": "stack ls",
+        "out": "typescript react next.js node.js spring boot"
+      },
+      {
+        "cmd": "ai",
+        "out": "claude code, opencode, cursor, copilot"
+      },
+      {
+        "cmd": "focus",
+        "out": "web · api · fullstack"
+      },
+      {
+        "cmd": "status",
+        "out": "disponible para nuevos proyectos"
+      }
+    ]
+  },
+  "privacy": {
+    "title": "Política de privacidad",
+    "updated": "Última actualización: noviembre de 2026",
+    "back": "Volver al inicio",
+    "sections": [
+      {
+        "title": "Qué datos recolecto",
+        "text": "[Editar] Este sitio no recolecta datos personales de forma automática. No tiene formularios, cuentas de usuario ni registros propios de visitantes."
+      },
+      {
+        "title": "Cookies y analítica",
+        "text": "[Editar] No uso cookies ni herramientas de analítica o seguimiento, propias ni de terceros. Tu visita no deja ningún rastro en este sitio."
+      },
+      {
+        "title": "Cuando me escribís",
+        "text": "[Editar] Si me contactás por email o WhatsApp, uso tus datos (nombre, dirección o número y el contenido del mensaje) solo para responderte y, si avanzamos, para coordinar el trabajo. No los comparto ni los vendo. Esos mensajes quedan en los servicios de email y mensajería que uses, con sus propias políticas."
+      },
+      {
+        "title": "Enlaces externos",
+        "text": "[Editar] El sitio enlaza a LinkedIn, WhatsApp y a proyectos de terceros. Esos sitios tienen sus propias políticas de privacidad, que no controlo."
+      },
+      {
+        "title": "Tus derechos",
+        "text": "[Editar] Podés pedirme en cualquier momento que acceda, corrija o borre la información que me hayas enviado, escribiendo al email de contacto."
+      }
+    ]
+  },
+  "ctas": {
+    "services": "Revisemos si encajo con tu stack",
+    "leadership": "Sumá un referente técnico a tu equipo",
+    "process": "Empecemos por definir tu alcance",
+    "faq": "Preguntame lo que falte"
+  },
+  "icons": {
+    "whatsapp": "Escribime por WhatsApp",
+    "linkedin": "Ver mi perfil en LinkedIn",
+    "email": "Escribime por email"
+  },
+  "companies": {
+    "title": "Empresas donde trabajé",
+    "pause": "Pausar carrusel de empresas",
+    "play": "Reanudar carrusel de empresas",
+    "items": []
+  },
+  "methodology": {
+    "heading": "Metodología de trabajo",
+    "intro": "[Editar] Me adapto a cómo trabaja tu equipo. Si no tenés equipo, armamos un ritmo simple a tu medida.",
+    "tracks": [
+      {
+        "title": "Para empresas y equipos",
+        "subtitle": "[Editar] Agile con Scrum o Kanban",
+        "items": [
+          "Sprints con planificación, daily y demo al final de cada ciclo",
+          "Backlog priorizado junto al producto y refinamiento continuo",
+          "Integración con tus herramientas: Jira, GitHub, Slack",
+          "Definición de terminado acordada: tests, revisión y despliegue",
+          "Retrospectivas para mejorar el proceso en cada sprint"
+        ]
+      },
+      {
+        "title": "Para proyectos particulares",
+        "subtitle": "[Editar] Ritmo liviano, sin burocracia",
+        "items": [
+          "Una reunión inicial para definir objetivo, alcance y prioridades",
+          "Entregas semanales que podés ver y probar",
+          "Comunicación directa por WhatsApp o email, con un resumen escrito",
+          "Tablero simple con lo hecho, lo que sigue y los riesgos",
+          "Cambios de alcance acordados antes de ejecutarlos"
+        ]
+      }
+    ],
+    "adjustNote": "Es ajustable: podemos combinar ambos, cambiar la frecuencia de las reuniones o trabajar totalmente asíncrono según tu equipo y tu zona horaria."
+  },
+  "budget": {
+    "heading": "Presupuesto a medida",
+    "intro": "[Editar] Cada proyecto es distinto. Te paso una propuesta cerrada con alcance, entregables y plazos después de la primera conversación.",
+    "models": [
+      {
+        "title": "Por horas",
+        "text": "[Editar] Ideal para tareas puntuales, revisiones o soporte: pagás las horas trabajadas con un reporte detallado."
+      },
+      {
+        "title": "Proyecto cerrado",
+        "text": "[Editar] Alcance y precio acordados de antemano, con entregas por etapas."
+      },
+      {
+        "title": "Bolsa mensual",
+        "text": "[Editar] Un cupo de horas por mes para mejoras continuas, soporte y acompañamiento técnico."
+      }
+    ],
+    "exampleTitle": "Ejemplo ilustrativo",
+    "exampleNote": "Estos valores son solo un ejemplo para mostrar cómo se calcula. El precio real depende del alcance, la complejidad y los plazos.",
+    "currency": "USD",
+    "rate": 25,
+    "collapsed": true,
+    "rows": [
+      {
+        "label": "Revisión de arquitectura",
+        "hours": 8
+      },
+      {
+        "label": "Landing con contenido editable",
+        "hours": 40
+      },
+      {
+        "label": "API con autenticación OAuth",
+        "hours": 80
+      }
+    ],
+    "conceptLabel": "Concepto",
+    "hoursLabel": "horas",
+    "totalLabel": "Total estimado",
+    "unitLabel": "por hora (referencia)",
+    "cta": "Pedí tu presupuesto",
+    "mailSubject": "Presupuesto a medida"
+  }
+}

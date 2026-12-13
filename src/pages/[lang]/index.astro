@@ -1,0 +1,320 @@
+---
+import { getEntry, getCollection } from 'astro:content';
+import { Icon } from 'astro-icon/components';
+import Layout from '../../layouts/Layout.astro';
+
+export function getStaticPaths() {
+  return [{ params: { lang: 'es' } }, { params: { lang: 'en' } }];
+}
+
+const { lang } = Astro.params;
+const entry = await getEntry('site', lang);
+if (!entry) throw new Error(`Missing content for ${lang}`);
+const c = entry.data;
+const projects = (await getCollection('projects', (p) => p.data.lang === lang)).sort((a, b) => a.data.order - b.data.order);
+// Dimensiones intrínsecas de cada logo; se escalan a un máximo de 140x28 manteniendo proporción (evita CLS)
+const logoSize: Record<string, [number, number]> = {
+  '/logos/itti-digital.svg': [84, 48],
+  '/logos/digitalhouse.svg': [169, 13],
+  '/logos/crehana.svg': [1014.51, 149.27],
+  '/logos/atos.svg': [138, 46],
+  '/logos/ntt-data.svg': [167, 34],
+  '/logos/acsys.webp': [120, 37],
+  '/logos/experta.webp': [177, 56],
+  '/logos/itr.webp': [100, 56],
+};
+const logoDims = (src: string) => {
+  const [w, h] = logoSize[src] ?? [140, 28];
+  const k = Math.min(140 / w, 28 / h);
+  return { width: Math.round(w * k), height: Math.round(h * k) };
+};
+const other = lang === 'es' ? 'en' : 'es';
+const mailto = `mailto:${c.contact.email}?subject=${encodeURIComponent(c.contact.mailSubject)}`;
+const budgetMailto = `mailto:${c.contact.email}?subject=${encodeURIComponent(c.budget.mailSubject)}`;
+const fmt = (n: number) => new Intl.NumberFormat(lang === 'es' ? 'es-AR' : 'en-US', { style: 'currency', currency: c.budget.currency, currencyDisplay: 'code', maximumFractionDigits: 0 }).format(n);
+const budgetRows = c.budget.rows.map((r) => ({ ...r, total: r.hours * c.budget.rate }));
+const budgetSum = budgetRows.reduce((a, r) => a + r.total, 0);
+const budgetHours = budgetRows.reduce((a, r) => a + r.hours, 0);
+const menuLinks = [
+  { id: 'ai', label: c.nav.ai },
+  { id: 'services', label: c.nav.services },
+  { id: 'leadership', label: c.nav.leadership },
+  ...(projects.length > 0 ? [{ id: 'projects', label: c.nav.projects }] : []),
+  { id: 'process', label: c.nav.process },
+  { id: 'budget', label: c.nav.budget },
+  { id: 'faq', label: c.nav.faq },
+];
+const words = c.tagline.split(' ');
+const termLines = c.terminal.lines.flatMap((l) => [{ prompt: true, text: l.cmd }, { prompt: false, text: l.out }]);
+---
+<Layout title={c.meta.title} description={c.meta.description} lang={lang} schema>
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:text-black focus:px-3 focus:py-2 focus:rounded-lg">{c.a11y.skip}</a>
+
+  <header class="fixed inset-x-0 top-4 z-40 mx-auto flex max-w-4xl items-center justify-between rounded-2xl border border-line bg-black/60 px-4 py-2 backdrop-blur-md">
+    <a href={`/${lang}/`} class="flex items-center gap-2 whitespace-nowrap text-xs font-semibold min-[360px]:text-sm"><span aria-hidden="true" class="size-2 rounded-full bg-accent"></span>{c.brand.name}</a>
+    <nav class="hidden items-center gap-6 text-sm text-muted lg:flex" aria-label={c.a11y.nav}>
+      <a class="transition-colors duration-300 hover:text-white" href="#ai">{c.nav.ai}</a>
+      <a class="transition-colors duration-300 hover:text-white" href="#services">{c.nav.services}</a>
+      <a class="transition-colors duration-300 hover:text-white" href="#process">{c.nav.process}</a>
+      <a class="transition-colors duration-300 hover:text-white" href="#budget">{c.nav.budget}</a>
+      <a class="transition-colors duration-300 hover:text-white" href="#faq">{c.nav.faq}</a>
+    </nav>
+    <div class="flex items-center gap-2">
+      <a href={`/${other}/`} lang={other} hreflang={other} aria-label={c.a11y.switchLang} class="inline-grid min-h-11 min-w-11 place-items-center text-xs uppercase text-muted transition-colors duration-300 hover:text-white">{other}</a>
+      <a href="#contact" aria-label={c.nav.contact} class="btn btn-primary tip tip-below tip-end min-w-11 text-sm sm:after:hidden"><Icon aria-hidden="true" name="ph:envelope-simple" /><span class="sr-only sm:not-sr-only">{c.nav.contact}</span></a>
+      <details class="menu lg:hidden" data-menu>
+        <summary class="icon-btn cursor-pointer list-none" aria-label={c.a11y.menu}>
+          <Icon aria-hidden="true" name="ph:list" class="menu-open" /><Icon aria-hidden="true" name="ph:x" class="menu-close" />
+        </summary>
+        <nav class="menu-panel absolute inset-x-0 top-full mt-2 grid gap-0 rounded-2xl border border-line bg-surface p-2" aria-label={c.a11y.nav}>
+          {menuLinks.map((l) => <a href={`#${l.id}`} class="flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold transition-colors duration-300 hover:bg-surface-2">{l.label}</a>)}
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="mx-auto flex min-h-screen max-w-5xl flex-col items-center justify-center px-4 pt-24 pb-16 text-center">
+      <p class="hero-in mb-6 inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-muted" style="--i:0">
+        <span class="pulse size-2 rounded-full bg-accent"></span>{c.hero.eyebrow}
+      </p>
+      <h1 class="hero-in text-fade max-w-[960px] text-4xl leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl" style="--i:1">{c.hero.title}</h1>
+      <p class="hero-in mt-6 max-w-[760px] text-base text-muted sm:text-lg" style="--i:2">{c.hero.subtitle}</p>
+      <div class="hero-in mt-8 flex flex-wrap items-center justify-center gap-3" style="--i:3">
+        <a href={mailto} class="btn btn-primary">{c.hero.cta}<Icon aria-hidden="true" name="ph:arrow-right" /></a>
+        <div class="flex items-center gap-3">
+          <a href={c.contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={c.icons.whatsapp} class="icon-btn tip"><Icon aria-hidden="true" name="ph:whatsapp-logo" /></a>
+          <a href={c.contact.linkedin} target="_blank" rel="noopener noreferrer" aria-label={c.icons.linkedin} class="icon-btn tip"><Icon aria-hidden="true" name="ph:linkedin-logo" /></a>
+          <a href={mailto} aria-label={c.icons.email} class="icon-btn tip"><Icon aria-hidden="true" name="ph:envelope-simple" /></a>
+        </div>
+      </div>
+      <p class="hero-in mt-4 text-sm text-muted" style="--i:4">{c.hero.ctaNote}</p>
+      <div class="hero-in mt-8 w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface text-left" style="--i:5" aria-hidden="true">
+        <div class="flex items-center gap-2 border-b border-line px-4 py-3">
+          <span class="size-3 rounded-full bg-line"></span><span class="size-3 rounded-full bg-line"></span><span class="size-3 rounded-full bg-line"></span>
+          <span class="ml-2 font-mono text-xs text-muted">{c.terminal.title}</span>
+        </div>
+        <div class="p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-muted">
+          {termLines.map((l, i) => (
+            <div class="term-line" style={`--i:${i}`}>{l.prompt && <span class="text-accent">$ </span>}<span class={l.prompt ? '' : 'text-white'}>{l.text}</span>{i === termLines.length - 1 && <span class="cursor ml-1 inline-block h-4 w-2 translate-y-0.5 bg-accent"></span>}</div>
+          ))}
+        </div>
+      </div>
+      <p class="hero-in mt-4 text-xs text-muted" style="--i:6">{c.hero.proof}</p>
+    </section>
+
+    {c.companies.items.length > 0 && (
+    <section class="mx-auto max-w-5xl px-4 pb-16" aria-labelledby="companies-title">
+      <h2 id="companies-title" class="reveal mb-8 text-center text-sm font-semibold text-muted">{c.companies.title}</h2>
+      <ul class="sr-only">{c.companies.items.map((co) => <li>{co.name}</li>)}</ul>
+      <div class="marquee reveal" aria-hidden="true">
+        <div class="marquee-track">
+          {[0, 1].map((copy) => (
+            <ul class="marquee-list" aria-hidden="true">
+              {c.companies.items.map((co) => (
+                <li class="marquee-item" aria-hidden={copy === 1 ? 'true' : undefined}>
+                  {co.logo ? <img src={co.logo} alt={copy === 0 ? co.name : ''} class="marquee-logo" {...logoDims(co.logo)} loading="lazy" decoding="async" /> : co.name}
+                </li>
+              ))}
+            </ul>
+          ))}
+        </div>
+      </div>
+      <p class="marquee-toggle-wrap mt-4 justify-center">
+        <button type="button" class="icon-btn marquee-toggle" data-marquee-toggle aria-pressed="false" aria-label={c.companies.pause} data-pause={c.companies.pause} data-play={c.companies.play}>
+          <Icon aria-hidden="true" name="ph:pause" class="i-pause" /><Icon aria-hidden="true" name="ph:play" class="i-play" />
+        </button>
+      </p>
+    </section>
+    )}
+
+    <section id="ai" class="mx-auto max-w-5xl px-4 py-24">
+      <div class="rounded-3xl border border-line bg-surface p-6 sm:p-8">
+        <h2 class="reveal max-w-[760px] text-3xl sm:text-5xl">{c.ai.heading}</h2>
+        <p class="reveal mt-4 max-w-[680px] text-lg text-muted">{c.ai.intro}</p>
+        <h3 class="reveal mt-12 mb-8 text-xl">{c.ai.flowTitle}</h3>
+        <ol class="flow stagger lg:grid lg:grid-cols-5">
+          {c.ai.flow.map((f, i) => (
+            <li class="flow-step pb-8 pl-16 last:pb-0 lg:pr-4 lg:pb-0 lg:pl-0" style={`--i:${i}`}>
+              <span class="flow-node absolute left-0 top-0 lg:static" aria-hidden="true">{i + 1}</span>
+              <h4 class="font-semibold lg:mt-4">{f.title}</h4>
+              <p class="mt-2 text-sm text-muted">{f.text}</p>
+            </li>
+          ))}
+        </ol>
+        <h3 class="reveal mt-12 mb-4 text-xl">{c.ai.toolsTitle}</h3>
+        <ul class="stagger flex flex-wrap gap-3">
+          {c.ai.tools.map((t, i) => (
+            <li class="inline-flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs" style={`--i:${i}`}><Icon aria-hidden="true" name={t.icon} class="text-base text-muted" />{t.name}</li>
+          ))}
+        </ul>
+        <ul class="stagger mt-8 flex flex-wrap gap-2">
+          {c.ai.chips.map((t, i) => (
+            <li class="rounded-full border border-line px-3 py-1 text-sm text-muted" style={`--i:${i}`}>{t}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section id="services" class="mx-auto max-w-5xl px-4 py-24">
+      <h2 class="reveal mb-12 text-3xl sm:text-5xl">{c.services.heading}</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {c.services.items.map((s) => (
+          <article class="reveal card rounded-2xl border border-line bg-surface p-6 hover:bg-surface-2">
+            <h3 class="text-xl">{s.title}</h3>
+            <p class="mt-3 text-muted">{s.text}</p>
+            <ul class="mt-6 flex flex-wrap gap-2">
+              {s.tags.map((t) => <li class="rounded-md border border-line px-2 py-1 font-mono text-xs text-muted">{t}</li>)}
+            </ul>
+          </article>
+        ))}
+      </div>
+      <p class="reveal mt-12 text-center"><a href={mailto} class="cta-link">{c.ctas.services}<Icon aria-hidden="true" name="ph:arrow-right" /></a></p>
+    </section>
+
+    <section id="leadership" class="mx-auto max-w-5xl px-4 py-24">
+      <h2 class="reveal text-3xl sm:text-5xl">{c.leadership.heading}</h2>
+      <p class="reveal mt-4 mb-12 max-w-[680px] text-lg text-muted">{c.leadership.intro}</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {c.leadership.items.map((l) => (
+          <article class="reveal card rounded-2xl border border-line bg-surface p-6 hover:bg-surface-2 sm:[&:last-child:nth-child(odd)]:col-span-2">
+            <h3 class="text-xl">{l.title}</h3>
+            <p class="mt-3 text-muted">{l.text}</p>
+          </article>
+        ))}
+      </div>
+      <p class="reveal mt-12 text-center"><a href={mailto} class="cta-link">{c.ctas.leadership}<Icon aria-hidden="true" name="ph:arrow-right" /></a></p>
+    </section>
+
+    {projects.length > 0 && (
+      <section id="projects" class="mx-auto max-w-5xl px-4 py-24">
+        <h2 class="reveal mb-12 text-3xl sm:text-5xl">{c.projects.heading}</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {projects.map((p) => (
+            <article class="reveal card rounded-2xl border border-line bg-surface p-6 hover:bg-surface-2">
+              <h3 class="text-xl">{p.data.link ? <a href={p.data.link} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2">{p.data.title}<Icon aria-hidden="true" name="ph:arrow-up-right" /></a> : p.data.title}</h3>
+              <p class="mt-3 text-muted">{p.data.summary}</p>
+              <ul class="mt-6 flex flex-wrap gap-2">
+                {p.data.stack.map((t) => <li class="rounded-md border border-line px-2 py-1 font-mono text-xs text-muted">{t}</li>)}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section class="mx-auto max-w-5xl px-4 py-24" data-tagline>
+      <p class="text-4xl leading-tight font-semibold sm:text-6xl">
+        {words.map((w) => <><span class="tag-word">{w}</span>{' '}</>)}
+      </p>
+    </section>
+
+    <section id="process" class="mx-auto max-w-5xl px-4 py-24">
+      <h2 class="reveal text-3xl sm:text-5xl">{c.timeline.heading}</h2>
+      <p class="reveal mt-4 mb-12 max-w-[680px] text-lg text-muted">{c.timeline.intro}</p>
+      <ol class="timeline max-w-3xl">
+        {c.timeline.items.map((s, i) => (
+          <li class="tl-item relative pb-12 pl-16 last:pb-0" data-timeline-item>
+            <span class="tl-node absolute top-0 left-0" aria-hidden="true">{i + 1}</span>
+            <div class="tl-body">
+              <h3 class="pt-2 text-xl">{s.title}</h3>
+              <p class="mt-2 text-muted">{s.text}</p>
+              <p class="mt-4 flex items-start gap-2 text-sm">
+                <Icon aria-hidden="true" name="ph:check-circle" class="mt-0.5 shrink-0 text-xl text-accent" />
+                <span><span class="mr-2 font-mono text-xs font-semibold uppercase text-accent">{c.timeline.deliverableLabel}</span><span class="font-semibold">{s.deliverable}</span></span>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div class="mt-24">
+        <h2 class="reveal text-3xl sm:text-5xl">{c.methodology.heading}</h2>
+        <p class="reveal mt-4 mb-12 max-w-[680px] text-lg text-muted">{c.methodology.intro}</p>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {c.methodology.tracks.map((t, ti) => (
+            <article class="reveal rounded-2xl border border-line bg-surface p-6" style={`transition-delay:${ti * 80}ms`}>
+              <h3 class="text-xl">{t.title}</h3>
+              <p class="mt-2 text-sm font-semibold text-accent">{t.subtitle}</p>
+              <ul class="mt-6 grid gap-3">
+                {t.items.map((it) => (
+                  <li class="flex gap-3 text-muted"><Icon aria-hidden="true" name="ph:check-circle" class="mt-0.5 shrink-0 text-xl text-accent" /><span>{it}</span></li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+        <p class="reveal mt-4 flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4 text-muted sm:items-center sm:p-6"><Icon aria-hidden="true" name="ph:sliders-horizontal" class="mt-0.5 shrink-0 text-2xl text-accent sm:mt-0" /><span>{c.methodology.adjustNote}</span></p>
+      </div>
+      <p class="reveal mt-12 text-center"><a href={mailto} class="cta-link">{c.ctas.process}<Icon aria-hidden="true" name="ph:arrow-right" /></a></p>
+    </section>
+
+    <section id="budget" class="mx-auto max-w-5xl px-4 py-24">
+      <h2 class="reveal text-3xl sm:text-5xl">{c.budget.heading}</h2>
+      <p class="reveal mt-4 mb-12 max-w-[680px] text-lg text-muted">{c.budget.intro}</p>
+      <ul class="grid gap-4 sm:grid-cols-3">
+        {c.budget.models.map((m) => (
+          <li class="reveal card rounded-2xl border border-line bg-surface p-6 hover:bg-surface-2">
+            <h3 class="text-xl">{m.title}</h3>
+            <p class="mt-3 text-muted">{m.text}</p>
+          </li>
+        ))}
+      </ul>
+      <details class="group reveal mt-12 rounded-2xl border border-line bg-surface p-4 sm:p-6" open={!c.budget.collapsed}>
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-xl font-semibold">
+          <span id="budget-example-title">{c.budget.exampleTitle}</span><Icon aria-hidden="true" name="ph:plus" class="shrink-0 transition-transform duration-300 group-open:rotate-45 motion-reduce:transition-none" />
+        </summary>
+        <table class="budget-table mt-6 w-full text-left" aria-labelledby="budget-example-title">
+          <thead>
+            <tr><th scope="col">{c.budget.conceptLabel}</th><th scope="col" class="num">{c.budget.hoursLabel}</th><th scope="col" class="num">{c.budget.currency}</th></tr>
+          </thead>
+          <tbody>
+            {budgetRows.map((r) => (
+              <tr>
+                <th scope="row" data-label={c.budget.conceptLabel}>{r.label}</th>
+                <td class="num" data-label={c.budget.hoursLabel}>{r.hours}</td>
+                <td class="num" data-label={c.budget.currency}>{fmt(r.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">{c.budget.totalLabel}</th><td class="num" data-label={c.budget.hoursLabel}>{budgetHours}</td><td class="num" data-label={c.budget.currency}>{fmt(budgetSum)}</td></tr>
+          </tfoot>
+        </table>
+        <p class="mt-4 text-sm text-muted"><span class="num">{fmt(c.budget.rate)}</span> · {c.budget.unitLabel}</p>
+        <p class="mt-2 text-sm text-muted">{c.budget.exampleNote}</p>
+      </details>
+      <p class="reveal mt-12 text-center"><a href={budgetMailto} class="cta-link">{c.budget.cta}<Icon aria-hidden="true" name="ph:arrow-right" /></a></p>
+    </section>
+
+    <section id="faq" class="mx-auto max-w-5xl px-4 py-24">
+      <h2 class="reveal mb-12 text-3xl sm:text-5xl">{c.faq.heading}</h2>
+      <div class="max-w-3xl divide-y divide-line rounded-2xl border border-line">
+        {c.faq.items.map((f) => (
+          <details class="group reveal p-4">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+              {f.q}<Icon aria-hidden="true" name="ph:plus" class="shrink-0 transition-transform duration-300 motion-reduce:transition-none group-open:rotate-45" />
+            </summary>
+            <p class="mt-3 text-muted">{f.a}</p>
+          </details>
+        ))}
+      </div>
+      <p class="reveal mt-12 text-center"><a href={mailto} class="cta-link">{c.ctas.faq}<Icon aria-hidden="true" name="ph:arrow-right" /></a></p>
+    </section>
+
+    <section id="contact" class="mx-auto max-w-3xl px-4 py-24 text-center">
+      <h2 class="reveal text-fade text-4xl sm:text-6xl">{c.contact.heading}</h2>
+      <p class="reveal mx-auto mt-6 max-w-[680px] text-lg text-muted">{c.contact.text}</p>
+      <div class="reveal mt-10 flex items-center justify-center gap-3">
+        <a href={mailto} aria-label={c.icons.email} class="icon-btn tip"><Icon aria-hidden="true" name="ph:envelope-simple" /></a>
+        <a href={c.contact.whatsapp} target="_blank" rel="noopener noreferrer" aria-label={c.icons.whatsapp} class="icon-btn tip"><Icon aria-hidden="true" name="ph:whatsapp-logo" /></a>
+        <a href={c.contact.linkedin} target="_blank" rel="noopener noreferrer" aria-label={c.icons.linkedin} class="icon-btn tip"><Icon aria-hidden="true" name="ph:linkedin-logo" /></a>
+      </div>
+      <p class="reveal mt-6 text-muted"><a href={mailto} class="underline underline-offset-4 transition-colors duration-300 hover:text-white">{c.contact.email}</a></p>
+    </section>
+  </main>
+
+  <footer class="border-t border-line px-4 py-8 text-center text-sm text-muted">
+    © {new Date().getFullYear()} {c.brand.copyrightHolder}. {c.footer.rights}
+    <a href={lang === 'es' ? '/es/privacidad/' : '/en/privacy/'} class="ml-3 underline underline-offset-4 transition-colors duration-300 hover:text-white">{c.footer.privacy}</a>
+  </footer>
+</Layout>

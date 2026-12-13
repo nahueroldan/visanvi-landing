@@ -1,0 +1,19 @@
+#!/bin/sh
+# Bloquea el push directo a main: los cambios entran solo por pull request.
+# Se activa con: git config core.hooksPath .githooks  (lo hace `npm install` vía "prepare").
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "" >&2
+    if [ "$local_sha" = "$zero" ]; then
+      echo "Bloqueado: no se puede borrar la rama main." >&2
+    else
+      echo "Bloqueado: no se puede hacer push directo a main." >&2
+      echo "Creá una rama (feature/..., fix/..., chore/...), subila y abrí un pull request." >&2
+    fi
+    echo "Flujo: rama, commit, push, PR con CI en verde y merge desde el PR." >&2
+    echo "" >&2
+    exit 1
+  fi
+done
+exit 0
