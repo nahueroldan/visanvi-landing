@@ -14,7 +14,8 @@
     "typecheck": "astro check && tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "smoke": "node scripts/smoke.mjs",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.6",
