@@ -3,6 +3,9 @@ import { z } from 'astro/zod';
 
 const httpsUrl = z.url().refine((u) => u.startsWith('https://'), 'Debe ser https');
 const text = z.string().min(1);
+// Ruta absoluta dentro de public/ (empieza con una sola /) o URL https
+const assetPath = z.string().refine((s) => /^\/(?!\/)/.test(s) || s.startsWith('https://'), 'Debe empezar con / o https://');
+const uniqueIds = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
 const item = z.object({ title: text, text });
 
 export const EVENT_TYPES = ['taller', 'feria'] as const;
@@ -35,8 +38,8 @@ export const galleryItemSchema = z
     type: z.enum(['image', 'video']),
     category: z.enum(GALLERY_CATEGORIES),
     // Ruta en public/ (empieza con /) o URL https
-    src: z.string().min(1),
-    poster: z.string().min(1).optional(),
+    src: assetPath,
+    poster: assetPath.optional(),
     alt: text,
     caption: z.string().optional(),
     // Posición en la grilla (menor primero); a igual orden, por id
@@ -45,8 +48,8 @@ export const galleryItemSchema = z
   })
   .refine((g) => g.type !== 'video' || !!g.poster, { message: 'Un video necesita poster', path: ['poster'] });
 
-export const eventsFileSchema = z.array(eventSchema);
-export const galleryFileSchema = z.array(galleryItemSchema);
+export const eventsFileSchema = z.array(eventSchema).refine(uniqueIds, 'Hay ids repetidos en events.json');
+export const galleryFileSchema = z.array(galleryItemSchema).refine(uniqueIds, 'Hay ids repetidos en gallery.json');
 
 const whatsappNumber = z.object({
   label: text,
@@ -77,9 +80,10 @@ export const siteSchema = z.object({
     ctaMessage: text,
     secondaryCta: text,
     note: text,
-    nextLabel: text,
+    // Etiqueta del destacado según el tipo de evento
+    nextLabel: z.object({ taller: text, feria: text }),
     logoAlt: text,
-  }),
+  }).refine((h) => h.title.includes(h.highlight), { message: 'hero.highlight debe estar dentro de hero.title', path: ['highlight'] }),
   what: z.object({
     eyebrow: text,
     heading: text,
@@ -142,7 +146,7 @@ export const siteSchema = z.object({
     instagram: z.object({ handle: text, url: httpsUrl, label: text }),
     note: text,
   }),
-  privacy: z.object({ title: text, updated: text, back: text, sections: z.array(item) }),
+  privacy: z.object({ title: text, description: text, updated: text, back: text, sections: z.array(item) }),
   footer: z.object({ rights: text, privacy: text, madeWith: text }),
   notFound: z.object({ title: text, text, home: text }),
 });

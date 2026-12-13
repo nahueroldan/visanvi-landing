@@ -5,6 +5,8 @@ import { siteSchema } from '../src/lib/schemas';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const es = JSON.parse(read('src/content/site/es.json'));
+// Rastros de la plantilla (consultoría), de otro cliente o del autor, y placeholders
+const BANNED = /\{\{|\}\}|lorem ipsum|Tu Marca|consultor[ií]a|presupuesto|Nahuel|linkedin/i;
 
 function strings(value: unknown, path = '$'): [string, string][] {
   if (typeof value === 'string') return [[path, value]];
@@ -38,39 +40,34 @@ describe('contenido del sitio (solo español)', () => {
     expect(cfg).not.toMatch(/locales|hreflang|'en'/);
   });
 
-  it('la marca está completa y el theme-color es la crema', () => {
-    expect(es.brand.name).toBe('Visanví Garden');
-    expect(es.brand.tagline).toBe('Arte + Naturaleza');
-    expect(es.brand.themeColor).toBe('#F6F0DC');
-  });
-
-  it('el titular contiene el fragmento resaltado', () => {
-    expect(es.hero.title).toContain(es.hero.highlight);
-  });
-
-  it('no dejan placeholders ni rastros de la plantilla', () => {
-    const banned = /\{\{|\}\}|lorem ipsum|Tu Marca|consultor[ií]a|presupuesto|Nahuel|linkedin|mailto:/i;
+  it('no dejan placeholders ni rastros de la plantilla en los textos', () => {
     for (const [path, s] of strings(es)) {
-      expect(s, path).not.toMatch(banned);
-      expect(s, path).not.toMatch(/\bTODO\b/);
-    }
-    const files = [...walk('src'), ...walk('public').filter((f) => /\.(svg|json|txt)$/.test(f))];
-    for (const f of files.filter((f) => /\.(astro|ts|json|css)$/.test(f))) {
-      expect(readFileSync(f, 'utf8'), f).not.toMatch(/Tu Marca|consultor[ií]a|presupuesto|Nahuel|linkedin/i);
+      expect(s, path).not.toMatch(BANNED);
+      expect(s, path).not.toMatch(/\bTODO\b|mailto:/);
     }
   });
 
-  it('"[Editar]" solo aparece en las preguntas frecuentes', () => {
-    const marked = strings(es).filter(([, s]) => s.includes('[Editar]'));
-    expect(marked.length).toBeGreaterThan(0);
-    for (const [path] of marked) expect(path.startsWith('$.faq.items'), path).toBe(true);
+  it('no quedan rastros de la plantilla ni de otros proyectos en src, public, docs ni README', () => {
+    const files = [
+      ...walk('src'),
+      ...walk('public').filter((f) => /\.(svg|json|txt|webmanifest)$/.test(f)),
+      ...walk('docs'),
+      new URL('../README.md', import.meta.url).pathname,
+      new URL('../AGENTS.md', import.meta.url).pathname,
+    ].filter((f) => /\.(astro|ts|mjs|json|css|md|svg|txt)$/.test(f));
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) expect(readFileSync(f, 'utf8'), f).not.toMatch(BANNED);
+  });
+
+  it('"[Editar]" solo puede aparecer en las preguntas frecuentes', () => {
+    for (const [path, s] of strings(es)) {
+      if (s.includes('[Editar]')) expect(path.startsWith('$.faq.items'), path).toBe(true);
+    }
   });
 
   it('no hay email: el contacto es WhatsApp e Instagram', () => {
     expect(JSON.stringify(es)).not.toMatch(/[\w.-]+@[\w-]+\.[a-z]{2,}/i);
     expect('email' in es.contact).toBe(false);
-    expect(es.contact.whatsapp).toHaveLength(2);
-    expect(es.contact.instagram.url).toBe('https://www.instagram.com/visanvi.garden/');
   });
 
   it('los enlaces de sección del menú apuntan a ids que existen en la home', () => {

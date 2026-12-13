@@ -37,7 +37,7 @@
     "ctaMessage": "¡Hola Visanví! Quería consultarles por sus macetas y kokedamas. ♡",
     "secondaryCta": "Ver próximos talleres",
     "note": "Zona Norte, Buenos Aires",
-    "nextLabel": "Próximo taller",
+    "nextLabel": { "taller": "Próximo taller", "feria": "Próxima feria" },
     "logoAlt": "Logo de Visanví Garden: acuarela de una kokedama, hojas y un cactus en una maceta"
   },
   "what": {
@@ -187,6 +187,7 @@
   },
   "privacy": {
     "title": "Política de privacidad",
+    "description": "Cómo cuidamos tus datos en el sitio de Visanví Garden: sin cookies ni analítica, y datos solo por WhatsApp o Instagram.",
     "updated": "Última actualización: diciembre de 2026",
     "back": "Volver al inicio",
     "sections": [
