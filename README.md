@@ -49,6 +49,9 @@ En desarrollo: un panel `/admin` para que las dueñas suban fotos y administren 
 - Sin `DATABASE_URL_RO` el sitio usa los JSON de `src/content/data/`, como hasta ahora.
 - Con `VERCEL_ENV=production` y sin esa variable el build falla a propósito.
 - `npm run db:migrate` aplica `db/migrations/*.sql` con `DATABASE_URL`.
+- Eventos: `/admin/eventos` (crear, editar, borrador o publicado, papelera con "Restaurar" por 30 días). Guardar no cambia el sitio: marca "Hay cambios sin publicar".
+- Publicar: el botón "Publicar cambios" de `/admin` llama al deploy hook (`DEPLOY_HOOK_URL`), como máximo una vez cada 2 minutos. Sin hook configurado responde un error claro y no pierde los cambios.
+- Cron diario: `vercel.json` agenda `/api/cron/daily` a las 03:00 de Argentina. Reconstruye el sitio (los eventos vencidos pasan a pasados) y purga borrados de más de 30 días, ventanas viejas de rate limit y sesiones vencidas. Exige `CRON_SECRET`; sin él responde 503.
 
 ## CI
 

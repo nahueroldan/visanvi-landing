@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guard, isGuardedPath, normalizePath, type GuardContext } from '../src/lib/guard';
+import { guard, isCronPath, isGuardedPath, normalizePath, type GuardContext } from '../src/lib/guard';
 import { createSession, hashToken } from '../src/lib/session';
 import { fakeJar } from './helpers/http';
 import { createTestDb } from './helpers/pglite';
@@ -223,5 +223,72 @@ describe('cookie al deslizar', () => {
     const s = await createSession(t.db, 'ana@example.com', now);
     const r = await run('/admin', { token: s.token, at: new Date(now.getTime() + 24 * 3600 * 1000) });
     expect(r.jar.sets.map((c) => c.name)).toEqual(['__Host-session']);
+  });
+});
+
+describe('cron diario: pasa por el guard solo con la ruta exacta', () => {
+  const CRON = '/api/cron/daily';
+
+  it('GET exacto con su patrón llega al endpoint sin sesión, ni base, y con las cabeceras del panel', async () => {
+    const r = await run(CRON, { db: null, pattern: CRON });
+    expect(r.next).toHaveBeenCalledOnce();
+    expect(r.response.headers.get('Cache-Control')).toBe('no-store');
+    expect(r.response.headers.get('X-Robots-Tag')).toBe('noindex');
+    // la query no cambia la ruta
+    expect((await run(`${CRON}?x=1`, { db: null, pattern: CRON })).next).toHaveBeenCalledOnce();
+    expect(isCronPath('GET', CRON, CRON, CRON)).toBe(true);
+  });
+
+  it('el resto de /api/cron y las variantes siguen exigiendo sesión (401) o dan 400', async () => {
+    const cases: [string, string, string | undefined, number][] = [
+      ['barra final', `${CRON}/`, CRON, 401],
+      ['mayúsculas', '/API/CRON/DAILY', undefined, 401],
+      ['mayúsculas con patrón', '/api/cron/Daily', CRON, 401],
+      ['sin patrón enrutado', CRON, undefined, 401],
+      ['patrón de otra ruta', CRON, '/api/admin/events/[id]', 401],
+      ['patrón comodín', CRON, '/api/[...rest]', 401],
+      ['subruta', `${CRON}/x`, `${CRON}/[x]`, 401],
+      ['prefijo', '/api/cron/daily2', '/api/cron/daily2', 401],
+      ['otra tarea', '/api/cron/weekly', '/api/cron/weekly', 401],
+      ['solo /api/cron', '/api/cron', '/api/cron', 401],
+      ['%2f', '/api/cron%2fdaily', '/api/cron/[x]', 400],
+      ['%2F al final', `${CRON}%2F`, CRON, 400],
+      ['doble codificación', '/api/cron/%2564aily', '/api/cron/[x]', 400],
+      ['punto codificado (el parser de URL lo normaliza a /api/daily)', '/api/cron/%2e%2e/daily', '/api/cron/[x]/daily', 401],
+      ['barra invertida (el parser de URL la convierte en /)', '/api/cron\\daily', '/api/cron/[x]', 401],
+      ['segmento ..', '/api/cron/../admin/x', '/api/admin/x', 401],
+    ];
+    for (const [name, path, pattern, status] of cases) {
+      const r = await run(path, { pattern });
+      expect([name, r.response.status]).toEqual([name, status]);
+      expect(r.next).not.toHaveBeenCalled();
+    }
+  });
+
+  it('una letra codificada (%64) no se hace pasar por la ruta del cron aunque Astro la decodifique', async () => {
+    // url.pathname ya decodificado (como lo entrega Astro) pero la ruta cruda conserva %64
+    const url = new URL(`${ORIGIN}${CRON}`);
+    const request = new Request(`${ORIGIN}/api/cron/%64aily`);
+    const ctx: GuardContext = { request, url, routePattern: CRON, cookies: fakeJar().jar, locals: {} };
+    const next = vi.fn(async () => new Response('ok'));
+    const res = await guard(ctx, { db: t.db, env, now: () => now }, next);
+    expect(res.status).toBe(401);
+    expect(next).not.toHaveBeenCalled();
+    expect(isCronPath('GET', CRON, '/api/cron/%64aily', CRON)).toBe(false);
+  });
+
+  it('solo GET: POST, PUT, DELETE y HEAD no pasan sin sesión', async () => {
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']) {
+      const r = await run(CRON, { method, pattern: CRON });
+      expect([method, r.response.status]).toEqual([method, 401]);
+      expect(r.next).not.toHaveBeenCalled();
+    }
+    // un POST con Origin cruzado ni siquiera llega a la sesión
+    expect((await run(CRON, { method: 'POST', pattern: CRON, origin: 'https://evil.example' })).response.status).toBe(403);
+  });
+
+  it('el guard no mira el secreto: eso lo hace el endpoint (ver cron.test.ts)', async () => {
+    const r = await run(CRON, { pattern: CRON });
+    expect(r.next).toHaveBeenCalledOnce();
   });
 });
