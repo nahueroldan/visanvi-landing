@@ -38,18 +38,21 @@ Notas:
 2. Agregá o quitá el correo (el mismo que usa en Google, separados por coma, sin espacios importantes: se comparan en minúsculas).
 3. Redesplegá (Deployments → los tres puntos del último → Redeploy).
 4. **Alta:** la persona entra a `/admin` y elige su cuenta de Google.
-5. **Baja:** desde el siguiente pedido después del deploy, esa persona pierde el acceso y sus sesiones se borran solas. Si necesitás cortarla ya, antes de redesplegar usá **Cerrar las sesiones de todas** (sección siguiente).
+5. **Baja:** el corte real es el redeploy. El panel revisa la lista `ADMIN_EMAILS` en cada pedido: apenas el deploy nuevo está activo, esa persona deja de entrar y sus sesiones se borran solas. Antes del redeploy no hay nada que apurar: apretar "Cerrar las sesiones de todas" no corta el acceso, porque mientras el correo siga en la lista puede volver a entrar con Google.
 
 El panel tiene pensadas 3 personas. No hay otro modo de agregar usuarias: no hay registro.
 
 ## 3. Se perdió un celular (o una computadora)
 
-1. Entrá al panel desde otro dispositivo y apretá **Cerrar las sesiones de todas** (en `/admin`, sección Sesiones). Confirmá. Se cierran las sesiones de todas las personas; cada una vuelve a entrar con Google. No se borra ningún dato.
-2. Desde el dispositivo de confianza, en la cuenta de Google de esa persona: myaccount.google.com → Seguridad → Tus dispositivos → cerrar sesión en el equipo perdido, y cambiar la contraseña.
-3. Si nadie puede entrar al panel: en Neon → SQL Editor, ejecutá `DELETE FROM sessions;`. Es instantáneo. Y, si hace falta, quitá el correo de `ADMIN_EMAILS` y redesplegá.
+El orden importa: primero hay que impedir que se pueda volver a entrar, y recién después cerrar lo que ya estaba abierto.
+
+1. **Asegurar la cuenta de Google** de esa persona, desde otro dispositivo: myaccount.google.com → Seguridad → Tus dispositivos → cerrar sesión en el equipo perdido, y cambiar la contraseña. Sin esto, quien tenga el celular puede volver a entrar al panel con su sesión de Google.
+   Si no se puede asegurar la cuenta (o la persona ya no debe tener acceso): quitá su correo de `ADMIN_EMAILS` y **redesplegá**. Ese deploy es el corte.
+2. Entrá al panel desde otro dispositivo y apretá **Cerrar las sesiones de todas** (en `/admin`, sección Sesiones). Confirmá. Se cierran las sesiones de todas las personas; cada una vuelve a entrar con Google. No se borra ningún dato.
+3. Si nadie puede entrar al panel: en Neon → SQL Editor, ejecutá `DELETE FROM sessions;`. Es instantáneo.
 4. Revisá qué se hizo: `SELECT at, actor, action, entity, entity_id FROM audit_log ORDER BY at DESC LIMIT 50;`. Si ves algo raro, restaurá desde la papelera o la base (secciones 5 y 6).
 
-"Cerrar todas mis sesiones" cierra solo las de quien lo aprieta, en todos sus dispositivos. Para un celular perdido usá el de todas.
+"Cerrar todas mis sesiones" cierra solo las de quien lo aprieta, en todos sus dispositivos. Para un celular perdido usá el de todas, pero después del paso 1.
 
 ## 4. Rotar secretos
 
@@ -62,12 +65,24 @@ Siempre: cambiar el valor en Vercel y **redesplegar**. Si se filtró algo, adem�
 | `DEPLOY_HOOK_URL` | Vercel → Git → Deploy Hooks: borrá el hook, creá otro y pegá su dirección | Hasta redesplegar, "Publicar cambios" avisa que no pudo |
 | `BLOB_READ_WRITE_TOKEN` | Vercel → Storage → tu store → regenerá el token y actualizá la variable | Si cambia el store, las URLs viejas son de otro dominio: usá `BLOB_PUBLIC_BASE_URL` o revisá antes con el desarrollador |
 | `GOOGLE_CLIENT_SECRET` | Google Cloud Console → Credenciales → tu cliente → crear un secreto nuevo, actualizar la variable, y recién después desactivar el viejo | Si se corta en el medio, el login da error hasta redesplegar |
-| Contraseña de la base | Neon → Roles → restablecer contraseña; actualizá `DATABASE_URL` y `DATABASE_URL_RO` | El sitio y el panel fallan hasta redesplegar |
+| Contraseña de la base | Neon → Roles → restablecer la contraseña de cada rol y actualizar su variable. **Son dos roles con dos contraseñas:** restablecer la del rol de escritura cambia `DATABASE_URL`, pero no la de `visanvi_ro`; ese se restablece aparte y cambia `DATABASE_URL_RO` | El panel y el próximo build fallan hasta redesplegar con las variables nuevas. El sitio público ya publicado es estático y no se cae |
 
 ## 5. Restaurar un evento o una foto borrada
 
 - **Hasta 30 días después de borrarlo:** `/admin/eventos` o `/admin/galeria` → Papelera → **Restaurar**. Vuelve como borrador: revisalo, marcá como publicado y apretá Publicar cambios.
 - **Pasados los 30 días:** la fila y los archivos se borran para siempre en la limpieza de las 3 de la mañana. Los archivos de Blob no tienen papelera. Un evento o los datos de una foto se pueden recuperar desde la base (sección 6); la foto en sí, no: hay que volver a subirla.
+
+### Borrar algo de inmediato (pedido de privacidad)
+
+La papelera no alcanza: un archivo en la papelera deja de aparecer en el sitio pero sigue accesible por su dirección directa hasta que la limpieza lo borra (30 días). Para sacarlo ya:
+
+1. En el panel, mandalo a la papelera (así deja de salir en el sitio) y apretá Publicar cambios.
+2. Anotá las direcciones del archivo. En Neon → SQL Editor: `SELECT id, src, thumb_src, poster FROM media WHERE id = '<id>';`
+3. Borrá cada archivo del store (las tres columnas, las que no sean nulas) con el token de lectura y escritura: `vercel blob delete <url1> <url2> <url3> --rw-token "$BLOB_READ_WRITE_TOKEN"`. Comprobá que cada dirección da 404.
+4. Borrá la fila: `DELETE FROM media WHERE id = '<id>';`. Para un evento: `DELETE FROM events WHERE id = '<id>';`
+5. Marcá que hay cambios y publicá: `UPDATE site_state SET dirty = true, last_change_at = now();` y después Publicar cambios en el panel.
+
+Una foto o video no se puede recuperar después de esto. Las copias que ya tenga el navegador de alguien o un buscador no se pueden borrar desde acá.
 
 ## 6. Restaurar la base (Neon)
 
@@ -77,6 +92,12 @@ Sirve si se borró o se estropeó información. Neon guarda un historial que per
 2. Si el proyecto cambia de cadena de conexión, actualizá `DATABASE_URL` y `DATABASE_URL_RO` en Vercel y redesplegá.
 3. **Cuidado con los archivos sueltos.** Las fotos subidas después del momento restaurado quedan sin fila, y la limpieza las toma por sueltas y las borra a los 7 días (tope de 100 por día, y no borra si serían más de la mitad de lo que hay en el store). Para evitarlo: poné `BLOB_PURGE_ORPHANS=0` en Vercel y redesplegá antes de restaurar, y quitalo cuando la galería esté en orden.
 4. Las sesiones también vuelven al pasado: usá **Cerrar las sesiones de todas** si querés empezar limpio.
+5. **Filas con archivos que ya no existen.** Si antes de restaurar la limpieza borró archivos (de la papelera, pasados los 30 días), al volver al pasado reaparecen filas de `media` cuyos archivos ya no están: se ven como imágenes rotas. Para encontrarlas, con la conexión de escritura:
+   ```sh
+   psql "$DATABASE_URL" -Atc "SELECT id, src FROM media WHERE status <> 'deleted'" | while IFS='|' read id src; do
+     code=$(curl -s -o /dev/null -w '%{http_code}' -I "$src"); [ "$code" = 200 ] || echo "$id $code $src"; done
+   ```
+   Cada fila que imprime tiene un archivo que no responde 200 (miniaturas y portadas se revisan igual con `thumb_src` y `poster`). Borrala con `DELETE FROM media WHERE id = '<id>';`, ejecutá `UPDATE site_state SET dirty = true, last_change_at = now();` y publicá. O mandala a la papelera desde el panel y subí la foto de nuevo.
 
 ## 7. Si falla un build
 
@@ -106,7 +127,7 @@ Para correrla a mano: `curl -H "Authorization: Bearer $CRON_SECRET" https://<dom
 4. `npm run dev` y abrí `http://localhost:4321/admin`. En local las cookies se llaman `session` y `oauth` y no llevan `Secure`.
 5. Para subir fotos hace falta un store de Blob de prueba y su token en `BLOB_READ_WRITE_TOKEN`. Sin él, el panel dice "Subida no configurada".
 6. Sin `DATABASE_URL_RO` el sitio público usa los JSON de `src/content/data/`.
-7. La CSP del panel no se puede juzgar con `npm run dev` (el servidor de desarrollo puede agregar scripts propios que una CSP estricta rechaza; no se probó). Para verla, hacé `npm run build` y revisá en un navegador real con la consola abierta, buscando mensajes que empiecen con "Refused to".
+7. En `npm run dev` la CSP del panel permite estilos inline (`style-src 'unsafe-inline'`) porque el servidor de desarrollo los necesita; es la única diferencia y solo existe ahí (el middleware la activa únicamente con `import.meta.env.DEV` y sin ninguna señal de producción, y un test lo verifica). Los scripts siguen limitados a archivos propios; no se probó que el desarrollo funcione sin avisos. La CSP real se juzga con `npm run build`, mirando en un navegador real con la consola abierta si aparecen mensajes que empiecen con "Refused to".
 
 Las pruebas automáticas (`npm test`) no necesitan nada de esto: usan una base en memoria.
 
@@ -114,7 +135,7 @@ Las pruebas automáticas (`npm test`) no necesitan nada de esto: usan una base e
 
 - Todo el sitio: `Strict-Transport-Security` (1 año, sin subdominios), `X-Content-Type-Options: nosniff` y una `Permissions-Policy` sin cámara, micrófono ni ubicación. Están en `vercel.json`.
 - Sitio público: `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` y una CSP mínima (`frame-ancestors 'none'`).
-- Panel y API: las pone `src/lib/security-headers.ts` en cada respuesta (`vercel.json` repite solo las que no se contradicen). Incluye una CSP estricta: scripts y estilos solo propios, sin `unsafe-inline`, y conexiones solo a nuestro dominio y a `https://vercel.com` (la subida a Blob). `Referrer-Policy: same-origin`: no pasar a `no-referrer`, porque los formularios dejarían de mandar `Origin` y el panel los rechazaría.
+- Panel y API: las pone `src/lib/security-headers.ts` en cada respuesta (`vercel.json` repite solo las que no se contradicen). Incluye una CSP estricta: scripts y estilos solo propios, sin `unsafe-inline` (salvo estilos en `npm run dev`, ver sección 9), y conexiones solo a nuestro dominio y a `https://vercel.com` (la subida a Blob). `Referrer-Policy: same-origin`: no pasar a `no-referrer`, porque los formularios dejarían de mandar `Origin` y el panel los rechazaría.
 - Si algo del panel deja de funcionar tras un cambio, abrí la consola del navegador: una violación de CSP dice qué directiva y qué dirección bloqueó. Se ajusta en `src/lib/security-headers.ts` (hay tests que fijan el formato).
 - Para mirarlas en producción: `curl -sI https://<dominio>/` y `curl -sI https://<dominio>/admin`.
 

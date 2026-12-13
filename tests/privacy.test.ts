@@ -22,8 +22,17 @@ describe('texto fuente de la política de privacidad (es.json): refleja que el p
   it('dice que las fotos pierden la ubicación, que los videos no se procesan y cómo pedir que se saque una', () => {
     const t = section('Fotos y videos');
     expect(t).toMatch(/elimina la ubicación/);
-    expect(t).toMatch(/videos se publican tal como fueron grabados/);
+    expect(t).toMatch(/videos no se procesan: pueden conservar la ubicación \(GPS\)/);
+    expect(t).toMatch(/hasta 30 días/);
+    expect(t).toMatch(/de inmediato/);
     expect(t).toMatch(/WhatsApp/);
+  });
+
+  it('no promete que la visita no deja rastro: el hosting guarda registros con la IP; y la IP de los intentos de ingreso se borra en un día como máximo', () => {
+    expect(all).not.toMatch(/ningún rastro/);
+    expect(section('Cookies y analítica')).toMatch(/Vercel\) guarda registros técnicos de acceso, que incluyen la dirección IP/);
+    expect(section('Panel de administración')).toMatch(/se borra en un día como máximo/);
+    expect(section('Panel de administración')).not.toMatch(/una hora/);
   });
 
   it('nombra los servicios que guardan datos', () => {
