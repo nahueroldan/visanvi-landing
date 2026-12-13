@@ -8,6 +8,7 @@ Diseño del `architect`. Las dueñas y el desarrollador (3 admins, identificados
 - **Metadatos:** Neon Postgres. Tablas `events`, `media`, `sessions`, `rate_limits`, `site_state`, `audit_log`.
 - **Sitio público:** sigue 100% estático. Un loader inline en `src/content.config.ts` reemplaza `file()` en `events` y `gallery` y lee en el build con un rol de solo lectura (`DATABASE_URL_RO`) sobre vistas que exponen solo lo publicado.
 - **Sin base configurada:** el loader usa `src/content/data/*.json` (fixtures). Con `VERCEL_ENV=production` y sin base, lanza error.
+- **Ejemplos en el sitio público:** con `VERCEL_ENV=production` o `HIDE_MOCKS=1` no se muestran los datos `mock` (eventos, galería, testimonios) ni las FAQ que empiezan con `[Editar]` (`src/lib/visibility.ts`). Sin eventos o fotos reales, el sitio muestra estados vacíos amables (aviso por WhatsApp, enlace a Instagram). Con la base, todo lo que viene de ella es real (`mock: false`).
 - **Si la base falla en el build:** falla el build y Vercel mantiene el deploy anterior.
 - **Adapter:** `@astrojs/vercel` en modo híbrido. Solo `/admin/**` y `/api/**` llevan `export const prerender = false`.
 - **Fuente de verdad del esquema:** `src/lib/schemas.ts` (Zod), compartido por API, loader y colecciones.
