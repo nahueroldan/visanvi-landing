@@ -84,7 +84,7 @@ describe('GET /api/cron/daily: trabajo', () => {
     const f = ok();
     vi.stubGlobal('fetch', f);
     const res = await call(`Bearer ${SECRET}`);
-    expect(await res.json()).toEqual({ purged: { events: 0, rate_limits: 0, sessions: 0, form_tokens: 0 }, purge_ok: true, publish: 'published' });
+    expect(await res.json()).toEqual({ purged: { events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, blob_errors: 0 }, purge_ok: true, publish: 'published' });
     expect(f).toHaveBeenCalledOnce();
     expect((await t.db.query<{ actor: string; action: string }>('SELECT actor, action FROM audit_log'))).toEqual([{ actor: 'cron', action: 'publish' }]);
   });
@@ -145,12 +145,12 @@ describe('purga', () => {
         ('vencida', 'a@x.test', now() - interval '1 day', now() + interval '10 days'),
         ('tope', 'a@x.test', now() + interval '10 days', now() - interval '1 day'),
         ('viva', 'a@x.test', now() + interval '10 days', now() + interval '20 days');`);
-    expect(await purgeAll(t.db, now)).toEqual({ events: 1, rate_limits: 1, sessions: 2, form_tokens: 1 });
+    expect(await purgeAll(t.db, now)).toEqual({ events: 1, media: 0, orphan_blobs: 0, rate_limits: 1, sessions: 2, form_tokens: 1, blob_errors: 0 });
     expect((await t.db.query<{ id: string }>('SELECT id FROM events ORDER BY id')).map((r) => r.id)).toEqual(['borrado-29d', 'borrado-ayer', 'borrador-viejo', 'publicado-viejo']);
     expect((await t.db.query<{ key: string }>('SELECT key FROM rate_limits')).map((r) => r.key)).toEqual(['reciente']);
     expect((await t.db.query<{ token_hash: string }>('SELECT token_hash FROM sessions')).map((r) => r.token_hash)).toEqual(['viva']);
     expect((await t.db.query<{ token_hash: string }>('SELECT token_hash FROM form_tokens')).map((r) => r.token_hash)).toEqual(['reciente']);
-    expect(await purgeAll(t.db, now)).toEqual({ events: 0, rate_limits: 0, sessions: 0, form_tokens: 0 }); // idempotente
+    expect(await purgeAll(t.db, now)).toEqual({ events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, blob_errors: 0 }); // idempotente
   });
 
   it('la retención es configurable y un borrado sin fecha nunca se purga', async () => {

@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { safeEqual } from '../../../lib/auth';
 import { audit } from '../../../lib/audit';
+import { createBlobStore } from '../../../lib/blob-store';
 import { getDb } from '../../../lib/db';
 import { json } from '../../../lib/http';
 import { publish } from '../../../lib/publish';
@@ -22,8 +23,9 @@ export const GET: APIRoute = async ({ request }) => {
   // La limpieza nunca impide la reconstrucción diaria (que es lo que hace pasar los eventos vencidos a pasados).
   let purged: PurgeResult | null = null;
   try {
-    purged = await purgeAll(db, new Date());
+    purged = await purgeAll(db, new Date(), createBlobStore(env));
     if (purged.events > 0) await audit(db, { actor: 'cron', action: 'purge', entity: 'event', detail: { events: purged.events } });
+    if (purged.media > 0 || purged.orphan_blobs > 0) await audit(db, { actor: 'cron', action: 'purge', entity: 'media', detail: { media: purged.media, orphan_blobs: purged.orphan_blobs } });
   } catch {
     purged = null;
   }
