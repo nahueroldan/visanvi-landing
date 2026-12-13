@@ -1,6 +1,6 @@
 # visanvi-landing
 
-Landing de Visanví Garden (@visanvi.garden): macetas pintadas a mano, kokedamas, talleres y ferias en Zona Norte, Buenos Aires. Solo en español. Sitio estático, sin cookies ni analítica.
+Landing de Visanví Garden (@visanvi.garden): macetas pintadas a mano, kokedamas, talleres y ferias en Zona Norte, Buenos Aires. Solo en español. Sitio público estático, sin cookies ni analítica; el panel `/admin` usa solo cookies técnicas de sesión.
 
 ## Stack
 
@@ -17,7 +17,7 @@ Landing de Visanví Garden (@visanvi.garden): macetas pintadas a mano, kokedamas
 | `npm install` | Instala dependencias |
 | `npm run dev` | Servidor de desarrollo en localhost:4321 |
 | `npm run typecheck` | Chequeo de tipos con `astro check` y `tsc` |
-| `npm test` | Tests de contenido, eventos, galería y links de WhatsApp (Vitest) |
+| `npm test` | Tests de contenido, eventos, galería, panel, seguridad y links de WhatsApp (Vitest) |
 | `npm run build` | Genera el sitio estático en `dist/client/` (y las rutas del panel, `/admin` y `/api`, en `dist/server/`) |
 | `npm run preview` | Sirve `dist/` localmente |
 | `npm run smoke` | Revisa `dist/client/` después del build (páginas, SEO, WhatsApp, eventos, galería). Con `SITE_STRICT=1` falla si quedan `[Editar]` o ejemplos (`mock`). Requiere `npm run build` antes |
@@ -44,7 +44,7 @@ SITE_URL=https://tu-dominio.com SITE_STRICT=1 npm run build
 
 ## Panel admin (etapa 2)
 
-En desarrollo: un panel `/admin` para que las dueñas suban fotos y administren eventos sin tocar código. Diseño, plan de PRs y variables necesarias en [`docs/admin-design.md`](docs/admin-design.md); plantilla de variables en `.env.example`.
+Un panel `/admin` para que las dueñas suban fotos y administren eventos sin tocar código. **Para operarlo (variables, altas y bajas, celular perdido, secretos, restaurar, build caído, checklist de salida a producción): [`docs/operacion.md`](docs/operacion.md).** Diseño y plan de PRs en [`docs/admin-design.md`](docs/admin-design.md); plantilla de variables en `.env.example`.
 
 - Sin `DATABASE_URL_RO` el sitio usa los JSON de `src/content/data/`, como hasta ahora.
 - Con `VERCEL_ENV=production` y sin esa variable el build falla a propósito.
@@ -52,7 +52,9 @@ En desarrollo: un panel `/admin` para que las dueñas suban fotos y administren 
 - Eventos: `/admin/eventos` (crear, editar, borrador o publicado, papelera con "Restaurar" por 30 días). Guardar no cambia el sitio: marca "Hay cambios sin publicar".
 - Publicar: el botón "Publicar cambios" de `/admin` llama al deploy hook (`DEPLOY_HOOK_URL`), como máximo una vez cada 2 minutos. Sin hook configurado responde un error claro y no pierde los cambios.
 - Galería: `/admin/galeria` (subir foto o video, editar título, descripción obligatoria, categoría y orden, borrador o publicado, papelera con "Restaurar" por 30 días). Las fotos se achican en el navegador (1600 px, WebP) y los videos (mp4 o webm, 30 MB, 45 s) se suben directo a Vercel Blob; el servidor verifica cada archivo antes de registrarlo. Necesita `BLOB_READ_WRITE_TOKEN` (y opcionalmente `BLOB_PUBLIC_BASE_URL`); sin él el panel dice "Subida no configurada".
-- Cron diario: `vercel.json` agenda `/api/cron/daily` a las 03:00 de Argentina. Reconstruye el sitio con todo lo guardado (los eventos vencidos pasan a pasados; los borradores nunca aparecen) y purga eventos y media borrados de más de 30 días (con sus archivos), archivos huérfanos de más de 24 h, ventanas viejas de rate limit y sesiones vencidas. Exige `CRON_SECRET`; sin él responde 503.
+- Cron diario: `vercel.json` agenda `/api/cron/daily` a las 03:00 de Argentina. Reconstruye el sitio con todo lo guardado (los eventos vencidos pasan a pasados; los borradores nunca aparecen) y purga eventos y media borrados de más de 30 días (con sus archivos), archivos huérfanos de más de 7 días (con guardas), ventanas viejas de rate limit, sesiones vencidas y registros de auditoría de más de un año. Exige `CRON_SECRET`; sin él responde 503. El resultado de la última corrida (fecha, qué borró, errores) se ve en `/admin`, sección Limpieza automática.
+- Sesiones: "Cerrar todas mis sesiones" cierra solo las propias; "Cerrar las sesiones de todas" (con página de confirmación) cierra las de todas las administradoras, por si se pierde un celular.
+- Seguridad: CSP estricta y cabeceras para `/admin` y `/api` (`src/lib/security-headers.ts`), y cabeceras básicas para todo el sitio (`vercel.json`). Detalle en [`docs/operacion.md`](docs/operacion.md#10-cabeceras-de-seguridad).
 
 ## CI
 
@@ -63,6 +65,8 @@ En desarrollo: un panel `/admin` para que las dueñas suban fotos y administren 
 ```text
 astro.config.mjs          Configuración y guardia de dominio
 docs/contenido.md         Formato de eventos y galería, y material de ejemplo a reemplazar
+docs/operacion.md         Runbook del panel: variables, altas, secretos, restauración y salida a producción
+docs/admin-design.md      Diseño del panel y notas de implementación por PR
 public/                   Logo, favicon, og.png y mocks ilustrados (public/mock)
 scripts/                  Imagen OG y smoke test del build
 tests/                    Tests de Vitest

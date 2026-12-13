@@ -7,6 +7,7 @@ import type { Db } from './db';
 import { problem, withHeaders } from './http';
 import { isSameOrigin, isSafeMethod } from './origin';
 import { rateLimit } from './ratelimit';
+import { panelHeaders } from './security-headers';
 import type { CookieJar } from './session';
 import { clearSessionCookie, deleteSessionsForEmail, getSession, readSessionToken, setSessionCookie } from './session';
 
@@ -25,6 +26,8 @@ export interface GuardDeps {
   db: Db | null;
   env: Env;
   now?: () => Date;
+  /** true solo en `astro dev`: permite estilos inline (ver security-headers.ts). Nunca en producción. */
+  dev?: boolean;
 }
 
 /**
@@ -94,13 +97,6 @@ export function isCronPath(method: string, pathname: string, rawPath: string, ro
   return method === 'GET' && routePattern === CRON_PATH && pathname === CRON_PATH && rawPath === CRON_PATH;
 }
 
-const HEADERS = {
-  'Cache-Control': 'no-store',
-  'X-Robots-Tag': 'noindex',
-  'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': "frame-ancestors 'none'",
-};
-
 function rawPathname(ctx: GuardContext): string {
   try {
     return new URL(ctx.request.url).pathname;
@@ -115,7 +111,8 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
   if (!isGuardedPath(ctx.url.pathname, ctx.routePattern, rawPath)) return next();
 
   const now = (deps.now ?? (() => new Date()))();
-  const done = (res: Response) => withHeaders(res, HEADERS);
+  const headers = panelHeaders(deps.env, deps.dev === true);
+  const done = (res: Response) => withHeaders(res, headers);
   // Defensa en profundidad: nada de separadores, puntos ni doble codificación bajo /admin y /api.
   // Se revisan las dos vistas; funciona aunque se ignore el routePattern.
   if (hasEvasionTraces(ctx.url.pathname) || hasEvasionTraces(rawPath)) return done(problem(ctx.request, 400));

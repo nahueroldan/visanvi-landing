@@ -45,7 +45,7 @@ const name = (m: MediaRow) => m.caption ?? m.alt_es;
       {items.map((m) => (
         <li class="paper adm-card">
           <div class="adm-media">
-            <img class="adm-thumb" src={thumb(m)} alt={m.alt_es} width="96" height="120" loading="lazy" decoding="async" />
+            <img class="adm-thumb" src={thumb(m)} alt={m.caption ? m.alt_es : ''} width="96" height="120" loading="lazy" decoding="async" />
             <div class="adm-media-body">
               <h3>{name(m)}</h3>
               <div class="adm-chips">
@@ -78,7 +78,7 @@ const name = (m: MediaRow) => m.caption ?? m.alt_es;
       {trash.map((m) => (
         <li class="paper adm-card">
           <div class="adm-media">
-            <img class="adm-thumb" src={thumb(m)} alt={m.alt_es} width="96" height="120" loading="lazy" decoding="async" />
+            <img class="adm-thumb" src={thumb(m)} alt={m.caption ? m.alt_es : ''} width="96" height="120" loading="lazy" decoding="async" />
             <div class="adm-media-body">
               <h3>{name(m)}</h3>
               <p class="adm-meta">{m.type === 'video' ? 'Video' : 'Foto'}{m.deleted_on ? ` · borrado el ${m.deleted_on}` : ''}</p>

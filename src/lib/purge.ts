@@ -1,5 +1,5 @@
 // Limpieza diaria (cron): eventos y media borrados hace más de 30 días (con sus blobs), blobs huérfanos de más de
-// 24 h, tokens de formulario, ventanas viejas de rate_limits y sesiones vencidas.
+// 7 días, tokens de formulario, ventanas viejas de rate_limits, sesiones vencidas y auditoría de más de un año.
 import { audit } from './audit';
 import type { BlobStore } from './blob-store';
 import type { Db } from './db';
@@ -23,6 +23,17 @@ export async function purgeDeletedEvents(db: Db, now: Date, days = DELETED_RETEN
 export async function purgeFormTokens(db: Db, now: Date, days = 7): Promise<number> {
   const rows = await db.query<{ n: number }>(
     'WITH d AS (DELETE FROM form_tokens WHERE created_at < $1::timestamptz RETURNING 1) SELECT count(*)::int AS n FROM d',
+    [new Date(now.getTime() - days * 24 * 3600 * 1000).toISOString()],
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** Registros de auditoría: se conservan un año (después no sirven para investigar nada y no deben crecer sin límite). */
+export const AUDIT_RETENTION_DAYS = 365;
+
+export async function purgeAuditLog(db: Db, now: Date, days = AUDIT_RETENTION_DAYS): Promise<number> {
+  const rows = await db.query<{ n: number }>(
+    'WITH d AS (DELETE FROM audit_log WHERE at < $1::timestamptz RETURNING 1) SELECT count(*)::int AS n FROM d',
     [new Date(now.getTime() - days * 24 * 3600 * 1000).toISOString()],
   );
   return Number(rows[0]?.n ?? 0);
@@ -87,6 +98,14 @@ export async function purgeDeletedMedia(db: Db, store: BlobStore | null, now: Da
 
 export type OrphanResult = { deleted: number; errors: number; skipped?: 'disabled' | 'no_store' | 'empty_media' | 'too_many'; orphans?: number; listed?: number };
 
+/**
+ * ¿Corre la purga de huérfanos? En producción sí, fuera de producción solo con BLOB_PURGE_ORPHANS=1, y
+ * BLOB_PURGE_ORPHANS=0 la apaga siempre (por ejemplo después de restaurar la base a un punto anterior: los archivos
+ * subidos desde entonces no tienen fila y parecerían huérfanos).
+ */
+export const orphanPurgeEnabled = (env: { VERCEL_ENV?: string; BLOB_PURGE_ORPHANS?: string }): boolean =>
+  env.BLOB_PURGE_ORPHANS === '0' ? false : env.VERCEL_ENV === 'production' || env.BLOB_PURGE_ORPHANS === '1';
+
 export interface OrphanOptions {
   /** Interruptor explícito: solo true en producción o con BLOB_PURGE_ORPHANS=1. */
   enabled: boolean;
@@ -125,7 +144,11 @@ export async function purgeOrphanBlobs(db: Db, store: BlobStore | null, now: Dat
   return { deleted, errors, orphans: orphans.length, listed };
 }
 
-export interface PurgeResult { events: number; media: number; orphan_blobs: number; rate_limits: number; sessions: number; form_tokens: number; blob_errors: number }
+export interface PurgeResult {
+  events: number; media: number; orphan_blobs: number; rate_limits: number; sessions: number; form_tokens: number; audit_log: number; blob_errors: number;
+  /** Solo si una guarda frenó la purga de huérfanos por algo anormal (no si está desactivada o no hay store). */
+  orphans_skipped?: 'too_many' | 'empty_media';
+}
 
 export interface PurgeOptions { store?: BlobStore | null; orphans?: boolean }
 
@@ -138,6 +161,7 @@ export async function purgeAll(db: Db, now: Date, opts: PurgeOptions = {}): Prom
     rate_limits: await purgeRateLimits(db, now),
     sessions: await purgeExpiredSessions(db, now),
     form_tokens: await purgeFormTokens(db, now),
+    audit_log: await purgeAuditLog(db, now),
     blob_errors: 0,
   };
   // Un fallo del store (caído, token revocado) no frena el resto de la limpieza.
@@ -153,8 +177,9 @@ export async function purgeAll(db: Db, now: Date, opts: PurgeOptions = {}): Prom
     const o = await purgeOrphanBlobs(db, store, now, { enabled: opts.orphans === true });
     result.orphan_blobs = o.deleted;
     result.blob_errors += o.errors;
+    if (o.skipped === 'too_many' || o.skipped === 'empty_media') result.orphans_skipped = o.skipped;
     if (o.skipped === 'too_many') {
-      result.blob_errors++;
+      // La guarda funcionó: no es un fallo del store, así que no suma a blob_errors (queda en orphans_skipped y en audit_log).
       await audit(db, { actor: 'cron', action: 'purge_orphans_skipped', entity: 'media', detail: { reason: 'too_many_orphans', orphans: o.orphans, listed: o.listed } });
     }
   } catch (e) {

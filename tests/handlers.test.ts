@@ -24,6 +24,7 @@ import { GET as login } from '../src/pages/api/auth/login';
 import { GET as callback } from '../src/pages/api/auth/callback';
 import { POST as logout } from '../src/pages/api/auth/logout';
 import { POST as revokeAll } from '../src/pages/api/admin/sessions/revoke-all';
+import { POST as revokeAllGlobal } from '../src/pages/api/admin/sessions/revoke-all-global';
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeAll(async () => { t = await createTestDb(); h.db = t.db; });
@@ -193,5 +194,42 @@ describe('POST /api/admin/sessions/revoke-all', () => {
     const row = (await t.db.query<{ action: string; detail: { count: number } }>('SELECT action, detail FROM audit_log'))[0]!;
     expect(row).toMatchObject({ action: 'revoke_all_sessions', detail: { count: 2 } });
     expect(hashToken(a.token)).toHaveLength(64);
+  });
+});
+
+describe('POST /api/admin/sessions/revoke-all-global', () => {
+  const path = '/api/admin/sessions/revoke-all-global';
+  beforeEach(() => { vi.stubEnv('ADMIN_EMAILS', 'ana@example.com,vivi@example.com'); });
+
+  it('sin sesión: 401; con Origin cruzado: 403; GET no está permitido', async () => {
+    expect((await viaGuard(path, revokeAllGlobal, { method: 'POST' })).res.status).toBe(401);
+    const s = await createSession(t.db, 'ana@example.com', new Date());
+    expect((await viaGuard(path, revokeAllGlobal, { method: 'POST', origin: 'https://evil.example', cookies: { '__Host-session': s.token } })).res.status).toBe(403);
+    expect(await sessions()).toBe(1);
+    expect((revokeAllGlobal as unknown as { GET?: unknown }).GET).toBeUndefined();
+  });
+
+  it('borra las sesiones de TODAS las personas (también la propia), limpia la cookie y audita solo totales', async () => {
+    const a = await createSession(t.db, 'ana@example.com', new Date());
+    await createSession(t.db, 'ana@example.com', new Date());
+    await createSession(t.db, 'vivi@example.com', new Date());
+    const { res, c } = await viaGuard(path, revokeAllGlobal, { method: 'POST', cookies: { '__Host-session': a.token } });
+    expect(res.status).toBe(303);
+    expect(res.headers.get('Location')).toBe('/es/');
+    expect(await sessions()).toBe(0);
+    expect(c.jar.deletes.map((d) => d.name)).toContain('__Host-session');
+    const rows = await t.db.query<{ actor: string; action: string; detail: unknown }>('SELECT actor, action, detail FROM audit_log');
+    expect(rows).toEqual([{ actor: 'ana@example.com', action: 'revoke_all_sessions_global', detail: { count: 3, people: 2 } }]);
+    expect(JSON.stringify(rows)).not.toContain('vivi@');
+  });
+
+  it('con Accept: application/json responde los totales', async () => {
+    const a = await createSession(t.db, 'ana@example.com', new Date());
+    await createSession(t.db, 'vivi@example.com', new Date());
+    const c = ctx(path, { method: 'POST', cookies: { '__Host-session': a.token } });
+    (c.api as { request: Request }).request = new Request(ORIGIN + path, { method: 'POST', headers: { origin: ORIGIN, accept: 'application/json' } });
+    const res = await guard(c.api as never, { db: t.db, env: process.env as Record<string, string> }, async () => revokeAllGlobal(c.api as never));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ sessions: 2, people: 2 });
   });
 });

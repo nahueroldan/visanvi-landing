@@ -76,6 +76,22 @@ export async function deleteSessionsForEmail(db: Db, email: string): Promise<num
   return rows.length;
 }
 
+/**
+ * Cierra TODAS las sesiones de TODAS las admins (por ejemplo si se perdió un celular) y deja la auditoría en la
+ * misma sentencia: ocurren las dos cosas o ninguna. El detalle solo lleva totales, nunca emails ni tokens.
+ */
+export async function deleteAllSessions(db: Db, actor: string): Promise<{ sessions: number; people: number }> {
+  const rows = await db.query<{ n: number; people: number }>(
+    `WITH d AS (DELETE FROM sessions RETURNING email),
+          c AS (SELECT count(*)::int AS n, count(DISTINCT email)::int AS people FROM d),
+          a AS (INSERT INTO audit_log (actor, action, entity, detail)
+                SELECT $1, 'revoke_all_sessions_global', 'session', jsonb_build_object('count', n, 'people', people) FROM c)
+     SELECT n, people FROM c`,
+    [actor],
+  );
+  return { sessions: Number(rows[0]?.n ?? 0), people: Number(rows[0]?.people ?? 0) };
+}
+
 /** Borra las sesiones vencidas. Devuelve cuántas. */
 export async function purgeExpiredSessions(db: Db, now: Date): Promise<number> {
   const rows = await db.query<{ n: number }>(

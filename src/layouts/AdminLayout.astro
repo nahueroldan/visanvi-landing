@@ -3,7 +3,7 @@ import Layout from './Layout.astro';
 interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' }
 const { title, current = 'panel' } = Astro.props;
 ---
-<Layout title={`${title} | Visanvi`} description="Panel de administración" noindex>
+<Layout title={`${title} | Visanvi`} description="Panel de administración" noindex panel>
   <header class="adm-bar">
     <nav class="adm-nav" aria-label="Panel">
       <a href="/admin" aria-current={current === 'panel' ? 'page' : undefined}>Panel</a>
@@ -14,17 +14,9 @@ const { title, current = 'panel' } = Astro.props;
   <main id="main" class="adm-main">
     <slot />
   </main>
+  <!-- Script externo (public/admin.js), dentro del body: la CSP del panel no admite scripts inline. -->
+  <script slot="scripts" is:inline src="/admin.js" defer></script>
 </Layout>
-<script>
-  // Evita el doble envío: se deshabilita el botón al enviar. Sin JS los formularios funcionan igual
-  // (en el alta, además, el token de un solo uso impide crear dos eventos).
-  document.querySelectorAll<HTMLFormElement>('form[data-once]').forEach((form) => {
-    form.addEventListener('submit', () => {
-      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-      if (button) setTimeout(() => { button.disabled = true; }, 0);
-    });
-  });
-</script>
 <style is:global>
   .adm-bar { background: var(--color-paper); border-bottom: 1.5px solid var(--color-line); }
   .adm-nav { max-width: 40rem; margin: 0 auto; padding: 0.5rem 1rem; display: flex; gap: 0.25rem; flex-wrap: wrap; }
@@ -39,6 +31,10 @@ const { title, current = 'panel' } = Astro.props;
   .adm-actions form { display: contents; }
   .adm-actions .btn { width: 100%; }
   @media (min-width: 40rem) { .adm-actions { flex-direction: row; flex-wrap: wrap; } .adm-actions .btn { width: auto; } }
+  .adm-steps { margin: 1.25rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
+  .adm-sessions { margin-top: 1rem; }
+  .adm-cron { margin: 0.25rem 0 0; padding-left: 1.25rem; color: var(--color-muted); }
+  .adm-cron--warn { color: #7a1f30; font-weight: 800; }
   .adm-note { margin-top: 1.25rem; padding: 0.75rem 1rem; border-radius: 16px; background: var(--color-sage-soft); color: var(--color-forest); font-weight: 700; }
   .adm-note--warn { background: #f8dfe3; color: #7a1f30; }
   .adm-banner { margin-top: 1.5rem; padding: 1rem 1.25rem; }
@@ -60,7 +56,7 @@ const { title, current = 'panel' } = Astro.props;
   .adm-summary { padding: 1rem 1.25rem; border-width: 2px; border-style: solid; border-color: var(--color-rosa-deep); border-radius: 16px; background: #fff5f6; }
   .adm-summary h2 { margin: 0; font-size: 1.125rem; color: #7a1f30; }
   .adm-summary ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
-  .adm-summary a { color: #7a1f30; font-weight: 800; text-decoration: underline; }
+  .adm-summary a { display: inline-flex; align-items: center; min-height: 44px; color: #7a1f30; font-weight: 800; text-decoration: underline; }
   .adm-media { display: flex; gap: 1rem; align-items: flex-start; margin-top: 0.75rem; }
   .adm-media-body { min-width: 0; flex: 1; }
   .adm-thumb { width: 96px; height: 120px; flex: none; object-fit: cover; border-radius: 14px; background: var(--color-sage-soft); }
