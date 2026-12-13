@@ -1,5 +1,10 @@
 ---
-import Layout from '../../layouts/Layout.astro';
+import PublishBanner from '../../components/PublishBanner.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { PUBLISH_MESSAGES } from '../../lib/admin-http';
+import { getDb } from '../../lib/db';
+import { getSiteState } from '../../lib/publish';
+import { serverEnv } from '../../lib/server-env';
 
 export const prerender = false;
 
@@ -7,19 +12,25 @@ export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/api/auth/login');
 Astro.response.headers.set('Cache-Control', 'no-store');
+
+const db = await getDb('rw', serverEnv());
+const state = db ? await getSiteState(db) : null;
+const key = Astro.url.searchParams.get('p') ?? '';
+const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : null;
 ---
-<Layout title="Panel | Visanvi" description="Panel de administración" noindex>
-  <main id="main" class="mx-auto max-w-xl px-4 py-16 sm:py-24">
-    <p class="eyebrow">Panel</p>
-    <h1 class="mt-3 text-4xl sm:text-5xl">Hola, {user.email}</h1>
-    <p class="mt-4 text-lg text-muted">Estás dentro del panel de administración.</p>
-    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-      <form method="post" action="/api/auth/logout">
-        <button type="submit" class="btn btn-primary w-full sm:w-auto">Salir</button>
-      </form>
-      <form method="post" action="/api/admin/sessions/revoke-all">
-        <button type="submit" class="btn btn-ghost w-full sm:w-auto">Cerrar todas las sesiones</button>
-      </form>
-    </div>
-  </main>
-</Layout>
+<AdminLayout title="Panel" current="panel">
+  <p class="eyebrow">Panel</p>
+  <h1>Hola, {user.email}</h1>
+  <p class="adm-lead">Estás dentro del panel de administración.</p>
+  {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
+  {state && <PublishBanner state={state} />}
+  <div class="adm-actions">
+    <a href="/admin/eventos" class="btn btn-primary">Eventos</a>
+    <form method="post" action="/api/auth/logout">
+      <button type="submit" class="btn btn-ghost">Salir</button>
+    </form>
+    <form method="post" action="/api/admin/sessions/revoke-all">
+      <button type="submit" class="btn btn-ghost">Cerrar todas las sesiones</button>
+    </form>
+  </div>
+</AdminLayout>

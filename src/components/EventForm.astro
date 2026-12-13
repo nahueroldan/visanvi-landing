@@ -1,0 +1,96 @@
+---
+import { WHEN_LIVE } from '../lib/admin-http';
+import { EVENT_LIMITS, EVENT_FIELDS, type EventField, type FormValues } from '../lib/event-form';
+interface Props { token?: string; action: string; values: FormValues; errors: Partial<Record<EventField, string>>; submit: string; cancelHref: string }
+const { token, action, values, errors, submit, cancelHref } = Astro.props;
+const labels: Record<EventField, string> = {
+  title: 'Título', type: 'Tipo', date: 'Fecha', start_time: 'Hora de inicio', end_time: 'Hora de fin (opcional)', place: 'Lugar',
+  description: 'Descripción (opcional)', reserve_url: 'Link de reserva (opcional)', whatsapp_message: 'Mensaje de WhatsApp (opcional)', status: 'Estado',
+};
+const failed = EVENT_FIELDS.filter((f) => errors[f]);
+// Atributos comunes de accesibilidad: error y ayuda asociados al campo
+const a11y = (f: EventField, hint = false) => ({
+  id: `f-${f}`,
+  name: f,
+  'aria-invalid': errors[f] ? ('true' as const) : undefined,
+  'aria-describedby': [hint ? `h-${f}` : '', errors[f] ? `e-${f}` : ''].filter(Boolean).join(' ') || undefined,
+});
+---
+<form method="post" action={action} class="adm-form" data-once>
+  {token && <input type="hidden" name="form_token" value={token} />}
+  {failed.length > 0 && (
+    <div class="adm-summary" role="alert" tabindex="-1" autofocus>
+      <h2>Revisá {failed.length === 1 ? 'este campo' : 'estos campos'}</h2>
+      <ul>{failed.map((f) => <li><a href={`#f-${f}`}>{errors[f]}</a></li>)}</ul>
+    </div>
+  )}
+  <div class="adm-field">
+    <label for="f-title">{labels.title}</label>
+    <input type="text" {...a11y('title')} value={values.title} required maxlength={EVENT_LIMITS.title} autocomplete="off" />
+    {errors.title && <p class="adm-error" id="e-title">{errors.title}</p>}
+  </div>
+  <div class="adm-field">
+    <label for="f-type">{labels.type}</label>
+    <select {...a11y('type')} required>
+      <option value="taller" selected={values.type !== 'feria'}>Taller</option>
+      <option value="feria" selected={values.type === 'feria'}>Feria</option>
+    </select>
+    {errors.type && <p class="adm-error" id="e-type">{errors.type}</p>}
+  </div>
+  <div class="adm-row">
+    <div class="adm-field">
+      <label for="f-date">{labels.date}</label>
+      <input type="date" {...a11y('date', true)} value={values.date} required />
+      <p class="adm-hint" id="h-date">Formato año-mes-día.</p>
+      {errors.date && <p class="adm-error" id="e-date">{errors.date}</p>}
+    </div>
+    <div class="adm-field">
+      <label for="f-place">{labels.place}</label>
+      <input type="text" {...a11y('place')} value={values.place} required maxlength={EVENT_LIMITS.place} autocomplete="off" />
+      {errors.place && <p class="adm-error" id="e-place">{errors.place}</p>}
+    </div>
+  </div>
+  <div class="adm-row">
+    <div class="adm-field">
+      <label for="f-start_time">{labels.start_time}</label>
+      <input type="time" {...a11y('start_time')} value={values.start_time} required />
+      {errors.start_time && <p class="adm-error" id="e-start_time">{errors.start_time}</p>}
+    </div>
+    <div class="adm-field">
+      <label for="f-end_time">{labels.end_time}</label>
+      <input type="time" {...a11y('end_time')} value={values.end_time} />
+      {errors.end_time && <p class="adm-error" id="e-end_time">{errors.end_time}</p>}
+    </div>
+  </div>
+  <div class="adm-field">
+    <label for="f-description">{labels.description}</label>
+    <textarea {...a11y('description', true)} maxlength={EVENT_LIMITS.description} rows="6">{values.description}</textarea>
+    <p class="adm-hint" id="h-description">Texto plano: no se interpretan etiquetas ni formato. Hasta {EVENT_LIMITS.description} caracteres.</p>
+    {errors.description && <p class="adm-error" id="e-description">{errors.description}</p>}
+  </div>
+  <div class="adm-field">
+    <label for="f-reserve_url">{labels.reserve_url}</label>
+    <input type="url" {...a11y('reserve_url', true)} value={values.reserve_url} maxlength={EVENT_LIMITS.reserve_url} placeholder="https://" autocomplete="off" />
+    <p class="adm-hint" id="h-reserve_url">Solo direcciones que empiecen con https://.</p>
+    {errors.reserve_url && <p class="adm-error" id="e-reserve_url">{errors.reserve_url}</p>}
+  </div>
+  <div class="adm-field">
+    <label for="f-whatsapp_message">{labels.whatsapp_message}</label>
+    <textarea {...a11y('whatsapp_message', true)} maxlength={EVENT_LIMITS.whatsapp_message} rows="3">{values.whatsapp_message}</textarea>
+    <p class="adm-hint" id="h-whatsapp_message">Mensaje que se precarga al reservar por WhatsApp. Si lo dejás vacío se usa el de siempre.</p>
+    {errors.whatsapp_message && <p class="adm-error" id="e-whatsapp_message">{errors.whatsapp_message}</p>}
+  </div>
+  <div class="adm-field">
+    <label for="f-status">{labels.status}</label>
+    <select {...a11y('status', true)} required>
+      <option value="draft" selected={values.status !== 'published'}>Borrador</option>
+      <option value="published" selected={values.status === 'published'}>Publicado</option>
+    </select>
+    <p class="adm-hint" id="h-status">{WHEN_LIVE}</p>
+    {errors.status && <p class="adm-error" id="e-status">{errors.status}</p>}
+  </div>
+  <div class="adm-actions">
+    <button type="submit" class="btn btn-primary">{submit}</button>
+    <a href={cancelHref} class="btn btn-ghost">Cancelar</a>
+  </div>
+</form>

@@ -31,3 +31,27 @@ export function withHeaders(res: Response, headers: Record<string, string>): Res
     return copy;
   }
 }
+
+/** Un navegador (formulario o navegación) pide HTML; un cliente que pide JSON o no declara nada recibe JSON. */
+export function wantsHtml(request: Request): boolean {
+  const accept = request.headers.get('accept') ?? '';
+  return accept.includes('text/html') && !accept.includes('application/json');
+}
+
+const BACK = { href: '/admin', label: 'Volver al panel' };
+const PROBLEMS: Record<number, { error: string; title: string; text: string; link: { href: string; label: string } }> = {
+  400: { error: 'bad_request', title: 'No pudimos procesar el pedido', text: 'Algo del formulario no es válido. Volvé al panel y probá de nuevo.', link: BACK },
+  401: { error: 'unauthorized', title: 'Tu sesión venció, volvé a entrar', text: 'Este cambio no se aplicó. Entrá de nuevo y repetilo.', link: { href: '/api/auth/login', label: 'Volver a entrar' } },
+  403: { error: 'forbidden', title: 'No pudimos verificar el pedido', text: 'El pedido no vino desde el panel. Abrí el panel desde su dirección y probá de nuevo.', link: BACK },
+  404: { error: 'not_found', title: 'No encontramos eso', text: 'Puede que ya no exista o que esté en la papelera.', link: { href: '/admin/eventos', label: 'Volver a eventos' } },
+  429: { error: 'rate_limited', title: 'Demasiados intentos', text: 'Esperá un minuto y probá de nuevo.', link: BACK },
+  500: { error: 'server_error', title: 'No pudimos guardar', text: 'Hubo un problema de nuestro lado. No se perdió nada del sitio: probá de nuevo en unos minutos.', link: BACK },
+  503: { error: 'not_configured', title: 'El panel no está configurado', text: 'Falta configurar la base de datos. Avisale al desarrollador.', link: BACK },
+};
+
+/** Error para el cliente: página amigable con link de vuelta si es un navegador, JSON si no. */
+export function problem(request: Request, status: number, headers: Record<string, string> = {}): Response {
+  const p = PROBLEMS[status] ?? PROBLEMS[500]!;
+  if (!wantsHtml(request)) return json(status, { error: p.error }, headers);
+  return withHeaders(errorPage(status, p.title, p.text, p.link), headers);
+}

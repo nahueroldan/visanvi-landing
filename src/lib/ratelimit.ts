@@ -26,9 +26,13 @@ export async function rateLimit(db: Db, key: string, limit: number, windowSecond
   };
 }
 
-/** Borra ventanas viejas. Se llama de vez en cuando (en el callback de login). */
-export async function purgeRateLimits(db: Db, now: Date, keepSeconds = 3600): Promise<void> {
-  await db.query('DELETE FROM rate_limits WHERE window_start < $1::timestamptz', [new Date(now.getTime() - keepSeconds * 1000).toISOString()]);
+/** Borra ventanas viejas (en el callback de login y en el cron). Devuelve cuántas. */
+export async function purgeRateLimits(db: Db, now: Date, keepSeconds = 3600): Promise<number> {
+  const rows = await db.query<{ n: number }>(
+    'WITH d AS (DELETE FROM rate_limits WHERE window_start < $1::timestamptz RETURNING 1) SELECT count(*)::int AS n FROM d',
+    [new Date(now.getTime() - keepSeconds * 1000).toISOString()],
+  );
+  return Number(rows[0]?.n ?? 0);
 }
 
 /** Expande IPv6 a 8 grupos de 16 bits (hex). Devuelve null si no es IPv6 válida. */

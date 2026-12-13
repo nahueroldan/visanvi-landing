@@ -1,0 +1,65 @@
+---
+import Layout from './Layout.astro';
+interface Props { title: string; current?: 'panel' | 'eventos' }
+const { title, current = 'panel' } = Astro.props;
+---
+<Layout title={`${title} | Visanvi`} description="Panel de administración" noindex>
+  <header class="adm-bar">
+    <nav class="adm-nav" aria-label="Panel">
+      <a href="/admin" aria-current={current === 'panel' ? 'page' : undefined}>Panel</a>
+      <a href="/admin/eventos" aria-current={current === 'eventos' ? 'page' : undefined}>Eventos</a>
+    </nav>
+  </header>
+  <main id="main" class="adm-main">
+    <slot />
+  </main>
+</Layout>
+<script>
+  // Evita el doble envío: se deshabilita el botón al enviar. Sin JS los formularios funcionan igual
+  // (en el alta, además, el token de un solo uso impide crear dos eventos).
+  document.querySelectorAll<HTMLFormElement>('form[data-once]').forEach((form) => {
+    form.addEventListener('submit', () => {
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (button) setTimeout(() => { button.disabled = true; }, 0);
+    });
+  });
+</script>
+<style is:global>
+  .adm-bar { background: var(--color-paper); border-bottom: 1.5px solid var(--color-line); }
+  .adm-nav { max-width: 40rem; margin: 0 auto; padding: 0.5rem 1rem; display: flex; gap: 0.25rem; flex-wrap: wrap; }
+  .adm-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 9999px; font-weight: 800; color: var(--color-forest); }
+  .adm-nav a:hover { background: var(--color-sage-soft); }
+  .adm-nav a[aria-current='page'] { background: var(--color-forest); color: var(--color-cream); }
+  .adm-main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .adm-main h1 { font-size: 2.25rem; margin-top: 0.5rem; }
+  .adm-main h2 { font-size: 1.5rem; margin-top: 2.5rem; }
+  .adm-lead { color: var(--color-muted); margin-top: 0.75rem; }
+  .adm-actions { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.5rem; }
+  .adm-actions form { display: contents; }
+  .adm-actions .btn { width: 100%; }
+  @media (min-width: 40rem) { .adm-actions { flex-direction: row; flex-wrap: wrap; } .adm-actions .btn { width: auto; } }
+  .adm-note { margin-top: 1.25rem; padding: 0.75rem 1rem; border-radius: 16px; background: var(--color-sage-soft); color: var(--color-forest); font-weight: 700; }
+  .adm-note--warn { background: #f8dfe3; color: #7a1f30; }
+  .adm-banner { margin-top: 1.5rem; padding: 1rem 1.25rem; }
+  .adm-banner p { margin: 0; }
+  .adm-banner .adm-actions { margin-top: 0.75rem; }
+  .adm-list { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: 1rem; }
+  .adm-card { padding: 1rem 1.25rem; }
+  .adm-card h3 { font-size: 1.25rem; color: var(--color-forest); }
+  .adm-meta { margin: 0.5rem 0 0; color: var(--color-muted); }
+  .adm-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+  .adm-card .adm-actions { margin-top: 0.75rem; }
+  .adm-form { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
+  .adm-field label, .adm-field legend { display: block; font-weight: 800; color: var(--color-forest); margin-bottom: 0.25rem; }
+  .adm-field input, .adm-field select, .adm-field textarea { width: 100%; min-height: 48px; padding: 10px 14px; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 14px; background: #fff; color: var(--color-ink); font: inherit; }
+  .adm-field textarea { min-height: 9rem; }
+  .adm-field [aria-invalid='true'] { border-color: var(--color-rosa-deep); }
+  .adm-hint { margin: 0.25rem 0 0; font-size: 0.9375rem; color: var(--color-muted); }
+  .adm-error { margin: 0.25rem 0 0; font-weight: 800; color: #9c2a3e; }
+  .adm-summary { padding: 1rem 1.25rem; border-width: 2px; border-style: solid; border-color: var(--color-rosa-deep); border-radius: 16px; background: #fff5f6; }
+  .adm-summary h2 { margin: 0; font-size: 1.125rem; color: #7a1f30; }
+  .adm-summary ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+  .adm-summary a { color: #7a1f30; font-weight: 800; text-decoration: underline; }
+  .adm-row { display: grid; gap: 1.25rem; }
+  @media (min-width: 40rem) { .adm-row { grid-template-columns: 1fr 1fr; } }
+</style>

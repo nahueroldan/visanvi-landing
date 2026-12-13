@@ -4,7 +4,7 @@ import type { Env } from './auth';
 import { isAllowed } from './auth';
 import { audit } from './audit';
 import type { Db } from './db';
-import { json, withHeaders } from './http';
+import { problem, withHeaders } from './http';
 import { isSameOrigin, isSafeMethod } from './origin';
 import { rateLimit } from './ratelimit';
 import type { CookieJar } from './session';
@@ -83,6 +83,17 @@ export function isPublicAuthPath(pathname: string, routePattern?: string): boole
   return PUBLIC_AUTH_PATHS.includes(pathname.replace(/\/+$/, ''));
 }
 
+/**
+ * Única ruta bajo /api que atiende sin sesión además del login: el cron diario de Vercel, que se autentica con
+ * su propio secreto (`Authorization: Bearer ${CRON_SECRET}`, verificado en el endpoint). La coincidencia es
+ * exacta: método GET, patrón enrutado por Astro, `url.pathname` y ruta cruda idénticos a `/api/cron/daily`
+ * (sin barra final, mayúsculas, codificaciones ni segmentos extra). Cualquier variante sigue exigiendo sesión.
+ */
+export const CRON_PATH = '/api/cron/daily';
+export function isCronPath(method: string, pathname: string, rawPath: string, routePattern?: string): boolean {
+  return method === 'GET' && routePattern === CRON_PATH && pathname === CRON_PATH && rawPath === CRON_PATH;
+}
+
 const HEADERS = {
   'Cache-Control': 'no-store',
   'X-Robots-Tag': 'noindex',
@@ -107,18 +118,20 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
   const done = (res: Response) => withHeaders(res, HEADERS);
   // Defensa en profundidad: nada de separadores, puntos ni doble codificación bajo /admin y /api.
   // Se revisan las dos vistas; funciona aunque se ignore el routePattern.
-  if (hasEvasionTraces(ctx.url.pathname) || hasEvasionTraces(rawPath)) return done(json(400, { error: 'bad_request' }));
+  if (hasEvasionTraces(ctx.url.pathname) || hasEvasionTraces(rawPath)) return done(problem(ctx.request, 400));
 
   const p = normalizePath(ctx.url.pathname);
   const isApi = (ctx.routePattern !== undefined && under(ctx.routePattern.toLowerCase(), '/api')) || p === null || under(p, '/api') || under(astroView(ctx.url.pathname) ?? '/api', '/api');
   const mutating = !isSafeMethod(ctx.request.method);
 
-  if (!isSameOrigin(ctx.request, ctx.url)) return done(json(403, { error: 'forbidden' }));
+  if (!isSameOrigin(ctx.request, ctx.url)) return done(problem(ctx.request, 403));
   if (isPublicAuthPath(ctx.url.pathname, ctx.routePattern)) return done(await next());
+  // El cron no lleva sesión: el endpoint exige CRON_SECRET (y responde 503 si no está configurado).
+  if (isCronPath(ctx.request.method, ctx.url.pathname, rawPath, ctx.routePattern)) return done(await next());
 
   const unauthorized = () =>
     isApi
-      ? done(json(401, { error: 'unauthorized' }))
+      ? done(problem(ctx.request, 401))
       : done(new Response(null, { status: mutating ? 303 : 302, headers: { Location: '/api/auth/login' } }));
 
   const token = readSessionToken(ctx.cookies, ctx.url);
@@ -139,7 +152,7 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
 
   if (mutating) {
     const rl = await rateLimit(deps.db, `mutation:${session.tokenHash.slice(0, 32)}`, MUTATION_LIMIT, 60, now);
-    if (!rl.allowed) return done(json(429, { error: 'rate_limited' }, { 'Retry-After': String(rl.retryAfterSeconds) }));
+    if (!rl.allowed) return done(problem(ctx.request, 429, { 'Retry-After': String(rl.retryAfterSeconds) }));
   }
   if (session.refreshed) setSessionCookie(ctx.cookies, ctx.url, token, session.expiresAt, now);
 
