@@ -43,3 +43,20 @@ export async function readForm(request: Request): Promise<FormData | null> {
     return null;
   }
 }
+
+/** Resultado de publicar -> clave del mensaje (`?p=`), estado HTTP para clientes JSON y si es un aviso de problema. */
+export const PUBLISH_OUTCOMES = {
+  published: { key: 'ok', http: 200 },
+  nothing_to_publish: { key: 'nada', http: 200 },
+  cooldown: { key: 'espera', http: 429 },
+  not_configured: { key: 'sin_hook', http: 503 },
+  hook_failed: { key: 'fallo', http: 502 },
+} as const;
+
+export const PUBLISH_MESSAGES: Record<string, { text: string; warn: boolean }> = {
+  ok: { text: 'Listo: los cambios estarán en el sitio en unos 2 minutos.', warn: false },
+  nada: { text: 'No hay cambios para publicar.', warn: false },
+  espera: { text: 'Acabás de publicar. Esperá un par de minutos antes de volver a hacerlo.', warn: true },
+  sin_hook: { text: 'La publicación no está configurada (falta el deploy hook). Los cambios siguen guardados.', warn: true },
+  fallo: { text: 'No se pudo avisar a Vercel. Los cambios siguen guardados: probá de nuevo en unos minutos.', warn: true },
+};

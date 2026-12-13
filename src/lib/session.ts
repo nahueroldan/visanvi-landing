@@ -76,8 +76,14 @@ export async function deleteSessionsForEmail(db: Db, email: string): Promise<num
   return rows.length;
 }
 
-export async function purgeExpiredSessions(db: Db, now: Date): Promise<void> {
-  await db.query('DELETE FROM sessions WHERE expires_at <= $1::timestamptz OR absolute_expires_at <= $1::timestamptz', [iso(now)]);
+/** Borra las sesiones vencidas. Devuelve cuántas. */
+export async function purgeExpiredSessions(db: Db, now: Date): Promise<number> {
+  const rows = await db.query<{ n: number }>(
+    `WITH d AS (DELETE FROM sessions WHERE expires_at <= $1::timestamptz OR absolute_expires_at <= $1::timestamptz RETURNING 1)
+     SELECT count(*)::int AS n FROM d`,
+    [iso(now)],
+  );
+  return Number(rows[0]?.n ?? 0);
 }
 
 // --- Cookie ---------------------------------------------------------------------------------
