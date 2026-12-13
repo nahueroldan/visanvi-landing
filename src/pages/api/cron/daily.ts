@@ -6,7 +6,7 @@ import { recordCronRun } from '../../../lib/cron-run';
 import { getDb } from '../../../lib/db';
 import { json } from '../../../lib/http';
 import { publish } from '../../../lib/publish';
-import { purgeAll, type PurgeResult } from '../../../lib/purge';
+import { orphanPurgeEnabled, purgeAll, type PurgeResult } from '../../../lib/purge';
 import { serverEnv } from '../../../lib/server-env';
 
 export const prerender = false;
@@ -24,8 +24,8 @@ export const GET: APIRoute = async ({ request }) => {
   // La limpieza nunca impide la reconstrucción diaria (que es lo que hace pasar los eventos vencidos a pasados).
   let purged: PurgeResult | null = null;
   try {
-    // Los huérfanos solo se purgan en producción o con BLOB_PURGE_ORPHANS=1 (ver purgeOrphanBlobs).
-    purged = await purgeAll(db, new Date(), { store: createBlobStore(env), orphans: env.VERCEL_ENV === 'production' || env.BLOB_PURGE_ORPHANS === '1' });
+    // Los huérfanos solo se purgan en producción o con BLOB_PURGE_ORPHANS=1; BLOB_PURGE_ORPHANS=0 los apaga (ver orphanPurgeEnabled).
+    purged = await purgeAll(db, new Date(), { store: createBlobStore(env), orphans: orphanPurgeEnabled(env) });
     if (purged.events > 0) await audit(db, { actor: 'cron', action: 'purge', entity: 'event', detail: { events: purged.events } });
     if (purged.media > 0 || purged.orphan_blobs > 0) await audit(db, { actor: 'cron', action: 'purge', entity: 'media', detail: { media: purged.media, orphan_blobs: purged.orphan_blobs } });
   } catch {

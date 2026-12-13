@@ -98,6 +98,14 @@ export async function purgeDeletedMedia(db: Db, store: BlobStore | null, now: Da
 
 export type OrphanResult = { deleted: number; errors: number; skipped?: 'disabled' | 'no_store' | 'empty_media' | 'too_many'; orphans?: number; listed?: number };
 
+/**
+ * ¿Corre la purga de huérfanos? En producción sí, fuera de producción solo con BLOB_PURGE_ORPHANS=1, y
+ * BLOB_PURGE_ORPHANS=0 la apaga siempre (por ejemplo después de restaurar la base a un punto anterior: los archivos
+ * subidos desde entonces no tienen fila y parecerían huérfanos).
+ */
+export const orphanPurgeEnabled = (env: { VERCEL_ENV?: string; BLOB_PURGE_ORPHANS?: string }): boolean =>
+  env.BLOB_PURGE_ORPHANS === '0' ? false : env.VERCEL_ENV === 'production' || env.BLOB_PURGE_ORPHANS === '1';
+
 export interface OrphanOptions {
   /** Interruptor explícito: solo true en producción o con BLOB_PURGE_ORPHANS=1. */
   enabled: boolean;

@@ -1,7 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatArgentina, getLastCronRun, recordCronRun, summarizeCronRun, type CronRun } from '../src/lib/cron-run';
-import { purgeAll, purgeAuditLog, type PurgeResult } from '../src/lib/purge';
+import { orphanPurgeEnabled, purgeAll, purgeAuditLog, type PurgeResult } from '../src/lib/purge';
 import { createTestDb } from './helpers/pglite';
 import CronSummary from '../src/components/CronSummary.astro';
 
@@ -103,5 +103,16 @@ describe('purga de auditoría', () => {
     expect(await purgeAuditLog(t.db, new Date())).toBe(1);
     expect((await t.db.query<{ action: string }>('SELECT action FROM audit_log')).map((r) => r.action)).toEqual(['y']);
     expect((await purgeAll(t.db, new Date())).audit_log).toBe(0);
+  });
+});
+
+describe('interruptor de la purga de huérfanos', () => {
+  it('producción la activa, BLOB_PURGE_ORPHANS=1 la activa fuera de producción y =0 la apaga siempre', () => {
+    expect(orphanPurgeEnabled({})).toBe(false);
+    expect(orphanPurgeEnabled({ VERCEL_ENV: 'preview' })).toBe(false);
+    expect(orphanPurgeEnabled({ VERCEL_ENV: 'production' })).toBe(true);
+    expect(orphanPurgeEnabled({ BLOB_PURGE_ORPHANS: '1' })).toBe(true);
+    expect(orphanPurgeEnabled({ VERCEL_ENV: 'production', BLOB_PURGE_ORPHANS: '0' })).toBe(false);
+    expect(orphanPurgeEnabled({ VERCEL_ENV: 'production', BLOB_PURGE_ORPHANS: '' })).toBe(true);
   });
 });
