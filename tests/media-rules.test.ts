@@ -59,6 +59,10 @@ describe('magic bytes', () => {
     expect(sniffMedia(webpBytes(4000, 3000, 'VP8X'))).toEqual({ mime: 'image/webp', width: 4000, height: 3000 });
   });
 
+  it('acepta solo las marcas ftyp de un mp4 de video normal', () => {
+    for (const brand of ['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'dash']) expect([brand, sniffMedia(mp4Bytes(brand))]).toEqual([brand, { mime: 'video/mp4' }]);
+  });
+
   it('rechaza falsificaciones: un .exe, texto, vacío, un RIFF que no es WebP, HEIC y Matroska', () => {
     expect(sniffMedia(exeBytes())).toBeNull();
     expect(sniffMedia(new TextEncoder().encode('<?php echo 1; ?>'))).toBeNull();
@@ -68,6 +72,7 @@ describe('magic bytes', () => {
     const wav = webpBytes(); wav.set(new TextEncoder().encode('WAVE'), 8);
     expect(sniffMedia(wav)).toBeNull();
     expect(sniffMedia(mp4Bytes('heic'))).toBeNull();
+    for (const brand of ['M4A ', 'M4B ', '3gp4', 'crx ', 'f4v ', 'mif1', 'XXXX']) expect([brand, sniffMedia(mp4Bytes(brand))]).toEqual([brand, null]);
     expect(sniffMedia(mp4Bytes('avif'))).toBeNull();
     expect(sniffMedia(mp4Bytes('qt  '))).toBeNull();
     expect(sniffMedia(webmBytes('matroska'))).toBeNull();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownedUrls, parseStoreUrl, verifyFile, verifyRegistration } from '../src/lib/media-register';
+import { INVALID_FILE_CODES, ownedUrls, parseStoreUrl, verifyFile, verifyRegistration } from '../src/lib/media-register';
 import { blobUrl, exeBytes, fakeStore, jpegBytes, mp4Bytes, pngBytes, STORE_HOST, webmBytes, webpBytes } from './helpers/media';
 
 const OK_IMG = { contentType: 'image/webp', bytes: webpBytes(1600, 1000) };
@@ -138,6 +138,34 @@ describe('verifyFile', () => {
     expect(await verifyFile(f.store, 'src', blobUrl('media/img/ok1.webp'), 'img')).toMatchObject({ ok: false, error: { code: 'foreign_url' } });
     f.store.head = async (url) => ({ url, pathname: 'media/img/otra.webp', size: 10, contentType: 'image/webp' });
     expect(await verifyFile(f.store, 'src', blobUrl('media/img/ok1.webp'), 'img')).toMatchObject({ ok: false, error: { code: 'foreign_url' } });
+  });
+});
+
+describe('verifyFile: forma canónica y tipo declarado', () => {
+  const f = () => fakeStore({ 'media/img/ok1.webp': OK_IMG, 'media/img/b.jpg': { contentType: 'image/webp', bytes: webpBytes() } });
+  it('un alias de la URL (mayúsculas, :443, /./, //) se rechaza como no canónico y ni se consulta head', async () => {
+    const s = f();
+    for (const alias of [
+      `https://TESTSTORE123.public.blob.vercel-storage.com/media/img/ok1.webp`,
+      `https://${STORE_HOST}:443/media/img/ok1.webp`,
+      `https://${STORE_HOST}/media/./img/ok1.webp`,
+      `https://${STORE_HOST}/media/img/./ok1.webp`,
+      `https://${STORE_HOST}/./media/img/ok1.webp`,
+    ]) {
+      expect([alias, await verifyFile(s.store, 'src', alias, 'img')]).toEqual([alias, { ok: false, error: expect.objectContaining({ code: 'non_canonical' }) }]);
+    }
+    expect(s.calls.head).toEqual([]);
+    expect((await verifyFile(s.store, 'src', blobUrl('media/img/ok1.webp'), 'img')).ok).toBe(true);
+  });
+  it('la extensión manda: un .jpg declarado como image/webp se rechaza aunque los bytes sean WebP', async () => {
+    expect(await verifyFile(f().store, 'src', blobUrl('media/img/b.jpg'), 'img')).toMatchObject({ ok: false, error: { code: 'mismatch' } });
+  });
+  it('si leer los bytes falla (transitorio) el código es unreadable, distinto de mismatch', async () => {
+    const s = f();
+    s.store.readStart = async () => null;
+    expect(await verifyFile(s.store, 'src', blobUrl('media/img/ok1.webp'), 'img')).toMatchObject({ ok: false, error: { code: 'unreadable' } });
+    expect(INVALID_FILE_CODES).not.toContain('unreadable');
+    expect(INVALID_FILE_CODES).not.toContain('not_found');
   });
 });
 

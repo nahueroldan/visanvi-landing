@@ -6,7 +6,7 @@ import { KIND_RULES, MAX_DIMENSION, parseMediaPathname, type MediaKind } from '.
 import { sniffMedia } from './media-sniff';
 
 export type FileField = 'src' | 'thumb_src' | 'poster';
-export type FileErrorCode = 'foreign_url' | 'not_found' | 'too_large' | 'bad_type' | 'mismatch' | 'unreadable' | 'duplicate_urls' | 'too_big_dimensions';
+export type FileErrorCode = 'foreign_url' | 'not_found' | 'too_large' | 'bad_type' | 'mismatch' | 'unreadable' | 'non_canonical' | 'duplicate_urls' | 'too_big_dimensions';
 
 export interface FileError { field: FileField; code: FileErrorCode; message: string }
 export interface VerifiedFile { field: FileField; url: string; size: number; mime: string; width?: number; height?: number }
@@ -45,6 +45,10 @@ export async function verifyFile(store: BlobStore, field: FileField, rawUrl: str
   const parsed = parseStoreUrl(rawUrl, store.host, kind);
   if (!parsed) return fail(field, 'foreign_url', `${label}: la dirección no es de nuestro almacenamiento. Volvé a subir el archivo.`);
 
+  // La URL se guarda y se borra tal como la normaliza el store: un alias (mayúsculas, :443, /./) podría apuntar a un
+  // blob que ya usa otra fila y esquivar las comprobaciones de uso. Solo se acepta la forma canónica.
+  if (parsed.href !== rawUrl) return fail(field, 'non_canonical', `${label}: la dirección no está en su forma exacta. Volvé a subir el archivo.`);
+
   const info = await store.head(parsed.href);
   if (!info) return fail(field, 'not_found', `${label}: no encontramos el archivo subido (puede que la subida se haya cortado). Volvé a elegirlo.`);
   // La respuesta de head también tiene que ser del mismo host y de la misma ruta.
@@ -55,9 +59,12 @@ export async function verifyFile(store: BlobStore, field: FileField, rawUrl: str
 
   const declared = info.contentType.split(';')[0]!.trim().toLowerCase();
   if (!rule.mimes.includes(declared)) return fail(field, 'bad_type', `${label}: el formato (${declared || 'desconocido'}) no está permitido.`);
+  // El tipo declarado tiene que ser el que corresponde a la extensión de la ruta (un .jpg no puede ser image/webp).
+  if (declared !== parseMediaPathname(parsed.pathname)?.mime) return fail(field, 'mismatch', `${label}: el tipo (${declared}) no coincide con la extensión del archivo.`);
 
   const bytes = await store.readStart(info.url);
-  if (!bytes || bytes.length === 0) return fail(field, 'unreadable', `${label}: no pudimos leer el archivo subido. Probá de nuevo.`);
+  // Un fallo de lectura (aun tras reintentos) puede ser transitorio: NO prueba que el archivo sea malo.
+  if (!bytes || bytes.length === 0) return fail(field, 'unreadable', `${label}: no pudimos leer el archivo subido en este momento. Probá guardar de nuevo en un minuto.`);
   const real = sniffMedia(bytes);
   if (!real || real.mime !== declared) {
     return fail(field, 'mismatch', `${label}: el contenido no coincide con el tipo de archivo (${declared}). Solo se aceptan fotos y videos reales.`);
@@ -93,3 +100,6 @@ export async function verifyRegistration(store: BlobStore, f: RegisterFiles): Pr
   }
   return { ok: true, files };
 }
+
+/** Fallos que prueban que el archivo es inválido (el único caso en que se puede borrar el blob). Los transitorios no. */
+export const INVALID_FILE_CODES: readonly FileErrorCode[] = ['mismatch', 'bad_type', 'too_large', 'too_big_dimensions'];

@@ -46,6 +46,8 @@ export function blobHost(env: Env): string | null {
 export const blobConfigured = (env: Env): boolean => storeIdFromToken(env.BLOB_READ_WRITE_TOKEN) !== null && blobHost(env) !== null;
 
 const RANGE_TIMEOUT_MS = 8000;
+export const READ_RETRIES = 2;
+export const READ_RETRY_MS = 600;
 
 /** Lee como máximo `bytes` bytes del cuerpo y cancela el resto (por si el servidor ignora el Range). */
 async function readFirst(res: Response, bytes: number): Promise<Uint8Array> {
@@ -65,7 +67,7 @@ async function readFirst(res: Response, bytes: number): Promise<Uint8Array> {
 }
 
 /** Cliente real. null si falta o es inválida la configuración. */
-export function createBlobStore(env: Env, fetchImpl: typeof fetch = fetch): BlobStore | null {
+export function createBlobStore(env: Env, fetchImpl: typeof fetch = fetch, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): BlobStore | null {
   const token = env.BLOB_READ_WRITE_TOKEN?.trim();
   const host = blobHost(env);
   if (!token || !host || !blobConfigured(env)) return null;
@@ -84,12 +86,19 @@ export function createBlobStore(env: Env, fetchImpl: typeof fetch = fetch): Blob
     },
     async readStart(url, bytes = SNIFF_BYTES) {
       // Solo se llega acá con una URL ya validada contra el host del store. Sin redirecciones.
-      const res = await fetchImpl(url, { headers: { Range: `bytes=0-${bytes - 1}` }, redirect: 'manual', signal: AbortSignal.timeout(RANGE_TIMEOUT_MS) });
-      if (res.status !== 200 && res.status !== 206) {
-        await res.body?.cancel().catch(() => {});
-        return null;
+      // Recién subido, el CDN puede tardar en verlo (404) o fallar (5xx): se reintenta 2 veces con una pausa corta.
+      for (let attempt = 0; attempt <= READ_RETRIES; attempt++) {
+        if (attempt > 0) await sleep(READ_RETRY_MS);
+        try {
+          const res = await fetchImpl(url, { headers: { Range: `bytes=0-${bytes - 1}` }, redirect: 'manual', signal: AbortSignal.timeout(RANGE_TIMEOUT_MS) });
+          if (res.status === 200 || res.status === 206) return await readFirst(res, bytes);
+          await res.body?.cancel().catch(() => {});
+          if (res.status !== 404 && res.status < 500) return null; // redirección o 4xx definitivo
+        } catch {
+          /* red o timeout: se reintenta */
+        }
       }
-      return readFirst(res, bytes);
+      return null;
     },
     async del(urls) {
       if (urls.length === 0) return;

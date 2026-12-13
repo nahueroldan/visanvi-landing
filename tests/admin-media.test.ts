@@ -2,7 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeJar } from './helpers/http';
-import { blobUrl, exeBytes, fakeStore, mp4Bytes, TOKEN, webpBytes } from './helpers/media';
+import { blobUrl, exeBytes, fakeStore, mp4Bytes, STORE_HOST, TOKEN, webpBytes } from './helpers/media';
 import { createTestDb } from './helpers/pglite';
 
 const h = vi.hoisted(() => ({ db: null as unknown, store: null as unknown, handleUpload: null as unknown }));
@@ -107,8 +107,8 @@ describe('POST /api/admin/media (registro)', () => {
     expect(r.res.status).toBe(422);
     expect(await rows()).toEqual([]);
     expect(fs.calls.head).toEqual([]);
-    // Solo se borra lo que es nuestro (la miniatura subida); la URL ajena ni se toca
-    expect(fs.calls.del).toEqual([blobUrl('media/thumb/a1.webp')]);
+    // Un fallo de URL no prueba que el otro archivo sea inválido: no se borra nada (la purga de huérfanos lo recogerá)
+    expect(fs.calls.del).toEqual([]);
   });
 
   it('un .exe renombrado a .webp se rechaza (422) y se borra el blob', async () => {
@@ -163,13 +163,62 @@ describe('POST /api/admin/media (registro)', () => {
     expect((await call(create, '/api/admin/media', { form: imageForm({ thumb_src: '' }), accept: 'application/json' })).res.status).toBe(422);
   });
 
+  it('guarda las URLs canónicas verificadas y nunca el texto del formulario', async () => {
+    await call(create, '/api/admin/media');
+    const [r] = await t.db.query<{ src: string; thumb_src: string }>('SELECT src, thumb_src FROM media');
+    expect(r).toEqual({ src: blobUrl('media/img/a1.webp'), thumb_src: blobUrl('media/thumb/a1.webp') });
+  });
+
+  it('un alias (mayúsculas, :443, /./) de un blob YA USADO da 409 y no borra ni duplica nada', async () => {
+    await call(create, '/api/admin/media');
+    const aliases = [
+      'https://TESTSTORE123.public.blob.vercel-storage.com/media/img/a1.webp',
+      `https://${STORE_HOST}:443/media/img/a1.webp`,
+      `https://${STORE_HOST}/media/./img/a1.webp`,
+      `https://${STORE_HOST}/media/.//img/a1.webp`.replace('.//', './'),
+    ];
+    for (const src of aliases) {
+      const j = await call(create, '/api/admin/media', { form: imageForm({ src }), accept: 'application/json' });
+      expect([src, j.res.status]).toEqual([src, 409]);
+      const h = await call(create, '/api/admin/media', { form: imageForm({ src }), accept: 'text/html' });
+      expect([src, h.res.status]).toEqual([src, 409]);
+      expect(await h.res.text()).toContain('Volver a la galería');
+    }
+    expect(fs.calls.del).toEqual([]);
+    expect(fs.has('media/img/a1.webp')).toBe(true);
+    expect(fs.has('media/thumb/a1.webp')).toBe(true);
+    expect((await rows()).length).toBe(1);
+  });
+
+  it('un fallo transitorio al leer los bytes NO borra el blob y conserva las URLs en el formulario', async () => {
+    fs.store.readStart = async () => null;
+    const b = await call(create, '/api/admin/media', { accept: 'text/html' });
+    expect(b.res.status).toBe(303);
+    expect(fs.calls.del).toEqual([]);
+    expect(fs.has('media/img/a1.webp')).toBe(true);
+    const flash = JSON.parse(Buffer.from(b.jar.sets[0]!.value, 'base64url').toString());
+    expect(flash.values.src).toBe(blobUrl('media/img/a1.webp'));
+    expect(flash.errors.file).toContain('en este momento');
+    const j = await call(create, '/api/admin/media', { accept: 'application/json' });
+    expect(j.res.status).toBe(422);
+    expect(await rows()).toEqual([]);
+  });
+
   it('sin sesión 401, sin token de formulario 400, sin store 503', async () => {
     expect((await call(create, '/api/admin/media', { user: null })).res.status).toBe(401);
     expect((await call(create, '/api/admin/media', { form: new URLSearchParams({ ...Object.fromEntries(imageForm()), form_token: 'x' }) })).res.status).toBe(400);
     expect((await call(create, '/api/admin/media', { form: null })).res.status).toBe(400);
     h.store = null;
-    const r = await call(create, '/api/admin/media');
+    const r = await call(create, '/api/admin/media', { accept: 'application/json' });
     expect(r.res.status).toBe(503);
+    expect(await r.res.json()).toEqual({ error: 'upload_not_configured' });
+    // Desde un formulario HTML: página amigable, no JSON crudo
+    const page = await call(create, '/api/admin/media', { accept: 'text/html' });
+    expect(page.res.status).toBe(503);
+    expect(page.res.headers.get('Content-Type')).toContain('text/html');
+    const html = await page.res.text();
+    expect(html).toContain('Subida no configurada');
+    expect(html).toContain('Volver a la galería');
     expect(await rows()).toEqual([]);
   });
 });

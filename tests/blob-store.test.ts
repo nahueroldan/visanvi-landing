@@ -64,11 +64,30 @@ describe('createBlobStore (SDK mockeado)', () => {
     expect(f).toHaveBeenCalledWith(`https://${STORE_HOST}/media/img/a.webp`, expect.objectContaining({ headers: { Range: 'bytes=0-63' }, redirect: 'manual' }));
   });
 
-  it('readStart devuelve null con redirecciones, 404 u otros estados', async () => {
-    for (const status of [301, 302, 403, 404, 416, 500]) {
+  it('readStart devuelve null enseguida (sin reintentos) con redirecciones y 4xx definitivos', async () => {
+    for (const status of [301, 302, 403, 416]) {
       const f = vi.fn(async () => new Response('x', { status }));
-      const s = createBlobStore({ BLOB_READ_WRITE_TOKEN: TOKEN }, f as unknown as typeof fetch)!;
+      const s = createBlobStore({ BLOB_READ_WRITE_TOKEN: TOKEN }, f as unknown as typeof fetch, async () => {})!;
       expect([status, await s.readStart(`https://${STORE_HOST}/media/img/a.webp`)]).toEqual([status, null]);
+      expect([status, f.mock.calls.length]).toEqual([status, 1]);
     }
+  });
+
+  it('readStart reintenta 2 veces con pausa ante 404, 5xx o fallos de red, y se recupera', async () => {
+    for (const bad of [() => new Response('x', { status: 404 }), () => new Response('x', { status: 503 }), () => { throw new TypeError('fetch failed'); }]) {
+      const f = vi.fn().mockImplementationOnce(async () => bad()).mockImplementationOnce(async () => bad()).mockImplementation(async () => new Response(new Uint8Array(10).fill(1), { status: 206 }));
+      const sleep = vi.fn(async () => {});
+      const s = createBlobStore({ BLOB_READ_WRITE_TOKEN: TOKEN }, f as unknown as typeof fetch, sleep)!;
+      expect((await s.readStart(`https://${STORE_HOST}/media/img/a.webp`, 10))!.length).toBe(10);
+      expect(f).toHaveBeenCalledTimes(3);
+      expect(sleep).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('readStart se rinde después de 3 intentos y devuelve null (el llamador no debe borrar el blob)', async () => {
+    const f = vi.fn(async () => new Response('x', { status: 404 }));
+    const s = createBlobStore({ BLOB_READ_WRITE_TOKEN: TOKEN }, f as unknown as typeof fetch, async () => {})!;
+    expect(await s.readStart(`https://${STORE_HOST}/media/img/a.webp`)).toBeNull();
+    expect(f).toHaveBeenCalledTimes(3);
   });
 });

@@ -31,22 +31,25 @@ export interface FakeFile { size?: number; contentType: string; bytes: Uint8Arra
 
 /** Store en memoria con la misma interfaz que el real. Registra qué se borró y qué se consultó. */
 export function fakeStore(files: Record<string, FakeFile> = {}, pageSize = 2) {
-  const map = new Map<string, FakeFile>(Object.entries(files).map(([p, f]) => [blobUrl(p), f]));
+  // Como el store real: las URLs se indexan y consultan en su forma canónica (host en minúsculas, sin :443, sin /./).
+  // Así un alias apunta al MISMO blob y los tests detectan que borrar por alias borraría un blob ajeno.
+  const canon = (u: string) => new URL(u).href;
+  const map = new Map<string, FakeFile>(Object.entries(files).map(([p, f]) => [canon(blobUrl(p)), f]));
   const calls = { head: [] as string[], readStart: [] as string[], del: [] as string[], list: 0 };
   const pathOf = (url: string) => new URL(url).pathname.slice(1);
   const store: BlobStore = {
     host: STORE_HOST,
     async head(url): Promise<StoredBlob | null> {
       calls.head.push(url);
-      const f = map.get(url);
-      return f ? { url, pathname: pathOf(url), size: f.size ?? f.bytes.length, contentType: f.contentType } : null;
+      const f = map.get(canon(url));
+      return f ? { url: canon(url), pathname: pathOf(url), size: f.size ?? f.bytes.length, contentType: f.contentType } : null;
     },
     async readStart(url) {
       calls.readStart.push(url);
-      return map.get(url)?.bytes ?? null;
+      return map.get(canon(url))?.bytes ?? null;
     },
     async del(urls) {
-      for (const u of urls) { calls.del.push(u); map.delete(u); }
+      for (const u of urls) { calls.del.push(u); map.delete(canon(u)); }
     },
     async list({ prefix, cursor }) {
       calls.list++;
@@ -58,5 +61,5 @@ export function fakeStore(files: Record<string, FakeFile> = {}, pageSize = 2) {
       return { blobs: page, cursor: String(start + pageSize), hasMore: start + pageSize < all.length };
     },
   };
-  return { store, map, calls, add: (p: string, f: FakeFile) => map.set(blobUrl(p), f) };
+  return { store, map, calls, add: (p: string, f: FakeFile) => map.set(canon(blobUrl(p)), f), has: (p: string) => map.has(canon(blobUrl(p))) };
 }

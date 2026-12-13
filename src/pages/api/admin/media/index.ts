@@ -3,10 +3,10 @@ import { adminPost, readForm, see } from '../../../../lib/admin-http';
 import { createBlobStore } from '../../../../lib/blob-store';
 import { isFormToken } from '../../../../lib/event-form';
 import { setFlash } from '../../../../lib/flash';
-import { json, problem, wantsHtml } from '../../../../lib/http';
-import { parseCreateForm } from '../../../../lib/media-form';
+import { errorPage, json, problem, wantsHtml } from '../../../../lib/http';
+import { GALLERY_LINK, parseCreateForm } from '../../../../lib/media-form';
 import { mediaUrlsInUse, createMedia } from '../../../../lib/media-repo';
-import { ownedUrls, verifyRegistration, type FileError } from '../../../../lib/media-register';
+import { INVALID_FILE_CODES, ownedUrls, verifyRegistration, type FileError } from '../../../../lib/media-register';
 import { serverEnv } from '../../../../lib/server-env';
 
 export const prerender = false;
@@ -20,7 +20,11 @@ const FILE_FIELDS = ['src', 'thumb_src', 'poster', 'width', 'height'] as const;
 // Doble envío: el formulario trae un token de un solo uso (`form_token`), como el alta de eventos.
 export const POST: APIRoute = adminPost(async ({ request, db, email, cookies, url }) => {
   const store = createBlobStore(serverEnv());
-  if (!store) return json(503, { error: 'upload_not_configured' });
+  if (!store) {
+    return wantsHtml(request)
+      ? errorPage(503, 'Subida no configurada', 'Falta conectar el almacenamiento de archivos (BLOB_READ_WRITE_TOKEN). Avisale al desarrollador.', GALLERY_LINK)
+      : json(503, { error: 'upload_not_configured' });
+  }
   const form = await readForm(request);
   const token = form?.get('form_token');
   if (!form || !isFormToken(token)) return problem(request, 400);
@@ -38,15 +42,22 @@ export const POST: APIRoute = adminPost(async ({ request, db, email, cookies, ur
 
   const checked = await verifyRegistration(store, files);
   if (!checked.ok) {
-    await discard(store, db, files);
     const e: FileError = checked.error;
-    // Los archivos ya no existen (o no eran nuestros): el formulario vuelve sin ellos.
-    return reject({ [e.field]: e.message, file: e.message }, { ...parsed.values, ...Object.fromEntries(FILE_FIELDS.map((f) => [f, ''])) });
+    // Una URL con otra forma (mayúsculas, :443, /./) es un alias: se rechaza sin tocar ningún blob.
+    if (e.code === 'non_canonical') return wantsHtml(request) ? errorPage(409, 'Dirección no válida', e.message, GALLERY_LINK) : json(409, { error: 'non_canonical_url', message: e.message });
+    // Solo se borra el blob si se comprobó que el archivo es inválido; un fallo transitorio (lectura, red) no lo borra
+    // y el formulario conserva las URLs para reintentar.
+    const invalid = INVALID_FILE_CODES.includes(e.code);
+    if (invalid) await discard(store, db, files);
+    const keep = invalid || e.code === 'not_found' || e.code === 'foreign_url' || e.code === 'duplicate_urls' ? Object.fromEntries(FILE_FIELDS.map((f) => [f, ''])) : {};
+    return reject({ [e.field]: e.message, file: e.message }, { ...parsed.values, ...keep });
   }
 
+  // Se guardan SIEMPRE las URLs canónicas verificadas (las que normaliza el store), nunca el texto del formulario.
+  const url_of = (field: 'src' | 'thumb_src' | 'poster') => checked.files.find((f) => f.field === field)?.url ?? null;
   // Las dimensiones reales (WebP) mandan sobre las que declara el navegador.
   const real = checked.files.find((f) => f.field === 'src' && f.width && f.height);
-  const input = { ...m, width: real?.width ?? m.width, height: real?.height ?? m.height };
+  const input = { ...m, src: url_of('src')!, thumb_src: url_of('thumb_src'), poster: url_of('poster'), width: real?.width ?? m.width, height: real?.height ?? m.height };
 
   let id: string | null;
   try {
