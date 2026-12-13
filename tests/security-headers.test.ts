@@ -77,15 +77,12 @@ describe('cabeceras del panel (guard)', () => {
     expect(dir('connect-src')).toBe("connect-src 'self' https://vercel.com");
   });
 
-  it('el único estilo inline permitido es el de la página de error, por su hash', () => {
+  it('el único estilo inline permitido es el de la página de error, por su hash', async () => {
     const hash = `'sha256-${createHash('sha256').update(ERROR_PAGE_CSS).digest('base64')}'`;
     expect(dir('style-src')).toBe(`style-src 'self' ${hash}`);
-    const html = (errorPage(500, 't', 'x') as Response & { body: unknown });
-    return html.text().then((t) => {
-      const styles = [...t.matchAll(/<style>(.*?)<\/style>/gs)].map((m) => m[1]);
-      expect(styles).toEqual([ERROR_PAGE_CSS]);
-      expect(t).not.toMatch(/<script/i);
-    });
+    const t = await errorPage(500, 't', 'x').text();
+    expect([...t.matchAll(/<style>(.*?)<\/style>/gs)].map((m) => m[1])).toEqual([ERROR_PAGE_CSS]);
+    expect(t).not.toMatch(/<script/i);
   });
 
   it('BLOB_PUBLIC_BASE_URL suma su origen a img-src y media-src (solo https)', () => {
