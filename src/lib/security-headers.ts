@@ -24,12 +24,13 @@ export const HSTS = 'max-age=31536000';
  * autorizado por hash. `connect-src` incluye https://vercel.com porque `upload()` de @vercel/blob/client sube a
  * https://vercel.com/api/blob (defaultVercelBlobApiUrl en el SDK). `extraMediaOrigin` suma el host de BLOB_PUBLIC_BASE_URL.
  */
-export function panelCsp(extraMediaOrigin?: string): string {
+export function panelCsp(extraMediaOrigin?: string, dev = false): string {
   const blob = [BLOB_PUBLIC_HOSTS, extraMediaOrigin].filter(Boolean).join(' ');
   return [
     "default-src 'self'",
     "script-src 'self'",
-    `style-src 'self' ${sha256(ERROR_PAGE_CSS)}`,
+    // Solo en `astro dev` (Vite inyecta estilos inline para el hot reload). Con 'unsafe-inline' el navegador ignora los hashes, por eso van excluyentes.
+    dev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' ${sha256(ERROR_PAGE_CSS)}`,
     `img-src 'self' data: blob: ${blob}`,
     `media-src 'self' blob: ${blob}`,
     "font-src 'self'",
@@ -51,7 +52,8 @@ export function blobOrigin(raw: string | undefined): string | undefined {
   }
 }
 
-export function panelHeaders(env: { BLOB_PUBLIC_BASE_URL?: string } = {}): Record<string, string> {
+/** `dev` solo lo pasa el middleware cuando corre `astro dev`; en producción siempre es false. */
+export function panelHeaders(env: { BLOB_PUBLIC_BASE_URL?: string } = {}, dev = false): Record<string, string> {
   return {
     'Cache-Control': 'no-store',
     'X-Robots-Tag': 'noindex',
@@ -61,6 +63,6 @@ export function panelHeaders(env: { BLOB_PUBLIC_BASE_URL?: string } = {}): Recor
     'Permissions-Policy': PERMISSIONS_POLICY,
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Strict-Transport-Security': HSTS,
-    'Content-Security-Policy': panelCsp(blobOrigin(env.BLOB_PUBLIC_BASE_URL)),
+    'Content-Security-Policy': panelCsp(blobOrigin(env.BLOB_PUBLIC_BASE_URL), dev),
   };
 }

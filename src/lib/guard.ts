@@ -26,6 +26,8 @@ export interface GuardDeps {
   db: Db | null;
   env: Env;
   now?: () => Date;
+  /** true solo en `astro dev`: permite estilos inline (ver security-headers.ts). Nunca en producción. */
+  dev?: boolean;
 }
 
 /**
@@ -109,7 +111,7 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
   if (!isGuardedPath(ctx.url.pathname, ctx.routePattern, rawPath)) return next();
 
   const now = (deps.now ?? (() => new Date()))();
-  const headers = panelHeaders(deps.env);
+  const headers = panelHeaders(deps.env, deps.dev === true);
   const done = (res: Response) => withHeaders(res, headers);
   // Defensa en profundidad: nada de separadores, puntos ni doble codificación bajo /admin y /api.
   // Se revisan las dos vistas; funciona aunque se ignore el routePattern.

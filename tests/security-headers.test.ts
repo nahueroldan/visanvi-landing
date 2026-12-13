@@ -59,6 +59,28 @@ describe('vercel.json headers', () => {
   });
 });
 
+describe('CSP en desarrollo', () => {
+  it("solo `dev` permite 'unsafe-inline' en style-src; nunca en script-src y nunca por defecto", () => {
+    const style = (c: string) => c.split('; ').find((d) => d.startsWith('style-src'))!;
+    const script = (c: string) => c.split('; ').find((d) => d.startsWith('script-src'))!;
+    expect(style(panelCsp(undefined, true))).toBe("style-src 'self' 'unsafe-inline'");
+    expect(script(panelCsp(undefined, true))).toBe("script-src 'self'");
+    for (const c of [panelCsp(), panelCsp(undefined, false), panelHeaders({})['Content-Security-Policy']!, panelHeaders({}, false)['Content-Security-Policy']!]) expect(c).not.toContain('unsafe-inline');
+    expect(panelHeaders({}, true)['Content-Security-Policy']).toContain("'unsafe-inline'");
+  });
+
+  it('el guard solo lo habilita con dev === true (el middleware lo calcula de import.meta.env.DEV sin señales de producción)', async () => {
+    const url = new URL('https://visanvi.example/api/admin/publish');
+    const mk = () => ({ request: new Request(url, { method: 'POST', headers: { origin: url.origin } }), url, routePattern: '/api/admin/publish', cookies: fakeJar({}).jar, locals: {} }) as GuardContext;
+    const csp = async (dev?: boolean) => (await guard(mk(), { db: null, env: {}, dev }, vi.fn(async () => new Response('ok')))).headers.get('Content-Security-Policy')!;
+    expect(await csp()).not.toContain('unsafe-inline');
+    expect(await csp(false)).not.toContain('unsafe-inline');
+    expect(await csp(true)).toContain("'unsafe-inline'");
+    const mw = readFileSync(new URL('../src/middleware.ts', import.meta.url), 'utf8');
+    expect(mw).toMatch(/import\.meta\.env\.DEV === true && !import\.meta\.env\.PROD && process\.env\.NODE_ENV !== 'production' && !process\.env\.VERCEL_ENV/);
+  });
+});
+
 describe('cabeceras del panel (guard)', () => {
   const csp = panelCsp();
   const dir = (name: string) => csp.split('; ').find((d) => d.startsWith(`${name} `) || d === name);
