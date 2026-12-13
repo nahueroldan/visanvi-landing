@@ -1,0 +1,20 @@
+---
+import EventForm from '../../../components/EventForm.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { emptyValues } from '../../../lib/event-form';
+import { takeFlash } from '../../../lib/flash';
+
+export const prerender = false;
+
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const flash = takeFlash(Astro.cookies, Astro.url, 'nuevo');
+if (flash) Astro.response.status = 422;
+const NO_ERRORS = {};
+---
+<AdminLayout title="Nuevo evento" current="eventos">
+  <p class="eyebrow">Eventos</p>
+  <h1>Nuevo evento</h1>
+  <EventForm action="/api/admin/eventos" values={flash?.values ?? emptyValues()} errors={flash?.errors ?? NO_ERRORS} submit="Crear evento" cancelHref="/admin/eventos" />
+</AdminLayout>

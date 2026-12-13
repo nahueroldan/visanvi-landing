@@ -1,0 +1,33 @@
+---
+import EventForm from '../../../components/EventForm.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getDb } from '../../../lib/db';
+import { parseEventId, type FormValues } from '../../../lib/event-form';
+import { getEvent } from '../../../lib/events-repo';
+import { takeFlash } from '../../../lib/flash';
+import { serverEnv } from '../../../lib/server-env';
+
+export const prerender = false;
+
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+// Ids con otra forma (`%2f`, `%25`, `..`, mayúsculas...) son 404 sin tocar la base.
+const id = parseEventId(Astro.params.id);
+const db = id ? await getDb('rw', serverEnv()) : null;
+const event = id && db ? await getEvent(db, id) : null;
+if (!id || !event || event.status === 'deleted') return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+const stored: FormValues = {
+  title: event.title, type: event.type, date: event.date, start_time: event.start_time, end_time: event.end_time ?? '', place: event.place,
+  description: event.description ?? '', reserve_url: event.reserve_url ?? '', whatsapp_message: event.whatsapp_message ?? '', status: event.status,
+};
+const flash = takeFlash(Astro.cookies, Astro.url, id);
+if (flash) Astro.response.status = 422;
+const NO_ERRORS = {};
+---
+<AdminLayout title="Editar evento" current="eventos">
+  <p class="eyebrow">Eventos</p>
+  <h1>Editar evento</h1>
+  <EventForm action={`/api/admin/eventos/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar cambios" cancelHref="/admin/eventos" />
+</AdminLayout>
