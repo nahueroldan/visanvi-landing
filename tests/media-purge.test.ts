@@ -204,6 +204,6 @@ describe('purgeAll con store', () => {
   });
 
   it('sin store (por defecto) deja todo en 0 y conserva la forma del resumen', async () => {
-    expect(await purgeAll(t.db, now)).toEqual({ events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, blob_errors: 0 });
+    expect(await purgeAll(t.db, now)).toEqual({ events: 0, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 0, form_tokens: 0, audit_log: 0, blob_errors: 0 });
   });
 });

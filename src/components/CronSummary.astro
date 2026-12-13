@@ -1,0 +1,25 @@
+---
+import type { CronSummary } from '../lib/cron-run';
+interface Props { summary: CronSummary | null }
+const { summary } = Astro.props;
+---
+<section class="paper adm-banner" aria-labelledby="limpieza">
+  <h2 id="limpieza">Limpieza automática</h2>
+  {summary ? (
+    <>
+      <p class="adm-meta">Última corrida: {summary.when} (hora de Argentina). Corre todos los días a las 3 de la mañana.</p>
+      {summary.problems.length > 0 ? (
+        <ul class="adm-cron adm-cron--warn" role="alert">
+          {summary.problems.map((p) => <li>{p}</li>)}
+        </ul>
+      ) : (
+        <p class="adm-meta">Sin errores.</p>
+      )}
+      <p class="adm-meta">{summary.purged.length > 0 ? 'Se borró:' : 'No había nada para borrar.'}</p>
+      {summary.purged.length > 0 && <ul class="adm-cron">{summary.purged.map((p) => <li>{p}</li>)}</ul>}
+      {summary.notes.length > 0 && <ul class="adm-cron">{summary.notes.map((p) => <li>{p}</li>)}</ul>}
+    </>
+  ) : (
+    <p class="adm-meta">Todavía no corrió. Corre todos los días a las 3 de la mañana (hora de Argentina): borra lo que lleva más de 30 días en la papelera, los archivos sueltos y las sesiones vencidas, y actualiza el sitio.</p>
+  )}
+</section>

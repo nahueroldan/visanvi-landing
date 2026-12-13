@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { safeEqual } from '../../../lib/auth';
 import { audit } from '../../../lib/audit';
 import { createBlobStore } from '../../../lib/blob-store';
+import { recordCronRun } from '../../../lib/cron-run';
 import { getDb } from '../../../lib/db';
 import { json } from '../../../lib/http';
 import { publish } from '../../../lib/publish';
@@ -31,5 +32,11 @@ export const GET: APIRoute = async ({ request }) => {
     purged = null;
   }
   const result = await publish(db, { hookUrl: env.DEPLOY_HOOK_URL, actor: 'cron', onlyIfDirty: false });
+  // Resumen de la corrida para /admin. Si no se puede guardar, el cron igual cumplió: solo queda en los logs.
+  try {
+    await recordCronRun(db, { purged, purge_ok: purged !== null, publish: result.status });
+  } catch (e) {
+    console.error(`[cron] no se pudo guardar el resumen: ${e instanceof Error ? e.name : 'error'}`);
+  }
   return json(result.status === 'hook_failed' ? 502 : 200, { purged, purge_ok: purged !== null, publish: result.status });
 };
