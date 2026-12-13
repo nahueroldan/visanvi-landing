@@ -1,0 +1,98 @@
+---
+import { WHEN_LIVE_MEDIA } from '../lib/admin-http';
+import { ACCEPT } from '../lib/media-client';
+import { CATEGORY_LABELS, EDIT_FIELDS, MEDIA_LIMITS, SORT_MAX, type EditField, type MediaValues } from '../lib/media-form';
+import { GALLERY_CATEGORIES } from '../lib/schemas';
+
+// Formulario de metadatos de la galería. En modo `create` agrega el selector de archivo (la subida directa a Blob
+// la hace el script de la página) y los campos ocultos que llenan las URLs ya subidas.
+interface Props { token?: string; action: string; values: MediaValues; errors: Record<string, string>; submit: string; cancelHref: string; create?: boolean }
+const { token, action, values, errors, submit, cancelHref, create = false } = Astro.props;
+const labels: Record<EditField, string> = {
+  caption: 'Título (opcional)', alt_es: 'Descripción de la imagen (obligatoria)', category: 'Categoría', sort_order: 'Orden', status: 'Estado',
+};
+// Los errores del archivo (subida, tipo, tamaño, dimensiones) se muestran juntos
+const fileError = errors.file ?? errors.src ?? errors.thumb_src ?? errors.poster ?? errors.width ?? errors.height ?? errors.type;
+const failed = EDIT_FIELDS.filter((f) => errors[f]);
+const total = failed.length + (fileError ? 1 : 0);
+const uploaded = create && values.src !== '' && values.src.startsWith('https://');
+const a11y = (f: EditField, hint = false) => ({
+  id: `f-${f}`,
+  name: f,
+  'aria-invalid': errors[f] ? ('true' as const) : undefined,
+  'aria-describedby': [hint ? `h-${f}` : '', errors[f] ? `e-${f}` : ''].filter(Boolean).join(' ') || undefined,
+});
+---
+<form method="post" action={action} class="adm-form" data-once={create ? undefined : ''} data-media-form data-uploaded={uploaded ? 'true' : 'false'}>
+  {token && <input type="hidden" name="form_token" value={token} />}
+  {total > 0 && (
+    <div class="adm-summary" role="alert" tabindex="-1" autofocus>
+      <h2>Revisá {total === 1 ? 'este campo' : 'estos campos'}</h2>
+      <ul>
+        {fileError && <li><a href="#f-file">{fileError}</a></li>}
+        {failed.map((f) => <li><a href={`#f-${f}`}>{errors[f]}</a></li>)}
+      </ul>
+    </div>
+  )}
+  {create && (
+    <div class="adm-field adm-filebox">
+      <label for="f-file">Foto o video</label>
+      {uploaded ? (
+        <p class="adm-hint" id="h-file">Ya subiste el archivo: completá los datos y guardá. Si querés cambiarlo, elegí otro.</p>
+      ) : (
+        <p class="adm-hint" id="h-file">Fotos JPG, PNG o WebP (se achican a 1600 px y se les quitan los datos de ubicación). Videos mp4 o webm de hasta 30 MB y 45 segundos.</p>
+      )}
+      <input type="file" id="f-file" accept={ACCEPT} required={!uploaded} aria-describedby={fileError ? 'h-file e-file' : 'h-file'} aria-invalid={fileError ? 'true' : undefined} data-file />
+      <p class="adm-error" id="e-file" role="alert" data-file-error hidden={!fileError}>{fileError ?? ''}</p>
+      <div class="adm-preview" data-preview>
+        {uploaded && (values.type === 'video' ? <img src={values.poster} alt="Portada del video subido" width="160" height="200" /> : <img src={values.thumb_src || values.src} alt="Foto subida" width="160" height="200" />)}
+      </div>
+      <p class="adm-hint" role="status" data-status></p>
+      <input type="hidden" name="type" value={values.type} data-field="type" />
+      <input type="hidden" name="src" value={values.src} data-field="src" />
+      <input type="hidden" name="thumb_src" value={values.thumb_src} data-field="thumb_src" />
+      <input type="hidden" name="poster" value={values.poster} data-field="poster" />
+      <input type="hidden" name="width" value={values.width} data-field="width" />
+      <input type="hidden" name="height" value={values.height} data-field="height" />
+    </div>
+  )}
+  <div class="adm-field">
+    <label for="f-alt_es">{labels.alt_es}</label>
+    <textarea {...a11y('alt_es', true)} required minlength="5" maxlength={MEDIA_LIMITS.alt_es} rows="3">{values.alt_es}</textarea>
+    <p class="adm-hint" id="h-alt_es">Qué se ve, en una frase, para quien no puede verlo (lo leen los lectores de pantalla). Entre 5 y {MEDIA_LIMITS.alt_es} caracteres.</p>
+    {errors.alt_es && <p class="adm-error" id="e-alt_es">{errors.alt_es}</p>}
+  </div>
+  <div class="adm-field">
+    <label for="f-caption">{labels.caption}</label>
+    <input type="text" {...a11y('caption')} value={values.caption} maxlength={MEDIA_LIMITS.caption} autocomplete="off" />
+    {errors.caption && <p class="adm-error" id="e-caption">{errors.caption}</p>}
+  </div>
+  <div class="adm-row">
+    <div class="adm-field">
+      <label for="f-category">{labels.category}</label>
+      <select {...a11y('category')} required>
+        {GALLERY_CATEGORIES.map((c) => <option value={c} selected={values.category === c}>{CATEGORY_LABELS[c]}</option>)}
+      </select>
+      {errors.category && <p class="adm-error" id="e-category">{errors.category}</p>}
+    </div>
+    <div class="adm-field">
+      <label for="f-sort_order">{labels.sort_order}</label>
+      <input type="number" {...a11y('sort_order', true)} value={values.sort_order} min="0" max={SORT_MAX} step="1" inputmode="numeric" />
+      <p class="adm-hint" id="h-sort_order">Los números más chicos van primero en la galería.</p>
+      {errors.sort_order && <p class="adm-error" id="e-sort_order">{errors.sort_order}</p>}
+    </div>
+  </div>
+  <div class="adm-field">
+    <label for="f-status">{labels.status}</label>
+    <select {...a11y('status', true)} required>
+      <option value="draft" selected={values.status !== 'published'}>Borrador</option>
+      <option value="published" selected={values.status === 'published'}>Publicado</option>
+    </select>
+    <p class="adm-hint" id="h-status">{WHEN_LIVE_MEDIA}</p>
+    {errors.status && <p class="adm-error" id="e-status">{errors.status}</p>}
+  </div>
+  <div class="adm-actions">
+    <button type="submit" class="btn btn-primary" data-submit>{submit}</button>
+    <a href={cancelHref} class="btn btn-ghost">Cancelar</a>
+  </div>
+</form>
