@@ -31,7 +31,7 @@ export const eventSchema = z.object({
   description: z.string().optional(),
   // Texto del botón; si falta se usa el de site.events.cta[type]
   cta: z.string().optional(),
-  // Mensaje de WhatsApp; si falta se arma con site.events.reserveMessage
+  // Mensaje de WhatsApp; si falta se arma con site.whatsapp.messages.event
   whatsappMessage: z.string().optional(),
   // true: dato de ejemplo, hay que reemplazarlo por uno real
   mock: z.boolean().default(false),
@@ -62,6 +62,18 @@ export const galleryItemSchema = galleryItemBase.refine(videoNeedsPoster, { mess
 export const eventsFileSchema = z.array(eventSchema).refine(uniqueIds, 'Hay ids repetidos en events.json');
 export const galleryFileSchema = z.array(galleryItemSchema).refine(uniqueIds, 'Hay ids repetidos en gallery.json');
 
+// Textos de arranque de WhatsApp, uno por ubicación del sitio. Son distintos entre sí para poder medir por origen
+// (docs/medicion.md) y cortos (WhatsApp los muestra enteros en la vista previa).
+export const WHATSAPP_MESSAGE_MAX = 140;
+export const WHATSAPP_MESSAGE_KEYS = [
+  'header', 'hero', 'macetas', 'kokedamas', 'arreglos', 'souvenirs', 'order', 'contact', 'event', 'waitlistHero', 'waitlistEvents',
+] as const;
+export const whatsappMessagesSchema = z
+  .object(Object.fromEntries(WHATSAPP_MESSAGE_KEYS.map((k) => [k, text.max(WHATSAPP_MESSAGE_MAX, `Máximo ${WHATSAPP_MESSAGE_MAX} caracteres`)])) as Record<(typeof WHATSAPP_MESSAGE_KEYS)[number], z.ZodString>)
+  .refine((m) => new Set(Object.values(m)).size === Object.keys(m).length, 'Cada ubicación necesita un texto de arranque distinto');
+
+export const PRODUCT_LINES = ['macetas', 'kokedamas', 'arreglos', 'souvenirs'] as const;
+
 const whatsappNumber = z.object({
   label: text,
   // Solo dígitos con código de país: 5491167992494
@@ -88,8 +100,10 @@ export const siteSchema = z.object({
     highlight: text,
     subtitle: text,
     cta: text,
-    ctaMessage: text,
     secondaryCta: text,
+    // Sin próximo evento: aviso y botón que reemplazan a la tarjeta del destacado
+    waitlistText: text,
+    waitlistCta: text,
     note: text,
     // Etiqueta del destacado según el tipo de evento
     nextLabel: z.object({ taller: text, feria: text }),
@@ -99,7 +113,9 @@ export const siteSchema = z.object({
     eyebrow: text,
     heading: text,
     intro: text,
-    items: z.array(item.extend({ icon: text, note: z.string().optional() })),
+    // Botón por línea: "Consultar por {line}"; `line` (clave de whatsapp.messages) y `lineName` (cómo se nombra en el botón)
+    consult: text,
+    items: z.array(item.extend({ icon: text, note: z.string().optional(), line: z.enum(PRODUCT_LINES), lineName: text })),
   }),
   events: z.object({
     eyebrow: text,
@@ -107,8 +123,8 @@ export const siteSchema = z.object({
     intro: text,
     empty: text,
     cta: z.object({ taller: text, feria: text }),
-    // Placeholders: {title} y {date}
-    reserveMessage: text,
+    // Agenda sin eventos vigentes: botón para pedir aviso
+    waitlistCta: text,
     typeLabels: z.object({ taller: text, feria: text }),
     labels: z.object({ date: text, time: text, place: text, hoursSuffix: text }),
     mockBadge: text,
@@ -119,6 +135,9 @@ export const siteSchema = z.object({
     heading: text,
     intro: text,
     mockNote: text,
+    // Sin ítems públicos: estado vacío con enlace a Instagram
+    empty: text,
+    emptyCta: text,
     filterLabel: text,
     categories: z.object({ all: text, taller: text, macetas: text, kokedamas: text, ferias: text }),
     open: text,
@@ -144,8 +163,9 @@ export const siteSchema = z.object({
     intro: text,
     steps: z.array(item.extend({ icon: text })),
     cta: text,
-    ctaMessage: text,
   }),
+  // Textos de arranque de WhatsApp por ubicación; `event` lleva los placeholders {title} y {date}
+  whatsapp: z.object({ messages: whatsappMessagesSchema }),
   faq: z.object({ eyebrow: text, heading: text, items: z.array(z.object({ q: text, a: text })) }),
   contact: z.object({
     eyebrow: text,
@@ -153,7 +173,6 @@ export const siteSchema = z.object({
     text,
     whatsappLabel: text,
     whatsapp: z.array(whatsappNumber).min(1),
-    message: text,
     instagram: z.object({ handle: text, url: httpsUrl, label: text }),
     note: text,
   }),

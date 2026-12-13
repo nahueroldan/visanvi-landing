@@ -6,8 +6,13 @@ import { fileURLToPath } from 'node:url';
 const errors = [];
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
 const site = json('src/content/site/es.json');
-const events = json('src/content/data/events.json');
-const gallery = json('src/content/data/gallery.json');
+// Con HIDE_MOCKS=1 o VERCEL_ENV=production el sitio no muestra ejemplos (src/lib/visibility.ts): se espera lo mismo que el build
+const hide = process.env.HIDE_MOCKS === '1' || process.env.VERCEL_ENV === 'production';
+const real = (list) => (hide ? list.filter((i) => !i.mock) : list);
+const events = real(json('src/content/data/events.json'));
+const gallery = real(json('src/content/data/gallery.json'));
+const testimonials = real(site.clients.items);
+const faq = hide ? site.faq.items.filter((f) => !f.a.trimStart().startsWith('[Editar]')) : site.faq.items;
 const check = (cond, msg) => { if (!cond) errors.push(msg); };
 // Con rutas SSR (/admin, /api) Astro separa la salida en dist/client (estático) y dist/server.
 const root = existsSync(new URL('../dist/client/', import.meta.url)) ? 'dist/client' : 'dist';
@@ -56,10 +61,18 @@ for (const file of pages) {
 }
 
 const home = read('es/index.html');
-for (const id of ['hacemos', 'talleres', 'galeria', 'clientes', 'encargar', 'faq', 'contacto']) {
-  check(home.includes(`id="${id}"`), `es/index.html: falta la sección #${id}`);
+// Clientes y preguntas se ocultan (con su enlace del menú) cuando no queda contenido real
+const sections = { hacemos: true, talleres: true, galeria: true, clientes: testimonials.length > 0, encargar: true, faq: faq.length > 0, contacto: true };
+for (const [id, shown] of Object.entries(sections)) {
+  check(home.includes(`id="${id}"`) === shown, `es/index.html: la sección #${id} ${shown ? 'debería estar' : 'no debería estar'}`);
+  check(shown || !home.includes(`href="#${id}"`), `es/index.html: queda un enlace a la sección #${id}, que está oculta`);
 }
 
+// WhatsApp: cada ubicación lleva su propio texto de arranque (docs/medicion.md)
+const msgs = site.whatsapp.messages;
+for (const key of ['header', 'hero', 'macetas', 'kokedamas', 'arreglos', 'souvenirs', 'order', 'contact', 'waitlistHero', 'waitlistEvents']) {
+  check(home.includes(encodeURIComponent(msgs[key])), `es/index.html: falta el link de WhatsApp con el texto "${key}"`);
+}
 // WhatsApp: los dos números y el mensaje precargado del taller
 for (const w of site.contact.whatsapp) check(home.includes(`https://wa.me/${w.phone}`), `es/index.html: falta el link de WhatsApp ${w.phone}`);
 check(home.includes(site.contact.instagram.url), 'es/index.html: falta el link de Instagram');
@@ -73,11 +86,12 @@ for (const e of events) {
 if (upcoming.length) {
   // El mensaje precargado sale de la plantilla del JSON (hasta el título del taller)
   const first = [...upcoming].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
-  const start = site.events.reserveMessage.split('{title}')[0] + first.title;
+  const start = msgs.event.split('{title}')[0] + first.title;
   const href = `wa.me/${site.contact.whatsapp[0].phone}?text=${encodeURIComponent(start)}`;
   check(home.includes(href), 'es/index.html: el botón de reserva no tiene el mensaje precargado');
 } else {
   check(home.includes(site.events.empty), 'es/index.html: sin eventos vigentes debe mostrar el mensaje vacío');
+  check(home.includes('data-hero-waitlist'), 'es/index.html: sin evento destacado el hero debe mostrar el aviso');
 }
 
 // ids únicos (el loader de Astro pisaría los repetidos sin avisar)
@@ -87,7 +101,12 @@ for (const [name, list] of [['events.json', events], ['gallery.json', gallery]])
 
 // Galería: un botón por ítem, con alt reales, y el lightbox accesible
 check((home.match(/<button[^>]*\sdata-tile[\s>]/g) ?? []).length === gallery.length, 'es/index.html: la galería debe tener un tile por ítem');
-check(home.includes('<dialog'), 'es/index.html: falta el <dialog> del lightbox');
+if (gallery.length) check(home.includes('<dialog'), 'es/index.html: falta el <dialog> del lightbox');
+else {
+  // Sin fotos reales: estado vacío amable con enlace a Instagram, sin grilla, filtros ni lightbox
+  check(home.includes(site.gallery.empty), 'es/index.html: galería vacía debe mostrar el mensaje amable');
+  check(!home.includes('<dialog') && !home.includes('data-filter'), 'es/index.html: galería vacía no debe tener lightbox ni filtros');
+}
 for (const g of gallery) {
   check(home.includes(`data-src="${g.src}"`), `es/index.html: falta ${g.src} en la galería`);
   check(has((g.type === 'video' ? g.poster : g.src).slice(1)), `falta dist${g.type === 'video' ? g.poster : g.src}`);
@@ -116,8 +135,16 @@ if (strict) {
   }
   check(!/data-mock="true"/.test(home), 'es/index.html: la galería tiene ítems de ejemplo (mock)');
   check(!/class="[^"]*chip-mock/.test(home), 'es/index.html: hay eventos, testimonios o ítems marcados como ejemplo (mock)');
-  const mocks = [...events.filter((e) => e.mock && e.date >= today), ...gallery.filter((g) => g.mock), ...site.clients.items.filter((t) => t.mock)];
-  check(mocks.length === 0, `hay ${mocks.length} elementos mock vigentes en los datos`);
+  // Con HIDE_MOCKS los fixtures siguen en el repo pero no salen en el HTML: lo que importa es el dist
+  if (!hide) {
+    const mocks = [...events.filter((e) => e.mock && e.date >= today), ...gallery.filter((g) => g.mock), ...site.clients.items.filter((t) => t.mock)];
+    check(mocks.length === 0, `hay ${mocks.length} elementos mock vigentes en los datos`);
+  }
+}
+if (hide) {
+  const badges = [site.events.mockBadge, site.gallery.mockBadge, site.clients.mockBadge];
+  for (const b of new Set(badges)) check(!home.includes(`>${b}<`), `es/index.html: con ejemplos ocultos no puede aparecer "${b}"`);
+  check(!home.includes('[Editar]'), 'es/index.html: con ejemplos ocultos no puede aparecer "[Editar]"');
 }
 
 // robots y sitemap

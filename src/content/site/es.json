@@ -34,8 +34,9 @@
     "highlight": "pintadas a mano",
     "subtitle": "Somos San y Vivi, jardineras y ceramistas. Pintamos macetas una por una, armamos kokedamas y compartimos talleres y ferias en Zona Norte. ♡",
     "cta": "Escribinos por WhatsApp",
-    "ctaMessage": "¡Hola Visanví! Quería consultarles por sus macetas y kokedamas. ♡",
     "secondaryCta": "Ver próximos talleres",
+    "waitlistText": "Todavía no hay fecha del próximo taller. Si querés, te avisamos apenas la tengamos.",
+    "waitlistCta": "Avisame del próximo taller",
     "note": "Zona Norte, Buenos Aires",
     "nextLabel": { "taller": "Próximo taller", "feria": "Próxima feria" },
     "logoAlt": "Logo de Visanví Garden: acuarela de una kokedama, hojas y un cactus en una maceta"
@@ -44,29 +45,38 @@
     "eyebrow": "Qué hacemos",
     "heading": "Todo hecho con cariño",
     "intro": "Cada pieza sale de nuestras manos: la pintamos, la plantamos y la preparamos para que te dure y te alegre el rincón.",
+    "consult": "Consultar por {line}",
     "items": [
       {
         "title": "Macetas pintadas a mano",
         "text": "Diseños únicos, uno por uno. Elegís colores y dibujos, o nos dejás inspirarnos.",
         "icon": "ph:paint-brush-broad",
+        "line": "macetas",
+        "lineName": "macetas",
         "note": "¡a tu gusto!"
       },
       {
         "title": "Kokedamas",
         "text": "Arte botánico japonés: la planta crece en una bola de musgo. Se cuelgan o se apoyan.",
         "icon": "ph:plant",
+        "line": "kokedamas",
+        "lineName": "kokedamas",
         "note": "sin maceta"
       },
       {
         "title": "Arreglos",
         "text": "Armamos y renovamos tus plantas, canteros y rinconcitos verdes con lo que tengas.",
         "icon": "ph:flower-tulip",
+        "line": "arreglos",
+        "lineName": "arreglos",
         "note": "para tu casa"
       },
       {
         "title": "Souvenirs",
         "text": "Suculentas y macetitas para casamientos, cumples, bautismos y eventos de empresa.",
         "icon": "ph:gift",
+        "line": "souvenirs",
+        "lineName": "souvenirs",
         "note": "con tu toque"
       }
     ]
@@ -75,9 +85,9 @@
     "eyebrow": "Talleres y ferias",
     "heading": "Próximos talleres y ferias",
     "intro": "Venite a crear con nosotras o a charlar de plantas en una feria. Los cupos son limitados.",
-    "empty": "Todavía no hay fechas nuevas. Escribinos por WhatsApp y te avisamos cuando haya. ♡",
+    "empty": "Por ahora no hay fechas nuevas, pero estamos preparando el próximo encuentro. Escribinos y te avisamos apenas lo tengamos. ♡",
+    "waitlistCta": "Avisame del próximo taller",
     "cta": { "taller": "Reservá tu cupo", "feria": "Consultanos por WhatsApp" },
-    "reserveMessage": "¡Hola Visanví! Quiero reservar mi cupo para \"{title}\" del {date}. ♡",
     "typeLabels": { "taller": "Taller", "feria": "Feria" },
     "labels": { "date": "Fecha", "time": "Hora", "place": "Lugar", "hoursSuffix": "hs" },
     "mockBadge": "Ejemplo",
@@ -88,6 +98,8 @@
     "heading": "Un vistazo a lo nuestro",
     "intro": "Macetas, kokedamas, talleres y ferias. Tocá una foto para verla grande.",
     "mockNote": "Por ahora son ilustraciones de ejemplo: muy pronto vas a ver acá nuestras fotos y videos.",
+    "empty": "Muy pronto vas a ver acá nuestras fotos.",
+    "emptyCta": "Mirá lo último en Instagram",
     "filterLabel": "Filtrar galería por categoría",
     "categories": { "all": "Todo", "taller": "Talleres", "macetas": "Macetas", "kokedamas": "Kokedamas", "ferias": "Ferias" },
     "open": "Ver en grande",
@@ -147,8 +159,22 @@
         "icon": "ph:hand-heart"
       }
     ],
-    "cta": "Empezar mi pedido",
-    "ctaMessage": "¡Hola Visanví! Quiero encargar una maceta pintada a mano. ♡"
+    "cta": "Empezar mi pedido"
+  },
+  "whatsapp": {
+    "messages": {
+      "header": "¡Hola Visanví! Vi su página y quería hacerles una consulta. ♡",
+      "hero": "¡Hola Visanví! Quería consultarles por sus macetas y kokedamas. ♡",
+      "macetas": "¡Hola Visanví! Me interesan las macetas pintadas. Es para ___, necesito ___, me gustan los colores ___ y la quiero para el ___. ♡",
+      "kokedamas": "¡Hola Visanví! Quiero consultar por kokedamas. Es para ___, necesito ___ unidades, prefiero estilo ___ y las quiero para el ___. ♡",
+      "arreglos": "¡Hola Visanví! Quiero consultar por un arreglo con plantas. Es para ___ (casa, balcón, jardín), tengo ___ y lo quiero para el ___. ♡",
+      "souvenirs": "¡Hola Visanví! Busco souvenirs para ___ (evento), unas ___ unidades, en colores ___ y para el ___. ♡",
+      "order": "¡Hola Visanví! Quiero encargar una maceta pintada a mano. ♡",
+      "contact": "¡Hola Visanví! Quería hacerles una consulta. ♡",
+      "event": "¡Hola Visanví! Quiero reservar mi cupo para \"{title}\" del {date}. ♡",
+      "waitlistHero": "¡Hola Visanví! Quiero que me avisen cuando haya fecha del próximo taller. ♡",
+      "waitlistEvents": "¡Hola Visanví! Quedé con ganas de un taller: avísenme cuando abran el próximo, por favor. ♡"
+    }
   },
   "faq": {
     "eyebrow": "Preguntas",
@@ -181,7 +207,6 @@
       { "label": "WhatsApp principal", "phone": "5491167992494", "display": "+54 9 11 6799-2494" },
       { "label": "WhatsApp secundario", "phone": "5491130000915", "display": "+54 9 11 3000-0915" }
     ],
-    "message": "¡Hola Visanví! Quería hacerles una consulta. ♡",
     "instagram": { "handle": "@visanvi.garden", "url": "https://www.instagram.com/visanvi.garden/", "label": "Instagram" },
     "note": "Zona Norte, Buenos Aires"
   },
