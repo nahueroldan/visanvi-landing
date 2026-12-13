@@ -50,8 +50,8 @@ const PROBLEMS: Record<number, { error: string; title: string; text: string; lin
 };
 
 /** Error para el cliente: página amigable con link de vuelta si es un navegador, JSON si no. */
-export function problem(request: Request, status: number, headers: Record<string, string> = {}): Response {
+export function problem(request: Request, status: number, headers: Record<string, string> = {}, link?: { href: string; label: string }): Response {
   const p = PROBLEMS[status] ?? PROBLEMS[500]!;
   if (!wantsHtml(request)) return json(status, { error: p.error }, headers);
-  return withHeaders(errorPage(status, p.title, p.text, p.link), headers);
+  return withHeaders(errorPage(status, p.title, p.text, link ?? p.link), headers);
 }

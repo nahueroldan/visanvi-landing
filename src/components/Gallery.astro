@@ -26,12 +26,14 @@ const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
           data-type={i.type}
           data-src={i.src}
           data-poster={i.poster ?? ''}
+          data-width={i.width}
+          data-height={i.height}
           data-alt={i.alt}
           data-caption={i.caption ?? ''}
           data-mock={String(i.mock)}
           aria-label={`${g.open}: ${i.caption ?? i.alt}${i.type === 'video' ? ` (${g.video})` : ''}`}
         >
-          <img src={i.type === 'video' ? i.poster : i.src} alt={i.alt} width="400" height="500" loading="lazy" decoding="async" />
+          <img src={i.thumb ?? (i.type === 'video' ? i.poster : i.src)} alt={i.alt} width={i.width ?? 400} height={i.height ?? 500} loading="lazy" decoding="async" />
           {i.type === 'video' && <span class="tile-play" aria-hidden="true"><span><Icon name="ph:play-fill" /></span></span>}
           {i.mock && <span class="chip chip-mock tile-tag" aria-hidden="true">{g.mockBadge}</span>}
         </button>
@@ -87,11 +89,13 @@ const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
         const v = document.createElement('video');
         v.controls = true; v.playsInline = true; v.preload = 'none';
         v.poster = t.dataset.poster ?? ''; v.src = t.dataset.src ?? ''; v.setAttribute('aria-label', t.dataset.alt ?? '');
+        if (t.dataset.width && t.dataset.height) { v.width = Number(t.dataset.width); v.height = Number(t.dataset.height); }
         media.append(v);
       } else {
         const img = document.createElement('img');
         img.src = (t.dataset.type === 'video' ? t.dataset.poster : t.dataset.src) ?? '';
         img.alt = t.dataset.alt ?? '';
+        if (t.dataset.width && t.dataset.height) { img.width = Number(t.dataset.width); img.height = Number(t.dataset.height); }
         media.append(img);
         if (mockVideo) {
           const play = document.createElement('span');

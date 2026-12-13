@@ -35,14 +35,14 @@ describe('loader con base falsa', () => {
 
   it('devuelve galería con alt = alt_es y descarta filas con alt corto o http', async () => {
     const warn = vi.fn();
-    const base = { type: 'image', category: 'macetas', thumb_src: null, poster: null, caption: null, width: 1600, height: 1000 };
+    const base = { type: 'image', category: 'macetas', thumb_src: 'https://b.example/a-thumb.webp', poster: null, caption: null, width: 1600, height: 1000 };
     const db = fake([
       { ...base, id: 'ok', src: 'https://b.example/a.webp', alt_es: 'Maceta pintada', sort_order: 2 },
       { ...base, id: 'sin-alt', src: 'https://b.example/b.webp', alt_es: 'ab', sort_order: 1 },
       { ...base, id: 'http', src: 'http://b.example/c.webp', alt_es: 'Alt válido', sort_order: 3 },
     ]);
     const out = await fetchPublishedGallery({ env: {}, db, warn });
-    expect(out).toEqual([{ id: 'ok', type: 'image', category: 'macetas', src: 'https://b.example/a.webp', alt: 'Maceta pintada', order: 2, mock: false }]);
+    expect(out).toEqual([{ id: 'ok', type: 'image', category: 'macetas', src: 'https://b.example/a.webp', thumb: 'https://b.example/a-thumb.webp', width: 1600, height: 1000, alt: 'Maceta pintada', order: 2, mock: false }]);
     expect(galleryItemSchema.safeParse(out![0]).success).toBe(true);
     expect(warn).toHaveBeenCalledTimes(2);
   });

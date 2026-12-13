@@ -44,7 +44,12 @@ const galleryItemBase = z.object({
   category: z.enum(GALLERY_CATEGORIES),
   // Ruta en public/ (empieza con /) o URL https
   src: assetPath,
+  // Miniatura de la grilla (la imagen grande queda para el lightbox); si falta se usa `src` (o `poster` en video)
+  thumb: assetPath.optional(),
   poster: assetPath.optional(),
+  // Dimensiones de la imagen (o del video): reservan el espacio y evitan saltos de diseño
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
   alt: text,
   caption: z.string().optional(),
   // Posición en la grilla (menor primero); a igual orden, por id
@@ -184,7 +189,7 @@ export const dbEventSchema = eventSchema.omit({ time: true, mock: true, whatsapp
 
 // Media en la base: `alt` pasa a `alt_es` (obligatorio), las URLs son solo https y se guardan las dimensiones.
 export const dbMediaSchema = galleryItemBase
-  .omit({ alt: true, mock: true, src: true, poster: true })
+  .omit({ alt: true, mock: true, src: true, poster: true, thumb: true })
   .extend({
     src: httpsUrl,
     thumb_src: httpsUrl.nullish(),

@@ -23,6 +23,21 @@ export const EVENT_MESSAGES: Record<string, EventMessage> = {
   noexiste: { text: 'No se encontró ese evento (o ya estaba en la papelera).' },
 };
 
+/** Mensajes de resultado de la galería (mismas reglas que EVENT_MESSAGES). */
+export const MEDIA_MESSAGES: Record<string, EventMessage> = {
+  creado_borrador: { text: 'Archivo guardado como borrador. Los borradores no aparecen en el sitio.' },
+  creado_publicado: { text: 'Archivo guardado. Todavía no está en el sitio: publicá los cambios desde el ', panel: true },
+  duplicado: { text: 'Ese archivo ya se había guardado (el formulario se envió dos veces).' },
+  en_uso: { text: 'Ese archivo ya está en la galería. Elegí otro.' },
+  guardado: { text: 'Cambios guardados. Todavía no está en el sitio: publicá los cambios desde el ', panel: true },
+  estado: { text: 'Estado actualizado. Todavía no está en el sitio: publicá los cambios desde el ', panel: true },
+  borrado: { text: 'Archivo movido a la papelera. Podés restaurarlo durante 30 días; después se borra para siempre. Para sacarlo del sitio, publicá los cambios desde el ', panel: true },
+  restaurado: { text: 'Archivo restaurado como borrador. Los borradores no aparecen en el sitio.' },
+  noexiste: { text: 'No se encontró ese archivo (o ya estaba en la papelera).' },
+};
+
+export const WHEN_LIVE_MEDIA = 'Los borradores no aparecen en el sitio. Los cambios a fotos y videos ya publicados salen al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana.';
+
 /** Lo que se le dice a quien edita sobre cuándo sale un cambio al sitio. */
 export const WHEN_LIVE = 'Los borradores no aparecen en el sitio. Los cambios a eventos ya publicados salen al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana.';
 
