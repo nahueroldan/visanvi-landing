@@ -22,15 +22,8 @@ export default defineConfig({
   site,
   integrations: [
     icon(),
-    sitemap({
-      // "/" es solo un redirect a /es/
-      filter: (page) => new URL(page).pathname !== '/',
-      i18n: { defaultLocale: 'es', locales: { es: 'es', en: 'en' } } }),
+    // "/" es solo un redirect a /es/
+    sitemap({ filter: (page) => new URL(page).pathname !== '/' }),
   ],
-  i18n: {
-    defaultLocale: 'es',
-    locales: ['es', 'en'],
-    routing: { prefixDefaultLocale: true, redirectToDefaultLocale: false },
-  },
   vite: { plugins: [tailwindcss()] },
 });
