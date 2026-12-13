@@ -1,0 +1,55 @@
+# Panel `/admin` (etapa 2): diseño
+
+Diseño del `architect`. Las dueñas y el desarrollador (3 admins, identificados por email de Google) suben fotos y videos y administran eventos sin tocar código. Nadie más.
+
+## Arquitectura
+
+- **Archivos:** Vercel Blob (store público, nombres inmutables con sufijo aleatorio).
+- **Metadatos:** Neon Postgres. Tablas `events`, `media`, `sessions`, `rate_limits`, `site_state`, `audit_log`.
+- **Sitio público:** sigue 100% estático. Un loader inline en `src/content.config.ts` reemplaza `file()` en `events` y `gallery` y lee en el build con un rol de solo lectura (`DATABASE_URL_RO`) sobre vistas que exponen solo lo publicado.
+- **Sin base configurada:** el loader usa `src/content/data/*.json` (fixtures). Con `VERCEL_ENV=production` y sin base, lanza error.
+- **Si la base falla en el build:** falla el build y Vercel mantiene el deploy anterior.
+- **Adapter:** `@astrojs/vercel` en modo híbrido. Solo `/admin/**` y `/api/**` llevan `export const prerender = false`.
+- **Fuente de verdad del esquema:** `src/lib/schemas.ts` (Zod), compartido por API, loader y colecciones.
+- **Estados:** `draft`, `published`, `deleted` (soft delete). Guardar nunca despliega: marca `site_state.dirty` y el panel muestra "Hay cambios sin publicar" con el botón **Publicar cambios**, que llama al deploy hook (`DEPLOY_HOOK_URL`) con cooldown de 2 minutos guardado en la base.
+- **Cron diario** (`/api/cron/daily`, protegido con `CRON_SECRET`): rebuild para que los eventos vencidos pasen a pasados, purga de borrados de más de 30 días y blobs huérfanos.
+- **Fechas:** `date` (YYYY-MM-DD) y `start_time`/`end_time` (HH:mm) en hora local; "pasado" se calcula con `SITE_TZ` (America/Argentina/Buenos_Aires).
+
+## Autenticación
+
+- Google OAuth directo con `arctic` (código + PKCE, scopes `openid email`, `state` y verificador en cookie HttpOnly de 10 min).
+- Validar `email_verified === true`, `iss`, `aud`; email en minúsculas contra `ADMIN_EMAILS` (variable de entorno). El middleware revalida la allowlist en cada request: quitar un email corta el acceso al instante.
+- Sesión: token aleatorio de 256 bits en cookie `__Host-session` (HttpOnly, Secure, SameSite=Lax, Path=/). En la base solo el SHA-256. 30 días deslizantes, tope 90. Botón "Cerrar todas las sesiones".
+- CSRF: SameSite=Lax y verificación estricta de `Origin` en todo método distinto de GET.
+- Rate limit en Postgres (upsert por ventana): callback 10/min por IP, mutaciones 60/min por sesión, tokens de subida 30/hora por usuaria, publicar 1 cada 2 min.
+- El middleware devuelve de inmediato para rutas que no son `/admin` ni `/api`.
+- `/admin` con `noindex`, `Cache-Control: no-store`, `Disallow` en robots y fuera del sitemap.
+
+## Subidas
+
+- **Imágenes (en el cliente):** redimensionar a 1600 px de lado largo más miniatura de 480 px, salida WebP q0.82 (si el navegador devuelve otro tipo, JPEG q0.85). Eso elimina EXIF y GPS. `accept="image/jpeg,image/png,image/webp"`.
+- **Videos:** sin transcodificar, solo `video/mp4` o `video/webm`, máximo 30 MB y 45 s. El poster se extrae en el cliente (frame a 1 s) y se sube aparte. Si el navegador no decodifica el video, se rechaza.
+- **Subida directa a Blob** con `@vercel/blob/client` y `handleUpload`: `onBeforeGenerateToken` exige sesión de admin y rate limit, y fija `allowedContentTypes`, `maximumSizeInBytes`, `addRandomSuffix` y un pathname con regex.
+- **Registro server-side** (`POST /api/admin/media`): validar que la URL sea de nuestro store, `head()` para tamaño y content-type, leer los primeros bytes y verificar magic number real; si algo falla, `del()` del blob. No depender de `onUploadCompleted`.
+- **Accesibilidad:** `alt_es` obligatorio (5 a 200 caracteres) en el esquema, la API (422), el formulario y el loader (descarta filas inválidas con `console.warn`). El smoke falla si algún `<img>` de `dist/` no tiene alt o falta `width`/`height`. Videos con `controls`, `preload="none"`, sin autoplay, con poster.
+- Las descripciones se renderizan como texto plano escapado; el link de reserva es solo `https`.
+
+## Plan de PRs (cada uno con typecheck, test, build y smoke en verde)
+
+1. **Base:** adapter, `schemas`, `db.ts` (interfaz `query(text, params)`), `db/migrations/001_init.sql`, `scripts/migrate.mjs`, loader con fallback a fixtures, `.env.example`. Tests de esquemas, del loader y de las migraciones sobre PGlite. Criterio: con fixtures, el HTML de `dist/` es equivalente al anterior.
+2. **Autenticación:** middleware, `/api/auth/{login,callback,logout}`, sesión, rate limit, `/admin` mínimo. Criterio: una cuenta fuera de la allowlist recibe 403 y sin sesión `/admin` redirige y `/api/admin/*` responde 401.
+3. **CRUD de eventos:** formularios HTML clásicos mobile-first, repositorio, auditoría y marcado de `dirty`.
+4. **Publicar y cron:** `/api/admin/publish` con cooldown, `/api/cron/daily`, `vercel.json`, banner de cambios pendientes.
+5. **Subida de media:** cliente (redimensión, poster), `handleUpload`, registro con magic bytes, borrar y restaurar.
+6. **Galería pública:** consume la colección con alt, dimensiones y poster; ampliar el smoke.
+7. **Endurecimiento:** CSP y headers para `/admin/*` y `/api/*`, cerrar todas las sesiones, purga de huérfanos, runbook en el README y política de privacidad.
+
+## Riesgos principales
+
+- Términos de Vercel Hobby (uso no comercial): evaluar Pro antes de publicar.
+- iOS: HEIC, `toBlob` WebP en Safari y videos HEVC no se pudieron probar; hay fallback a JPEG y rechazo de videos no decodificables.
+- Reversa: quitar el adapter y volver al loader de archivos; el sitio queda como antes.
+
+## Lo que se necesita del dueño
+
+Vercel (Blob store e integración de Neon, deploy hook, plan), cliente OAuth de Google (redirect `https://<dominio>/api/auth/callback` y `http://localhost:4321/api/auth/callback`), y las variables `ADMIN_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DEPLOY_HOOK_URL`, `CRON_SECRET`, `DATABASE_URL`, `DATABASE_URL_RO`, `BLOB_READ_WRITE_TOKEN`, `SITE_URL`, `SITE_TZ`.

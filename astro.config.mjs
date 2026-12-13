@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import icon from 'astro-icon';
 import sitemap from '@astrojs/sitemap';
+import vercel from '@astrojs/vercel';
 
 // Dominio: SITE_URL (ver README). Sin definirla se usa un placeholder y se avisa.
 const usingFallback = !process.env.SITE_URL;
@@ -20,6 +21,8 @@ if (site.includes('example.com')) {
 // https://astro.build/config
 export default defineConfig({
   site,
+  // Estático por defecto; solo /admin/** y /api/** (etapa 2) llevarán `prerender = false`.
+  adapter: vercel(),
   integrations: [
     icon(),
     // "/" es solo un redirect a /es/
