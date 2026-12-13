@@ -23,7 +23,8 @@ export const GET: APIRoute = async ({ request }) => {
   // La limpieza nunca impide la reconstrucción diaria (que es lo que hace pasar los eventos vencidos a pasados).
   let purged: PurgeResult | null = null;
   try {
-    purged = await purgeAll(db, new Date(), createBlobStore(env));
+    // Los huérfanos solo se purgan en producción o con BLOB_PURGE_ORPHANS=1 (ver purgeOrphanBlobs).
+    purged = await purgeAll(db, new Date(), { store: createBlobStore(env), orphans: env.VERCEL_ENV === 'production' || env.BLOB_PURGE_ORPHANS === '1' });
     if (purged.events > 0) await audit(db, { actor: 'cron', action: 'purge', entity: 'event', detail: { events: purged.events } });
     if (purged.media > 0 || purged.orphan_blobs > 0) await audit(db, { actor: 'cron', action: 'purge', entity: 'media', detail: { media: purged.media, orphan_blobs: purged.orphan_blobs } });
   } catch {
