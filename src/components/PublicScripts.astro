@@ -1,0 +1,19 @@
+---
+// Scripts del sitio público (reveal al scroll y menú mobile). Layout los omite en el panel.
+---
+<script>
+  // Reveal al scroll (una sola vez) con IntersectionObserver
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal, .stagger').forEach((el) => io.observe(el));
+
+  // Menú mobile (details): se cierra al elegir un enlace, con Escape o al hacer clic afuera
+  const menu = document.querySelector<HTMLDetailsElement>('[data-menu]');
+  if (menu) {
+    const close = (focus = false) => { if (menu.open) { menu.open = false; if (focus) menu.querySelector<HTMLElement>('summary')?.focus(); } };
+    menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) close(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') close(true); });
+    addEventListener('click', (e) => { if (!menu.contains(e.target as Node)) close(); });
+  }
+</script>

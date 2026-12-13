@@ -1,11 +1,13 @@
 ---
 import { getEntry } from 'astro:content';
+import PublicScripts from '../components/PublicScripts.astro';
 import { waLink } from '../lib/whatsapp';
 import kaushan from '@fontsource/kaushan-script/files/kaushan-script-latin-400-normal.woff2?url';
 import nunito from '@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2?url';
 import '../styles/global.css';
-interface Props { title: string; description: string; noindex?: boolean; schema?: boolean }
-const { title, description, noindex = false, schema = false } = Astro.props;
+// `panel`: páginas del panel admin. Sin los scripts del sitio público (el panel corre con una CSP sin scripts inline).
+interface Props { title: string; description: string; noindex?: boolean; schema?: boolean; panel?: boolean }
+const { title, description, noindex = false, schema = false, panel = false } = Astro.props;
 const site = (await getEntry('site', 'es'))?.data;
 if (!site) throw new Error('Falta src/content/site/es.json');
 const { brand, contact } = site;
@@ -33,7 +35,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <script is:inline>document.documentElement.classList.add('js')</script>
+    {!panel && <script is:inline>document.documentElement.classList.add('js')</script>}
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -64,21 +66,6 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <body>
     <a href="#main" class="skip-link">{site.a11y.skip}</a>
     <slot />
-    <script>
-      // Reveal al scroll (una sola vez) con IntersectionObserver
-      const io = new IntersectionObserver((entries) => {
-        for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-      }, { threshold: 0.15 });
-      document.querySelectorAll('.reveal, .stagger').forEach((el) => io.observe(el));
-
-      // Menú mobile (details): se cierra al elegir un enlace, con Escape o al hacer clic afuera
-      const menu = document.querySelector<HTMLDetailsElement>('[data-menu]');
-      if (menu) {
-        const close = (focus = false) => { if (menu.open) { menu.open = false; if (focus) menu.querySelector<HTMLElement>('summary')?.focus(); } };
-        menu.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) close(); });
-        addEventListener('keydown', (e) => { if (e.key === 'Escape') close(true); });
-        addEventListener('click', (e) => { if (!menu.contains(e.target as Node)) close(); });
-      }
-    </script>
+    {!panel && <PublicScripts />}
   </body>
 </html>
