@@ -12,13 +12,16 @@ export interface Flash {
 }
 
 const MAX_COOKIE_VALUE = 3500;
+export const DESCRIPTION_LOST = 'No pudimos conservar la descripción: volvé a pegarla';
 export const flashCookieName = (url: URL): string => (isLoopbackHttp(url) ? 'flash' : '__Host-flash');
 
 export function setFlash(jar: CookieJar, url: URL, flash: Flash): void {
   let value = Buffer.from(JSON.stringify(flash)).toString('base64url');
   if (value.length > MAX_COOKIE_VALUE) {
     // Un navegador descarta cookies de más de 4 KB: se prioriza mostrar los errores y se suelta la descripción.
-    value = Buffer.from(JSON.stringify({ ...flash, values: { ...flash.values, description: '' } })).toString('base64url');
+    const lost = flash.values.description !== '';
+    const errors = lost && !flash.errors.description ? { ...flash.errors, description: DESCRIPTION_LOST } : flash.errors;
+    value = Buffer.from(JSON.stringify({ ...flash, errors, values: { ...flash.values, description: '' } })).toString('base64url');
   }
   jar.set(flashCookieName(url), value, cookieOptions(url, 120));
 }

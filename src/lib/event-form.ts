@@ -14,14 +14,26 @@ const clean = (label: string, max: number) =>
 const required = (label: string, max: number) => clean(label, max).min(1, `${label}: obligatorio`);
 const optional = (label: string, max: number) => clean(label, max).transform((v) => (v === '' ? null : v));
 
-const httpsLink = optional('Link de reserva', EVENT_LIMITS.reserve_url).refine((v) => {
-  if (v === null) return true;
-  try {
-    return new URL(v).protocol === 'https:' && v.startsWith('https://');
-  } catch {
-    return false;
-  }
-}, 'Link de reserva: tiene que ser una dirección https://');
+// Solo https, sin usuario ni contraseña, sin espacios, tabs ni comillas; se guarda la forma normalizada (`URL.href`).
+const httpsLink = optional('Link de reserva', EVENT_LIMITS.reserve_url)
+  .refine((v) => {
+    if (v === null) return true;
+    if (/[\s"'`<>]/.test(v) || !v.startsWith('https://')) return false;
+    try {
+      const u = new URL(v);
+      return u.protocol === 'https:' && u.username === '' && u.password === '';
+    } catch {
+      return false;
+    }
+  }, 'Link de reserva: tiene que ser una dirección https:// sin espacios, comillas ni usuario')
+  .transform((v) => (v === null ? null : new URL(v).href));
+
+export const YEAR_MIN = 2020;
+export const YEAR_MAX = 2100;
+const eventDate = dbEventSchema.shape.date.refine((d) => {
+  const y = Number(d.slice(0, 4));
+  return y >= YEAR_MIN && y <= YEAR_MAX;
+}, `Fecha: el año tiene que estar entre ${YEAR_MIN} y ${YEAR_MAX}`);
 
 const hhmm = dbEventSchema.shape.start_time;
 const endTime = z.string().trim().transform((v) => (v === '' ? null : v)).pipe(hhmm.nullable());
@@ -30,7 +42,7 @@ export const eventFormSchema = z
   .object({
     title: required('Título', EVENT_LIMITS.title),
     type: z.enum(EVENT_TYPES, 'Tipo: elegí taller o feria'),
-    date: dbEventSchema.shape.date,
+    date: eventDate,
     start_time: hhmm,
     end_time: endTime,
     place: required('Lugar', EVENT_LIMITS.place),
@@ -75,3 +87,6 @@ export const parseEventId = (v: unknown): string | null => (typeof v === 'string
 /** Vuelve a validar un valor ya parseado (defensa en profundidad del repositorio): lanza si no cumple. */
 export const assertEventInput = (input: EventInput): EventInput =>
   eventFormSchema.parse(Object.fromEntries(EVENT_FIELDS.map((f) => [f, input[f] ?? ''])));
+
+/** Token de un solo uso del formulario de alta (idempotencia ante doble clic): base64url de al menos 22 caracteres. */
+export const isFormToken = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{22,64}$/.test(v);

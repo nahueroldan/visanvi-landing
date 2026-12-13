@@ -1,6 +1,6 @@
 // Repositorio de eventos del panel. Consultas parametrizadas; cada mutación escribe audit_log y marca
 // site_state.dirty en la MISMA sentencia (CTE), así los tres cambios son atómicos aunque el driver sea HTTP.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from './db';
 import { assertEventInput, type EventInput } from './event-form';
 import { dbEventSchema, type DbEvent } from './schemas';
@@ -55,20 +55,28 @@ export async function getEvent(db: Db, id: string): Promise<EventRow | null> {
   return rows[0] ? toRow(rows[0]) : null;
 }
 
-/** Crea un evento. Devuelve su id. Lanza si los datos no cumplen el esquema. */
-export async function createEvent(db: Db, actor: string, input: EventInput): Promise<string> {
+/**
+ * Crea un evento. Devuelve su id, o null si `token` ya se había usado (reenvío o doble clic).
+ * Con token, reclamarlo y crear el evento ocurren en la misma sentencia: no hay creación sin reclamo ni al revés.
+ * Lanza si los datos no cumplen el esquema.
+ */
+export async function createEvent(db: Db, actor: string, input: EventInput, token?: string): Promise<string | null> {
   const e = assertEventInput(input);
   const id = newEventId(e.title);
   // La forma que se guarda tiene que cumplir también el esquema de filas
   dbEventSchema.parse({ id, ...e });
+  const tokenHash = token === undefined ? null : createHash('sha256').update(token).digest('hex');
   const rows = await db.query<{ id: string }>(
-    `WITH hit AS (
+    `WITH claim AS (
+       INSERT INTO form_tokens (token_hash) SELECT $14::text WHERE $14::text IS NOT NULL ON CONFLICT DO NOTHING RETURNING 1
+     ), hit AS (
        INSERT INTO events (id, type, title, date, start_time, end_time, place, description, reserve_url, whatsapp_message, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id
+       SELECT $1, $2, $3, $4::date, $5::time, $6::time, $7, $8, $9, $10, $11
+       WHERE $14::text IS NULL OR EXISTS (SELECT 1 FROM claim) RETURNING id
      ), ${trail('$12', `'event_create'`, '$13')}`,
-    [id, e.type, e.title, e.date, e.start_time, e.end_time, e.place, e.description, e.reserve_url, e.whatsapp_message, e.status, actor, JSON.stringify({ title: e.title })],
+    [id, e.type, e.title, e.date, e.start_time, e.end_time, e.place, e.description, e.reserve_url, e.whatsapp_message, e.status, actor, JSON.stringify({ title: e.title }), tokenHash],
   );
-  return rows[0]!.id;
+  return rows[0]?.id ?? null;
 }
 
 /** Edita un evento que no esté en la papelera. false si no existe o está borrado. */
