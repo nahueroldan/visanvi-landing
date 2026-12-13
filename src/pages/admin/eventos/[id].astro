@@ -5,6 +5,7 @@ import { getDb } from '../../../lib/db';
 import { parseEventId, type FormValues } from '../../../lib/event-form';
 import { getEvent } from '../../../lib/events-repo';
 import { takeFlash } from '../../../lib/flash';
+import { errorPage } from '../../../lib/http';
 import { serverEnv } from '../../../lib/server-env';
 
 export const prerender = false;
@@ -16,7 +17,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 const id = parseEventId(Astro.params.id);
 const db = id ? await getDb('rw', serverEnv()) : null;
 const event = id && db ? await getEvent(db, id) : null;
-if (!id || !event || event.status === 'deleted') return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+if (!id || !event || event.status === 'deleted') return errorPage(404, 'No encontramos ese evento', 'Puede que ya esté en la papelera, que se haya eliminado o que la dirección sea incorrecta.', { href: '/admin/eventos', label: 'Volver a eventos' });
 
 const stored: FormValues = {
   title: event.title, type: event.type, date: event.date, start_time: event.start_time, end_time: event.end_time ?? '', place: event.place,

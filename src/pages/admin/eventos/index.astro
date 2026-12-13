@@ -1,9 +1,11 @@
 ---
+import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { EVENT_MESSAGES } from '../../../lib/admin-http';
 import { getDb } from '../../../lib/db';
 import { capitalize, formatEventDate } from '../../../lib/events';
 import { listEvents } from '../../../lib/events-repo';
+import { getSiteState } from '../../../lib/publish';
 import { serverEnv } from '../../../lib/server-env';
 
 export const prerender = false;
@@ -16,6 +18,7 @@ const db = await getDb('rw', serverEnv());
 if (!db) Astro.response.status = 503;
 const events = db ? await listEvents(db, 'active') : [];
 const trash = db ? await listEvents(db, 'trash') : [];
+const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(EVENT_MESSAGES, okKey) ? EVENT_MESSAGES[okKey] : null;
 const TYPE = { taller: 'Taller', feria: 'Feria' } as const;
@@ -25,7 +28,8 @@ const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.dat
   <p class="eyebrow">Panel</p>
   <h1>Eventos</h1>
   {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
-  {message && <p class="adm-note" role="status">{message}</p>}
+  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>.</>}</p>}
+  {state && <PublishBanner state={state} headingId="publicar-eventos" />}
   <div class="adm-actions">
     <a href="/admin/eventos/nuevo" class="btn btn-primary">Nuevo evento</a>
   </div>
@@ -45,7 +49,7 @@ const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.dat
             <a href={`/admin/eventos/${e.id}`} class="btn btn-ghost" aria-label={`Editar ${e.title}`}>Editar</a>
             <form method="post" action={`/api/admin/eventos/${e.id}/estado`}>
               <input type="hidden" name="status" value={e.status === 'published' ? 'draft' : 'published'} />
-              <button type="submit" class="btn btn-ghost" aria-label={`${e.status === 'published' ? 'Pasar a borrador' : 'Publicar'}: ${e.title}`}>{e.status === 'published' ? 'Pasar a borrador' : 'Publicar'}</button>
+              <button type="submit" class="btn btn-ghost" aria-label={`${e.status === 'published' ? 'Pasar a borrador' : 'Marcar como publicado'}: ${e.title}`}>{e.status === 'published' ? 'Pasar a borrador' : 'Marcar como publicado'}</button>
             </form>
             <form method="post" action={`/api/admin/eventos/${e.id}/borrar`}>
               <button type="submit" class="btn btn-rosa" aria-label={`Mover a la papelera: ${e.title}`}>A la papelera</button>

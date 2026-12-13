@@ -202,8 +202,10 @@ describe('banner del panel', () => {
   it('con cambios pendientes muestra el aviso y el botón (formulario POST)', async () => {
     const html = await render();
     expect(html).toContain('Hay cambios sin publicar');
-    expect(html).toContain('<form method="post" action="/api/admin/publish">');
+    expect(html).toContain('<form method="post" action="/api/admin/publish" data-once>');
     expect(html).toContain('Publicar cambios');
+    expect(html).toContain('a más tardar, en la actualización automática de las 3 de la mañana');
+    expect(html).toContain('Los borradores nunca aparecen');
     expect(html).toContain('Todavía no se publicó desde el panel');
   });
 
@@ -216,7 +218,12 @@ describe('banner del panel', () => {
   });
 
   it('muestra el resultado solo para claves conocidas', async () => {
-    expect(await render('?p=ok')).toContain('Listo: los cambios estarán en el sitio en unos 2 minutos.');
+    {
+      const ok = await render('?p=ok');
+      expect(ok).toContain('Listo: el sitio se actualiza en unos minutos');
+      expect(ok).toContain('avisale al desarrollador');
+      expect(ok).not.toContain('2 minutos');
+    }
     expect(await render('?p=fallo')).toContain('role="alert"');
     expect(await render(`?p=${encodeURIComponent('<b>x</b>')}`)).not.toContain('<b>x</b>');
   });

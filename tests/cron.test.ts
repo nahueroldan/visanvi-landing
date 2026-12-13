@@ -25,7 +25,7 @@ const HOOK = 'https://api.vercel.com/v1/integrations/deploy/prj_x/secret-token-1
 const ok = () => vi.fn(async () => new Response('{}', { status: 201 }));
 
 beforeEach(async () => {
-  await t.pg.exec(`TRUNCATE events, audit_log, sessions, rate_limits; UPDATE site_state SET dirty = true, last_change_at = now() - interval '1 hour', last_publish_at = NULL`);
+  await t.pg.exec(`TRUNCATE events, audit_log, sessions, rate_limits, form_tokens; UPDATE site_state SET dirty = true, last_change_at = now() - interval '1 hour', last_publish_at = NULL`);
   h.queries = 0;
   vi.mocked(safeEqual).mockClear();
   vi.unstubAllEnvs();
@@ -84,7 +84,7 @@ describe('GET /api/cron/daily: trabajo', () => {
     const f = ok();
     vi.stubGlobal('fetch', f);
     const res = await call(`Bearer ${SECRET}`);
-    expect(await res.json()).toEqual({ purged: { events: 0, rate_limits: 0, sessions: 0 }, purge_ok: true, publish: 'published' });
+    expect(await res.json()).toEqual({ purged: { events: 0, rate_limits: 0, sessions: 0, form_tokens: 0 }, purge_ok: true, publish: 'published' });
     expect(f).toHaveBeenCalledOnce();
     expect((await t.db.query<{ actor: string; action: string }>('SELECT actor, action FROM audit_log'))).toEqual([{ actor: 'cron', action: 'publish' }]);
   });
@@ -139,16 +139,18 @@ describe('purga', () => {
       INSERT INTO events (id, type, title, date, start_time, place, status) VALUES
         ('publicado-viejo','taller','d','2020-01-01','10:00','L','published'),
         ('borrador-viejo','taller','e','2020-01-01','10:00','L','draft');
+      INSERT INTO form_tokens (token_hash, created_at) VALUES ('viejo', now() - interval '8 days'), ('reciente', now() - interval '1 day');
       INSERT INTO rate_limits (key, window_start, count) VALUES ('viejo', now() - interval '2 hours', 1), ('reciente', now() - interval '5 minutes', 1);
       INSERT INTO sessions (token_hash, email, expires_at, absolute_expires_at) VALUES
         ('vencida', 'a@x.test', now() - interval '1 day', now() + interval '10 days'),
         ('tope', 'a@x.test', now() + interval '10 days', now() - interval '1 day'),
         ('viva', 'a@x.test', now() + interval '10 days', now() + interval '20 days');`);
-    expect(await purgeAll(t.db, now)).toEqual({ events: 1, rate_limits: 1, sessions: 2 });
+    expect(await purgeAll(t.db, now)).toEqual({ events: 1, rate_limits: 1, sessions: 2, form_tokens: 1 });
     expect((await t.db.query<{ id: string }>('SELECT id FROM events ORDER BY id')).map((r) => r.id)).toEqual(['borrado-29d', 'borrado-ayer', 'borrador-viejo', 'publicado-viejo']);
     expect((await t.db.query<{ key: string }>('SELECT key FROM rate_limits')).map((r) => r.key)).toEqual(['reciente']);
     expect((await t.db.query<{ token_hash: string }>('SELECT token_hash FROM sessions')).map((r) => r.token_hash)).toEqual(['viva']);
-    expect(await purgeAll(t.db, now)).toEqual({ events: 0, rate_limits: 0, sessions: 0 }); // idempotente
+    expect((await t.db.query<{ token_hash: string }>('SELECT token_hash FROM form_tokens')).map((r) => r.token_hash)).toEqual(['reciente']);
+    expect(await purgeAll(t.db, now)).toEqual({ events: 0, rate_limits: 0, sessions: 0, form_tokens: 0 }); // idempotente
   });
 
   it('la retención es configurable y un borrado sin fecha nunca se purga', async () => {

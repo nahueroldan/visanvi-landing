@@ -1,4 +1,5 @@
 ---
+import PublishBanner from '../../components/PublishBanner.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { PUBLISH_MESSAGES } from '../../lib/admin-http';
 import { getDb } from '../../lib/db';
@@ -22,27 +23,7 @@ const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : nu
   <h1>Hola, {user.email}</h1>
   <p class="adm-lead">Estás dentro del panel de administración.</p>
   {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
-  {state && (
-    <section class="paper adm-banner" aria-labelledby="publicar">
-      {state.dirty ? (
-        <>
-          <h2 id="publicar">Hay cambios sin publicar</h2>
-          <p class="adm-meta">Lo que guardaste todavía no está en el sitio. Al publicar, el sitio se actualiza en unos 2 minutos.</p>
-          <div class="adm-actions">
-            <form method="post" action="/api/admin/publish">
-              <button type="submit" class="btn btn-primary">Publicar cambios</button>
-            </form>
-          </div>
-        </>
-      ) : (
-        <>
-          <h2 id="publicar">Todo está publicado</h2>
-          <p class="adm-meta">No hay cambios guardados sin publicar.</p>
-        </>
-      )}
-      <p class="adm-meta">{state.lastPublish ? `Último publicado: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>
-    </section>
-  )}
+  {state && <PublishBanner state={state} />}
   <div class="adm-actions">
     <a href="/admin/eventos" class="btn btn-primary">Eventos</a>
     <form method="post" action="/api/auth/logout">

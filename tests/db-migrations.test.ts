@@ -12,13 +12,13 @@ const md = (id: string, status: string) =>
   t.db.query(`INSERT INTO media (id, type, category, src, alt_es, status) VALUES ($1, 'image', 'macetas', 'https://b.example/a.webp', 'Maceta pintada', $2)`, [id, status]);
 
 describe('migraciones', () => {
-  it('001_init corre completa y crea todas las tablas y vistas', async () => {
-    expect(t.applied).toEqual(['001_init.sql']);
+  it('001_init y 002_form_tokens corren completas y crean todas las tablas y vistas', async () => {
+    expect(t.applied).toEqual(['001_init.sql', '002_form_tokens.sql']);
     const names = (await t.db.query<{ n: string }>(`SELECT table_name AS n FROM information_schema.tables WHERE table_schema = 'public'`)).map((r) => r.n);
-    for (const n of ['events', 'media', 'sessions', 'rate_limits', 'site_state', 'audit_log', 'v_public_events', 'v_public_media', 'schema_migrations']) {
+    for (const n of ['events', 'media', 'sessions', 'rate_limits', 'site_state', 'audit_log', 'v_public_events', 'v_public_media', 'schema_migrations', 'form_tokens']) {
       expect(names).toContain(n);
     }
-    expect(await t.db.query('SELECT version FROM schema_migrations')).toEqual([{ version: '001_init.sql' }]);
+    expect(await t.db.query('SELECT version FROM schema_migrations')).toEqual([{ version: '001_init.sql' }, { version: '002_form_tokens.sql' }]);
     expect(await t.db.query('SELECT dirty FROM site_state')).toEqual([{ dirty: false }]);
   });
 

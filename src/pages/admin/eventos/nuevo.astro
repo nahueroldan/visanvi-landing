@@ -1,6 +1,7 @@
 ---
 import EventForm from '../../../components/EventForm.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { randomBytes } from 'node:crypto';
 import { emptyValues } from '../../../lib/event-form';
 import { takeFlash } from '../../../lib/flash';
 
@@ -12,9 +13,11 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 const flash = takeFlash(Astro.cookies, Astro.url, 'nuevo');
 if (flash) Astro.response.status = 422;
 const NO_ERRORS = {};
+// Token de un solo uso del alta: un reenvío o doble clic no crea dos eventos
+const token = randomBytes(18).toString('base64url');
 ---
 <AdminLayout title="Nuevo evento" current="eventos">
   <p class="eyebrow">Eventos</p>
   <h1>Nuevo evento</h1>
-  <EventForm action="/api/admin/eventos" values={flash?.values ?? emptyValues()} errors={flash?.errors ?? NO_ERRORS} submit="Crear evento" cancelHref="/admin/eventos" />
+  <EventForm token={token} action="/api/admin/eventos" values={flash?.values ?? emptyValues()} errors={flash?.errors ?? NO_ERRORS} submit="Crear evento" cancelHref="/admin/eventos" />
 </AdminLayout>

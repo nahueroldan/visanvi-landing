@@ -14,6 +14,16 @@ const { title, current = 'panel' } = Astro.props;
     <slot />
   </main>
 </Layout>
+<script>
+  // Evita el doble envío: se deshabilita el botón al enviar. Sin JS los formularios funcionan igual
+  // (en el alta, además, el token de un solo uso impide crear dos eventos).
+  document.querySelectorAll<HTMLFormElement>('form[data-once]').forEach((form) => {
+    form.addEventListener('submit', () => {
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (button) setTimeout(() => { button.disabled = true; }, 0);
+    });
+  });
+</script>
 <style is:global>
   .adm-bar { background: var(--color-paper); border-bottom: 1.5px solid var(--color-line); }
   .adm-nav { max-width: 40rem; margin: 0 auto; padding: 0.5rem 1rem; display: flex; gap: 0.25rem; flex-wrap: wrap; }
