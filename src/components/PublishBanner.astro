@@ -7,7 +7,7 @@ const { state, headingId = 'publicar' } = Astro.props;
   {state.dirty ? (
     <>
       <h2 id={headingId}>Hay cambios sin publicar</h2>
-      <p class="adm-meta">Lo que guardaste todavía no está en el sitio. Sale al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana. Los borradores nunca aparecen.</p>
+      <p class="adm-meta">Lo que guardaste todavía no está en el sitio. Sale al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana. Los borradores nunca aparecen. Los textos del sitio salen solo al apretar Publicar cambios.</p>
       <div class="adm-actions">
         <a href="/admin/vista-previa" class="btn btn-ghost">Ver cómo queda</a>
         <form method="post" action="/api/admin/publish" data-once>
