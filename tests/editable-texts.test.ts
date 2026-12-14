@@ -58,7 +58,7 @@ describe('validación de texto plano', () => {
 
   it('rechaza vacío y largo excedido (cuenta caracteres, no bytes)', () => {
     expect(validateText('   ', 'line', 10).ok).toBe(false);
-    expect(validateText('a'.repeat(11), 'line', 10)).toMatchObject({ ok: false, error: expect.stringContaining('máximo 10') });
+    expect(validateText('a'.repeat(11), 'line', 10)).toMatchObject({ ok: false, error: 'Se pasó por 1 letra. Sacá un poco y listo.' });
     expect(validateText('♡'.repeat(10), 'line', 10).ok).toBe(true);
     expect(validateText(undefined, 'line', 10).ok).toBe(false);
     expect(validateText(['x'], 'line', 10).ok).toBe(false);
@@ -83,7 +83,7 @@ describe('validación de texto plano', () => {
 
   it('rechaza etiquetas HTML y comentarios, pero deja pasar símbolos sueltos y "a < b"', () => {
     for (const bad of ['<b>hola</b>', 'x <script>alert(1)</script>', '<img src=x onerror=alert(1)>', '<!-- c -->', '<?php', 'a </p>', '</x>', 'a<b']) {
-      expect(validateText(bad, 'paragraph', 100), bad).toMatchObject({ ok: false, error: expect.stringContaining('etiquetas') });
+      expect(validateText(bad, 'paragraph', 100), bad).toMatchObject({ ok: false, error: expect.stringContaining('sin códigos') });
     }
     for (const ok of ['5 < 6 y 7 > 3', 'a < b', 'a < b > c', 'Tom & Jerry', '"comillas" y \'simples\'', 'a<3', '< a href=x>', 'x <  b']) expect(validateText(ok, 'line', 50).ok, ok).toBe(true);
   });

@@ -19,20 +19,18 @@ const NO_ERRORS = {};
 // Token de un solo uso: un reenvío o doble clic no guarda dos veces el mismo archivo
 const token = randomBytes(18).toString('base64url');
 ---
-<AdminLayout title="Subir foto o video" current="galeria">
-  <p class="eyebrow">Galería</p>
-  <h1>Subir foto o video</h1>
+<AdminLayout title="Subir una foto o video" current="galeria" back="/admin/galeria">
+  <h1>Subir una foto o video</h1>
   {canUpload ? (
     <>
       <noscript>
-        <p class="adm-note adm-note--warn" role="alert">Para subir fotos y videos hace falta activar JavaScript en el navegador: las fotos se achican antes de subirlas. El resto del panel funciona sin él.</p>
+        <p class="adm-note adm-note--warn" role="alert">Para subir fotos y videos hace falta tener activado JavaScript en el navegador: las fotos se achican antes de subirlas. Lo demás del panel funciona sin eso.</p>
       </noscript>
       <MediaForm create token={token} action="/api/admin/media" values={flash?.values ?? emptyMediaValues()} errors={flash?.errors ?? NO_ERRORS} submit="Subir y guardar" cancelHref="/admin/galeria" />
     </>
   ) : (
     <>
-      <p class="adm-note adm-note--warn" role="alert">Subida no configurada. Falta conectar el almacenamiento de archivos (BLOB_READ_WRITE_TOKEN): avisale al desarrollador.</p>
-      <div class="adm-actions"><a href="/admin/galeria" class="btn btn-ghost">Volver a la galería</a></div>
+      <p class="adm-note adm-note--warn" role="alert">Todavía no se pueden subir fotos: falta terminar una configuración. Avisale a quien te armó la página.</p>
     </>
   )}
 </AdminLayout>
@@ -82,8 +80,8 @@ const token = randomBytes(18).toString('base64url');
         const first = prepared.type === 'video' ? file : prepared.files.thumb_src!.blob;
         previewUrl = URL.createObjectURL(first);
         const el = document.createElement(prepared.type === 'video' ? 'video' : 'img');
-        if (el instanceof HTMLVideoElement) { el.controls = true; el.preload = 'metadata'; el.muted = true; el.src = previewUrl; el.setAttribute('aria-label', 'Vista previa del video elegido'); }
-        else { el.src = previewUrl; el.alt = 'Vista previa de la foto elegida'; }
+        if (el instanceof HTMLVideoElement) { el.controls = true; el.preload = 'metadata'; el.muted = true; el.src = previewUrl; el.setAttribute('aria-label', 'Así se ve el video elegido'); }
+        else { el.src = previewUrl; el.alt = 'Así se ve la foto elegida'; }
         preview.replaceChildren(el);
         status.textContent = prepared.type === 'video' ? 'Listo para subir. El video se sube tal cual.' : 'Listo para subir. La foto ya está achicada y sin datos de ubicación.';
       } catch (e) {

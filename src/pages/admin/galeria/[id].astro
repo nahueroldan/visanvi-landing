@@ -17,7 +17,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 const id = parseMediaId(Astro.params.id);
 const db = id ? await getDb('rw', serverEnv()) : null;
 const media = id && db ? await getMedia(db, id) : null;
-if (!id || !media || media.status === 'deleted') return errorPage(404, 'No encontramos ese archivo', 'Puede que ya esté en la papelera, que se haya eliminado o que la dirección sea incorrecta.', GALLERY_LINK);
+if (!id || !media || media.status === 'deleted') return errorPage(404, 'No encontramos ese archivo', 'Puede que ya lo hayas sacado de la página o que la dirección no sea la correcta. No pasa nada, no se perdió nada.', GALLERY_LINK);
 
 const stored: MediaValues = {
   ...emptyMediaValues(),
@@ -27,14 +27,13 @@ const flash = takeFlash<MediaValues>(Astro.cookies, Astro.url, id);
 if (flash) Astro.response.status = 422;
 const NO_ERRORS = {};
 ---
-<AdminLayout title="Editar archivo" current="galeria">
-  <p class="eyebrow">Galería</p>
-  <h1>Editar {media.type === 'video' ? 'video' : 'foto'}</h1>
+<AdminLayout title={`Cambiar ${media.type === 'video' ? 'el video' : 'la foto'}`} current="galeria" back="/admin/galeria">
+  <h1>Cambiar {media.type === 'video' ? 'el video' : 'la foto'}</h1>
   <div class="adm-preview">
     {media.type === 'video'
       ? <video controls preload="none" poster={media.poster ?? undefined} src={media.src} width={media.width ?? undefined} height={media.height ?? undefined} aria-label={media.alt_es}></video>
       : <img src={media.thumb_src ?? media.src} alt={media.alt_es} width={media.width ?? undefined} height={media.height ?? undefined} />}
   </div>
-  <p class="adm-hint">Para cambiar la foto o el video, subí uno nuevo y mandá este a la papelera.</p>
-  <MediaForm action={`/api/admin/media/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar cambios" cancelHref="/admin/galeria" />
+  <p class="adm-hint">Para poner otra foto o video, subí uno nuevo y sacá este de la página.</p>
+  <MediaForm action={`/api/admin/media/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" cancelHref="/admin/galeria" />
 </AdminLayout>

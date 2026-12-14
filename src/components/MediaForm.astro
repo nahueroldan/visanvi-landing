@@ -9,7 +9,7 @@ import { GALLERY_CATEGORIES } from '../lib/schemas';
 interface Props { token?: string; action: string; values: MediaValues; errors: Record<string, string>; submit: string; cancelHref: string; create?: boolean }
 const { token, action, values, errors, submit, cancelHref, create = false } = Astro.props;
 const labels: Record<EditField, string> = {
-  caption: 'Título (opcional)', alt_es: 'Descripción de la imagen (obligatoria)', category: 'Categoría', sort_order: 'Orden', status: 'Estado',
+  caption: 'Título (si querés)', alt_es: 'Contá qué se ve en la foto', category: '¿De qué es?', sort_order: 'Lugar en la lista', status: '¿Mostrar en la página?',
 };
 // Los errores del archivo (subida, tipo, tamaño, dimensiones) se muestran juntos
 const fileError = errors.file ?? errors.src ?? errors.thumb_src ?? errors.poster ?? errors.width ?? errors.height ?? errors.type;
@@ -27,7 +27,8 @@ const a11y = (f: EditField, hint = false) => ({
   {token && <input type="hidden" name="form_token" value={token} />}
   {total > 0 && (
     <div class="adm-summary" role="alert" tabindex="-1" autofocus>
-      <h2>Revisá {total === 1 ? 'este campo' : 'estos campos'}</h2>
+      <h2>Revisá {total === 1 ? 'este dato' : 'estos datos'}</h2>
+      <p>No pasa nada, no se perdió nada de lo que escribiste.</p>
       <ul>
         {fileError && <li><a href="#f-file">{fileError}</a></li>}
         {failed.map((f) => <li><a href={`#f-${f}`}>{errors[f]}</a></li>)}
@@ -38,14 +39,14 @@ const a11y = (f: EditField, hint = false) => ({
     <div class="adm-field adm-filebox">
       <label for="f-file">Foto o video</label>
       {uploaded ? (
-        <p class="adm-hint" id="h-file">Ya subiste el archivo: completá los datos y guardá. Si querés cambiarlo, elegí otro.</p>
+        <p class="adm-hint" id="h-file">Ya elegiste el archivo: completá los datos y guardá. Si querés cambiarlo, elegí otro.</p>
       ) : (
-        <p class="adm-hint" id="h-file">Fotos JPG, PNG o WebP (se achican a 1600 px y se les quitan los datos de ubicación). Videos mp4 o webm de hasta 30 MB y 45 segundos.</p>
+        <p class="adm-hint" id="h-file">Elegí una foto o un video de tu celular. Las fotos se achican solas y se les quita el lugar donde se sacaron. Los videos pueden durar hasta 45 segundos.</p>
       )}
       <input type="file" id="f-file" accept={ACCEPT} required={!uploaded} aria-describedby={fileError ? 'h-file e-file' : 'h-file'} aria-invalid={fileError ? 'true' : undefined} data-file />
       <p class="adm-error" id="e-file" role="alert" data-file-error hidden={!fileError}>{fileError ?? ''}</p>
       <div class="adm-preview" data-preview>
-        {uploaded && (values.type === 'video' ? <img src={values.poster} alt="Portada del video subido" width="160" height="200" /> : <img src={values.thumb_src || values.src} alt="Foto subida" width="160" height="200" />)}
+        {uploaded && (values.type === 'video' ? <img src={values.poster} alt="Portada del video elegido" width="160" height="200" /> : <img src={values.thumb_src || values.src} alt="Foto elegida" width="160" height="200" />)}
       </div>
       <p class="adm-hint" role="status" data-status></p>
       <div class="adm-progress" role="progressbar" aria-label="Progreso de la subida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-progress hidden><div data-progress-bar></div></div>
@@ -61,7 +62,7 @@ const a11y = (f: EditField, hint = false) => ({
   <div class="adm-field">
     <label for="f-alt_es">{labels.alt_es}</label>
     <textarea {...a11y('alt_es', true)} required minlength="5" maxlength={MEDIA_LIMITS.alt_es} rows="3">{values.alt_es}</textarea>
-    <p class="adm-hint" id="h-alt_es">Qué se ve, en una frase, para quien no puede verlo (lo leen los lectores de pantalla). Entre 5 y {MEDIA_LIMITS.alt_es} caracteres.</p>
+    <p class="adm-hint" id="h-alt_es">Para que lo lean personas que no ven bien. Ej.: maceta pintada a mano con flores rosas. Entre 5 y {MEDIA_LIMITS.alt_es} letras.</p>
     {errors.alt_es && <p class="adm-error" id="e-alt_es">{errors.alt_es}</p>}
   </div>
   <div class="adm-field">
@@ -80,21 +81,21 @@ const a11y = (f: EditField, hint = false) => ({
     <div class="adm-field">
       <label for="f-sort_order">{labels.sort_order}</label>
       <input type="number" {...a11y('sort_order', true)} value={values.sort_order} min="0" max={SORT_MAX} step="1" inputmode="numeric" />
-      <p class="adm-hint" id="h-sort_order">Los números más chicos van primero en la galería.</p>
+      <p class="adm-hint" id="h-sort_order">Mientras más chico el número, más arriba.</p>
       {errors.sort_order && <p class="adm-error" id="e-sort_order">{errors.sort_order}</p>}
     </div>
   </div>
   <div class="adm-field">
     <label for="f-status">{labels.status}</label>
     <select {...a11y('status', true)} required>
-      <option value="draft" selected={values.status !== 'published'}>Borrador</option>
-      <option value="published" selected={values.status === 'published'}>Publicado</option>
+      <option value="published" selected={values.status === 'published'}>Sí</option>
+      <option value="draft" selected={values.status !== 'published'}>Todavía no</option>
     </select>
     <p class="adm-hint" id="h-status">{WHEN_LIVE_MEDIA}</p>
     {errors.status && <p class="adm-error" id="e-status">{errors.status}</p>}
   </div>
   <div class="adm-actions">
     <button type="submit" class="btn btn-primary" data-submit>{submit}</button>
-    <a href={cancelHref} class="btn btn-ghost">Cancelar</a>
+    <a href={cancelHref} class="btn btn-ghost">Volver sin guardar</a>
   </div>
 </form>

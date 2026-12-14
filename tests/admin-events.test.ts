@@ -177,7 +177,7 @@ describe('páginas', () => {
     for (const n of ['img', 'b', 'svg', 'iframe']) expect(names).not.toContain(n);
   };
 
-  it('el listado escapa título, lugar y papelera; muestra "Restaurar"', async () => {
+  it('el listado escapa título, lugar y lo sacado de la página; muestra "Recuperar"', async () => {
     await t.pg.query(
       `INSERT INTO events (id, type, title, date, start_time, place, description, status, deleted_at) VALUES
        ('a-1','taller',$1,'2026-12-20','10:00',$1,$1,'published',NULL), ('b-2','feria','Borrada','2026-12-21','11:00','Plaza','x','deleted', now())`,
@@ -188,9 +188,9 @@ describe('páginas', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     noInjected(html);
     expect(html).toContain('<h3>&lt;script&gt;alert(1)&lt;/script&gt;&lt;img src=x onerror=alert(2)&gt;</h3>');
-    expect(html).toContain('Evento creado como borrador');
+    expect(html).toContain('Listo, lo guardaste. Todavía no se muestra en la página');
     expect(html).toContain('/api/admin/eventos/b-2/restaurar');
-    expect(html).toContain('Restaurar');
+    expect(html).toContain('Recuperar');
     expect(html).toContain('/api/admin/eventos/a-1/borrar');
   });
 
@@ -245,7 +245,7 @@ describe('textos, mensajes y errores amigables', () => {
     const res = await c.renderToResponse(page, { request: new Request(`http://localhost:4321${path}`), params: o.params, locals: { user } });
     return { res, html: await res.text() };
   };
-  const WHEN = 'Los borradores no aparecen en el sitio. Los cambios a eventos ya publicados salen al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana.';
+  const WHEN = 'Lo que elegís &quot;Todavía no&quot; no se ve en la página. Los cambios en lo que ya se ve salen cuando publicás o, a más tardar, en la actualización automática de las 3 de la mañana.';
 
   it('el formulario dice la verdad sobre cuándo sale un cambio, trae token y se deshabilita al enviar', async () => {
     const a = await render(NewPage as never, '/admin/eventos/nuevo');
@@ -260,26 +260,33 @@ describe('textos, mensajes y errores amigables', () => {
     expect(readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8')).toContain('src="/admin.js"');
   });
 
-  it('mensajes: según el estado al crear, y "guardado" y "estado" avisan que falta publicar, con link al Panel', async () => {
+  it('mensajes: según el estado al crear, y "guardado" y "estado" avisan que falta publicar, con los botones de siguiente paso', async () => {
     const msg = async (k: string) => (await render(IndexPage as never, `/admin/eventos?ok=${k}`)).html;
-    expect(await msg('creado_borrador')).toContain('Los borradores no aparecen en el sitio');
+    const draft = await msg('creado_borrador');
+    expect(draft).toContain('Todavía no se muestra en la página');
+    expect(draft).not.toContain('Terminé, quiero publicar');
+    expect(draft).toContain('Agregar otro taller o feria');
     for (const k of ['creado_publicado', 'guardado', 'estado']) {
       const html = await msg(k);
-      expect(html, k).toContain('Todavía no está en el sitio: publicá los cambios desde el <a href="/admin">Panel</a>.');
+      expect(html, k).toContain('falta publicar.');
+      expect(html, k).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-primary">Terminé, quiero publicar<\/a>/);
+      expect(html, k).toContain('Agregar otro taller o feria');
+      expect(html, k).not.toContain('>Panel<');
     }
     expect(await msg('creado')).not.toContain('adm-note"'); // la clave vieja ya no existe
   });
 
-  it('el listado ofrece "Marcar como publicado" (no "Publicar") y muestra el banner de cambios pendientes', async () => {
+  it('el listado ofrece "Mostrar en la página" y muestra el banner de cambios pendientes', async () => {
     await t.pg.query(`INSERT INTO events (id, type, title, date, start_time, place) VALUES ('d-1','taller','Borrador','2026-12-20','10:00','L')`);
     await t.pg.exec(`UPDATE site_state SET dirty = true`);
     const { html } = await render(IndexPage as never, '/admin/eventos');
-    expect(html).toContain('Marcar como publicado');
+    expect(html).toContain('Mostrar en la página');
     expect(html).not.toMatch(/>Publicar<\/button>/);
-    expect(html).toContain('Hay cambios sin publicar');
+    expect(html).toContain('Hiciste cambios que todavía no se ven');
+    expect(html).toContain('Publicar en la página');
     expect(html).toContain('<form method="post" action="/api/admin/publish" data-once>');
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
-    expect((await render(IndexPage as never, '/admin/eventos')).html).not.toContain('Hay cambios sin publicar');
+    expect((await render(IndexPage as never, '/admin/eventos')).html).not.toContain('Hiciste cambios que todavía no se ven');
   });
 
   it('fecha fuera de rango: el formulario vuelve con el error asociado al campo', async () => {
@@ -288,7 +295,7 @@ describe('textos, mensajes y errores amigables', () => {
     const res = await c.renderToResponse(NewPage as never, { request: new Request('http://localhost:4321/admin/eventos/nuevo', { headers: { cookie: `flash=${jar.sets[0]!.value}` } }), locals: { user } });
     const html = await res.text();
     expect(res.status).toBe(422);
-    expect(html).toContain('Fecha: el año tiene que estar entre 2020 y 2100');
+    expect(html).toContain('Día: el año tiene que estar entre 2020 y 2100');
     expect(html).toContain('aria-describedby="h-date e-date"');
   });
 
@@ -364,7 +371,7 @@ describe('textos, mensajes y errores amigables', () => {
     for (const id of ['del-2', 'nope', 'a/b']) {
       const { res, html } = await render(EditPage as never, '/admin/eventos/x', { params: { id } });
       expect([id, res.status]).toEqual([id, 404]);
-      expect(html).toContain('No encontramos ese evento');
+      expect(html).toContain('No encontramos ese taller o feria');
       expect(html).toContain('href="/admin/eventos"');
       expect(res.headers.get('Cache-Control')).toBe('no-store');
     }
@@ -375,7 +382,7 @@ describe('textos, mensajes y errores amigables', () => {
     const mk = (accept?: string) => remove({ request: new Request(url, { method: 'POST', headers: { origin: ORIGIN, ...(accept ? { accept } : {}) } }), url, params: { id: '..' }, locals: { user }, cookies: fakeJar().jar } as never);
     const html = await mk('text/html');
     expect(html.status).toBe(404);
-    expect(await html.text()).toContain('Volver a eventos');
+    expect(await html.text()).toContain('Volver a Talleres y ferias');
     expect(await (await mk()).json()).toEqual({ error: 'not_found' });
   });
 });
@@ -395,13 +402,15 @@ describe('guard: errores amigables para formularios', () => {
   }
   const HTML = 'text/html,application/xhtml+xml,*/*;q=0.8';
 
-  it('sesión vencida al guardar: página "Tu sesión venció, volvé a entrar" con link al login', async () => {
+  it('sesión vencida al guardar: página "Tu sesión se cerró" con botón para entrar de nuevo', async () => {
     const s = await createSession(t.db, 'ana@example.com', now);
     const later = new Date(now.getTime() + 31 * 24 * 3600 * 1000);
     const r = await run('POST', '/api/admin/eventos', '/api/admin/eventos', { accept: HTML, token: s.token, at: later });
     expect(r.response.status).toBe(401);
     const html = await r.response.text();
-    expect(html).toContain('Tu sesión venció, volvé a entrar');
+    expect(html).toContain('Tu sesión se cerró');
+    expect(html).toContain('Lo que escribiste no se guardó: copialo antes de entrar de nuevo');
+    expect(html).toContain('Entrar de nuevo');
     expect(html).toContain('href="/api/auth/login"');
     expect(r.response.headers.get('Content-Type')).toMatch(/text\/html/);
     expect(r.response.headers.get('Cache-Control')).toBe('no-store');
@@ -415,11 +424,11 @@ describe('guard: errores amigables para formularios', () => {
     expect(await forbidden.response.text()).toContain('href="/admin"');
     const bad = await run('POST', '/api/admin/eventos/x%2f../borrar', '/api/admin/eventos/[id]/borrar', { accept: HTML });
     expect(bad.response.status).toBe(400);
-    expect(await bad.response.text()).toContain('Volver al panel');
+    expect(await bad.response.text()).toContain('Volver al inicio');
     let limited = 0;
     for (let i = 0; i < 62; i++) {
       const r = await run('POST', '/api/admin/eventos', '/api/admin/eventos', { accept: HTML, token: s.token });
-      if (r.response.status === 429) { limited++; expect(r.response.headers.get('Retry-After')).toBeTruthy(); expect(await r.response.text()).toContain('Demasiados intentos'); }
+      if (r.response.status === 429) { limited++; expect(r.response.headers.get('Retry-After')).toBeTruthy(); expect(await r.response.text()).toContain('Fue muy rápido'); }
     }
     expect(limited).toBeGreaterThan(0);
   });

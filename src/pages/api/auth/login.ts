@@ -10,7 +10,7 @@ export const prerender = false;
 export const GET: APIRoute = ({ url, cookies, redirect }) => {
   const cfg = authConfig(serverEnv());
   if (!cfg) {
-    return errorPage(503, 'Panel no configurado', 'El panel de administración todavía no está configurado en este entorno.', { href: '/es/', label: 'Volver al sitio' });
+    return errorPage(503, 'El panel todavía no está listo', 'Falta terminar una configuración. Avisale a quien te armó la página.', { href: '/es/', label: '← Volver a la página' });
   }
   const state = generateState();
   const verifier = generateCodeVerifier();

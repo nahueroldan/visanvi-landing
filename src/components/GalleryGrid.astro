@@ -2,7 +2,7 @@
 import { Icon } from 'astro-icon/components';
 import type { GalleryItemData, SiteData } from '../lib/schemas';
 
-interface Props { items: GalleryItemData[]; site: SiteData; /** Vista previa: ids de ítems en borrador (llevan la etiqueta Borrador) */ draftIds?: string[]; /** Vista previa: sin atributos style (la CSP del panel no los admite) */ preview?: boolean }
+interface Props { items: GalleryItemData[]; site: SiteData; /** Vista previa: ids de ítems en borrador (llevan la etiqueta "Todavía no se ve") */ draftIds?: string[]; /** Vista previa: sin atributos style (la CSP del panel no los admite) */ preview?: boolean }
 const { items, site: c, draftIds = [], preview = false } = Astro.props;
 const g = c.gallery;
 // Solo se muestran las categorías que tienen ítems
@@ -36,7 +36,7 @@ const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
           <img src={i.thumb ?? (i.type === 'video' ? i.poster : i.src)} alt={i.alt} width={i.width ?? 400} height={i.height ?? 500} loading="lazy" decoding="async" />
           {i.type === 'video' && <span class="tile-play" aria-hidden="true"><span><Icon name="ph:play-fill" /></span></span>}
           {i.mock && <span class="chip chip-mock tile-tag" aria-hidden="true">{g.mockBadge}</span>}
-          {draftIds.includes(i.id) && <span class="chip pv-draft tile-tag" aria-hidden="true">Borrador</span>}
+          {draftIds.includes(i.id) && <span class="chip pv-draft tile-tag" aria-hidden="true">Todavía no se ve</span>}
         </button>
       </li>
     ))}

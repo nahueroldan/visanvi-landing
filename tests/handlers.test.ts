@@ -66,11 +66,11 @@ describe('GET /api/auth/login', () => {
     expect(c.jar.sets[0]).toMatchObject({ name: '__Host-oauth', options: { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 600 } });
     expect(c.jar.sets[0]!.value).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43,}$/);
   });
-  it('sin configuración: 503 "Panel no configurado"', async () => {
+  it('sin configuración: 503 "El panel todavía no está listo"', async () => {
     vi.stubEnv('GOOGLE_CLIENT_ID', '');
     const res = await login(ctx('/api/auth/login').api);
     expect(res.status).toBe(503);
-    expect(await res.text()).toContain('Panel no configurado');
+    expect(await res.text()).toContain('El panel todavía no está listo');
   });
   it('en producción sin RATE_LIMIT_SECRET: 503', async () => {
     vi.stubEnv('RATE_LIMIT_SECRET', '');

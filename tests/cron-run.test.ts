@@ -31,21 +31,21 @@ describe('resumen de la última corrida', () => {
 
   it('todo bien y nada para borrar: sin errores ni lista', () => {
     const s = summarizeCronRun(run({}), new Date('2026-12-13T08:00:00Z'));
-    expect(s).toEqual({ when: '13/12/2026 03:00', purged: [], problems: [], notes: ['El sitio se reconstruyó.'] });
+    expect(s).toEqual({ when: '13/12/2026 03:00', purged: [], problems: [], notes: ['La página se actualizó.'] });
   });
 
   it('cuenta lo que purgó, con singular y plural', () => {
     const s = summarizeCronRun(run({ events: 1, media: 2, sessions: 3, orphan_blobs: 1, audit_log: 4 }), at);
     expect(s.purged).toEqual([
-      '1 evento de la papelera (más de 30 días)', '2 fotos o videos de la papelera (más de 30 días)', '1 archivo suelto sin usar',
-      '3 sesiones vencidas', '4 registros de auditoría de más de un año',
+      '1 taller o feria sacado de la página hace más de 30 días', '2 fotos o videos sacados de la página hace más de 30 días', '1 archivo suelto sin usar',
+      '3 sesiones vencidas', '4 registros de actividad de más de un año',
     ]);
   });
 
   it('errores: purga caída, archivos que no se borraron, huérfanos frenados y deploy fallido', () => {
     expect(summarizeCronRun(run(null, 'hook_failed'), at).problems).toEqual([
-      'La limpieza falló y no se borró nada. Avisale al desarrollador.',
-      'No se pudo reconstruir el sitio: falló el aviso de publicación a Vercel.',
+      'La limpieza falló y no se borró nada. Avisale a quien te armó la página.',
+      'La página no se pudo actualizar: falló el aviso de publicación.',
     ]);
     const s = summarizeCronRun(run({ blob_errors: 2 }, 'not_configured'), at);
     expect(s.problems).toHaveLength(2);
@@ -54,7 +54,7 @@ describe('resumen de la última corrida', () => {
     const g = summarizeCronRun(run({ orphans_skipped: 'too_many' }), at);
     expect(g.problems).toEqual([]);
     expect(g.notes.join(' ')).toMatch(/más de la mitad/);
-    expect(summarizeCronRun(run({ orphans_skipped: 'empty_media' }), at)).toMatchObject({ problems: [], notes: [expect.stringMatching(/galería está vacía/), 'El sitio se reconstruyó.'] });
+    expect(summarizeCronRun(run({ orphans_skipped: 'empty_media' }), at)).toMatchObject({ problems: [], notes: [expect.stringMatching(/no hay fotos ni videos cargados/), 'La página se actualizó.'] });
   });
 
   it('avisa si la última corrida es de hace más de 36 horas', () => {

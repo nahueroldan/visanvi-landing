@@ -42,8 +42,8 @@ describe('decisión de tipo', () => {
     }
   });
   it('rechaza HEIC, mov, gif, svg, pdf y desconocidos con un mensaje claro', () => {
-    expect(classifyFile(f('a.heic', 'image/heic'))).toMatchObject({ ok: false, message: expect.stringContaining('HEIC') });
-    expect(classifyFile(f('a.mov', 'video/quicktime'))).toMatchObject({ ok: false, message: expect.stringContaining('mp4') });
+    expect(classifyFile(f('a.heic', 'image/heic'))).toMatchObject({ ok: false, message: expect.stringContaining('Más compatible') });
+    expect(classifyFile(f('a.mov', 'video/quicktime'))).toMatchObject({ ok: false, message: expect.stringContaining('Más compatible') });
     for (const t of ['image/gif', 'image/svg+xml', 'application/pdf', 'application/x-msdownload', '']) {
       expect([t, classifyFile(f('a', t)).ok]).toEqual([t, false]);
     }
@@ -56,13 +56,13 @@ describe('decisión de tipo', () => {
 describe('límites del video', () => {
   it('30 MB como máximo', () => {
     expect(checkVideoSize(30 * 1024 * 1024)).toBeNull();
-    expect(checkVideoSize(30 * 1024 * 1024 + 1)).toContain('pesa más de 30 MB');
+    expect(checkVideoSize(30 * 1024 * 1024 + 1)).toContain('muy pesado');
   });
   it('45 segundos como máximo; duración ilegible = no se pudo leer', () => {
     expect(checkVideoDuration(45)).toBeNull();
     expect(checkVideoDuration(45.5)).toContain('dura más de 45 segundos');
     for (const d of [0, NaN, Infinity, -3]) expect(checkVideoDuration(d)).toBe(VIDEO_UNREADABLE);
-    expect(VIDEO_UNREADABLE).toBe('No pudimos leer este video: probá exportarlo como mp4.');
+    expect(VIDEO_UNREADABLE).toBe('No pudimos leer este video. Probá con otro.');
   });
 });
 
@@ -146,7 +146,7 @@ describe('progreso, errores de subida y .mov', () => {
     expect(uploadErrorMessage(null)).toBe(UPLOAD_FAILED);
     expect(uploadErrorMessage(500)).toBe(UPLOAD_FAILED);
     expect(uploadErrorMessage(401)).toContain('sesión');
-    expect(uploadErrorMessage(422)).toContain('no aceptó');
+    expect(uploadErrorMessage(422)).toContain('No pudimos aceptar');
   });
   it('trackTokenStatus anota el estado del pedido de token, lo adjunta al error y siempre restaura fetch', async () => {
     const real = vi.fn(async () => new Response('{}', { status: 429 }));
@@ -163,13 +163,13 @@ describe('progreso, errores de subida y .mov', () => {
     const net = await trackTokenStatus(target, '/x', async () => { throw new Error('red'); }).catch((e) => e);
     expect(net.status).toBeNull();
   });
-  it('el .mov explica cómo conseguir un mp4 en el iPhone', () => {
+  it('el .mov explica cómo grabarlo compatible en el iPhone, sin nombrar formatos', () => {
     for (const f of [{ name: 'IMG_1.MOV', type: '', size: 5 }, { name: 'a', type: 'video/quicktime', size: 5 }]) {
       const c = classifyFile(f);
       expect(c).toEqual({ ok: false, message: MOV_MESSAGE });
     }
     expect(MOV_MESSAGE).toContain('Ajustes > Cámara > Formatos');
     expect(MOV_MESSAGE).toContain('Más compatible');
-    expect(MOV_MESSAGE).toContain('mp4');
+    expect(MOV_MESSAGE).not.toMatch(/mp4|mov/i);
   });
 });

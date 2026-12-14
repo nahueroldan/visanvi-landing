@@ -17,7 +17,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 const id = parseEventId(Astro.params.id);
 const db = id ? await getDb('rw', serverEnv()) : null;
 const event = id && db ? await getEvent(db, id) : null;
-if (!id || !event || event.status === 'deleted') return errorPage(404, 'No encontramos ese evento', 'Puede que ya esté en la papelera, que se haya eliminado o que la dirección sea incorrecta.', { href: '/admin/eventos', label: 'Volver a eventos' });
+if (!id || !event || event.status === 'deleted') return errorPage(404, 'No encontramos ese taller o feria', 'Puede que ya lo hayas sacado de la página o que la dirección no sea la correcta. No pasa nada, no se perdió nada.', { href: '/admin/eventos', label: '← Volver a Talleres y ferias' });
 
 const stored: FormValues = {
   title: event.title, type: event.type, date: event.date, start_time: event.start_time, end_time: event.end_time ?? '', place: event.place,
@@ -27,8 +27,7 @@ const flash = takeFlash(Astro.cookies, Astro.url, id);
 if (flash) Astro.response.status = 422;
 const NO_ERRORS = {};
 ---
-<AdminLayout title="Editar evento" current="eventos">
-  <p class="eyebrow">Eventos</p>
-  <h1>Editar evento</h1>
-  <EventForm action={`/api/admin/eventos/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar cambios" cancelHref="/admin/eventos" />
+<AdminLayout title="Cambiar un taller o feria" current="eventos" back="/admin/eventos">
+  <h1>Cambiar un taller o feria</h1>
+  <EventForm action={`/api/admin/eventos/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" cancelHref="/admin/eventos" />
 </AdminLayout>

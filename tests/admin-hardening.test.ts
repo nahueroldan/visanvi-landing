@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('../src/lib/db', () => ({ getDb: async () => h.db }));
 
 import Confirm from '../src/pages/admin/sesiones/cerrar-todas.astro';
-import Index from '../src/pages/admin/index.astro';
+import Ajustes from '../src/pages/admin/ajustes.astro';
 import Gallery from '../src/pages/admin/galeria/index.astro';
 import { readFileSync } from 'node:fs';
 
@@ -30,7 +30,8 @@ describe('cerrar las sesiones de todas', () => {
     expect(html).toMatch(/<form method="post" action="\/api\/admin\/sessions\/revoke-all-global"/);
     expect(html).toContain('Sí, cerrar todas las sesiones');
     expect(html).toContain('href="/admin"');
-    expect(html).toContain('No, volver al panel');
+    expect(html).toContain('No, volver');
+    expect(html.match(/href="\/admin\/ajustes"/g)).toHaveLength(2); // el "← Volver" de arriba y la salida del "No"
     expect(html).toContain('todas las personas');
     expect(html.match(/<script/g)).toHaveLength(1); // solo /admin.js
   });
@@ -42,21 +43,21 @@ describe('cerrar las sesiones de todas', () => {
   });
 
   it('el panel distingue "mis sesiones" de "las de todas" y lleva al cierre global por la confirmación (no por un POST directo)', async () => {
-    const { html } = await render(Index as never, '/admin');
+    const { html } = await render(Ajustes as never, '/admin/ajustes');
     expect(html).toContain('Cerrar todas mis sesiones');
-    expect(html).toContain('no afecta a las demás personas');
+    expect(html).toContain('No afecta a las demás personas');
     expect(html).toMatch(/<a href="\/admin\/sesiones\/cerrar-todas"[^>]*>Cerrar las sesiones de todas<\/a>/);
     expect(html).not.toMatch(/<form[^>]*action="\/api\/admin\/sessions\/revoke-all-global"/);
   });
 });
 
-describe('/admin: limpieza automática', () => {
+describe('/admin/ajustes: limpieza automática', () => {
   it('sin corridas dice que todavía no corrió; con una, muestra fecha, borrados y errores', async () => {
-    expect((await render(Index as never, '/admin')).html).toContain('Todavía no corrió');
+    expect((await render(Ajustes as never, '/admin/ajustes')).html).toContain('Todavía no corrió');
     await recordCronRun(t.db, { purged: { events: 1, media: 0, orphan_blobs: 0, rate_limits: 0, sessions: 2, form_tokens: 0, audit_log: 0, blob_errors: 1 }, purge_ok: true, publish: 'hook_failed' });
-    const { html } = await render(Index as never, '/admin');
+    const { html } = await render(Ajustes as never, '/admin/ajustes');
     expect(html).toContain('Limpieza automática');
-    expect(html).toContain('1 evento de la papelera');
+    expect(html).toContain('1 taller o feria sacado de la página');
     expect(html).toContain('2 sesiones vencidas');
     expect(html).toContain('falló el aviso de publicación');
     expect(html).toContain('role="alert"');
@@ -81,9 +82,9 @@ describe('accesibilidad del panel (render con el Container API y CSS fuente)', (
     expect(html).toMatch(/<h3>Maceta rosa<\/h3>/);
   });
 
-  it('CSS fuente: los links del resumen de errores y del menú declaran min-height de 44 px (objetivo táctil; el tamaño real se midió en un navegador)', () => {
+  it('CSS fuente: los links del resumen de errores y del menú declaran min-height de 56 px (objetivo táctil; el tamaño real se midió en un navegador)', () => {
     const css = readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.adm-summary a \{[^}]*min-height: 44px/);
-    expect(css).toMatch(/\.adm-nav a \{[^}]*min-height: 44px/);
+    expect(css).toMatch(/\.adm-summary a \{[^}]*min-height: 56px/);
+    expect(css).toMatch(/\.adm-nav a \{[^}]*min-height: 56px/);
   });
 });

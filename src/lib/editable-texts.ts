@@ -13,8 +13,8 @@ export interface Section { id: SectionId; title: string; intro: string; /** id d
 export const SECTIONS: readonly Section[] = [
   { id: 'portada', title: 'Portada', intro: 'Lo primero que se ve al entrar al sitio.', anchor: 'hero-title' },
   { id: 'que-hacemos', title: 'Qué hacemos', intro: 'Las cuatro líneas de trabajo.', anchor: 'hacemos' },
-  { id: 'talleres', title: 'Talleres y ferias', intro: 'Los textos de la sección. Las fechas se cargan en Eventos.', anchor: 'talleres' },
-  { id: 'galeria', title: 'Galería', intro: 'Los textos de la sección. Las fotos y videos se cargan en Galería.', anchor: 'galeria' },
+  { id: 'talleres', title: 'Talleres y ferias', intro: 'Los textos de esta parte. Los días y lugares se cargan en Talleres y ferias.', anchor: 'talleres' },
+  { id: 'galeria', title: 'Fotos y videos', intro: 'Los textos de esta parte. Las fotos y videos se cargan en Fotos y videos.', anchor: 'galeria' },
   { id: 'clientes', title: 'Clientes', intro: 'El título y los mensajes de quienes ya compraron.', anchor: 'clientes' },
   { id: 'como-encargar', title: 'Cómo encargar', intro: 'Los tres pasos para hacer un pedido.', anchor: 'encargar' },
   { id: 'preguntas', title: 'Preguntas frecuentes', intro: 'Preguntas y respuestas.', anchor: 'faq' },
@@ -112,10 +112,10 @@ export function validateText(raw: unknown, kind: TextKind, max: number): TextRes
   let v = raw.replace(/\r\n?/g, '\n').trim();
   if (kind === 'line') v = v.replace(/\n+/g, ' ');
   else v = v.replace(/\n{3,}/g, '\n\n');
-  if (v === '') return { ok: false, error: 'No puede quedar vacío. Si querés el texto de siempre, usá "Volver al texto original".' };
-  if ([...v].length > max) return { ok: false, error: `Es demasiado largo: máximo ${max} caracteres (ahora tiene ${[...v].length}).` };
-  if (CONTROL.test(v.replace(EMOJI_ZWJ, ''))) return { ok: false, error: 'Tiene un carácter que no se puede usar. Probá copiarlo como texto sin formato.' };
-  if (HTML_LIKE.test(v)) return { ok: false, error: 'No uses etiquetas ni código (como <b>): escribí solo texto.' };
+  if (v === '') return { ok: false, error: 'No puede quedar vacío. Si querés el texto de siempre, elegí "Dejar el texto de siempre".' };
+  if ([...v].length > max) return { ok: false, error: `Se pasó por ${[...v].length - max} ${[...v].length - max === 1 ? 'letra' : 'letras'}. Sacá un poco y listo.` };
+  if (CONTROL.test(v.replace(EMOJI_ZWJ, ''))) return { ok: false, error: 'Hay un símbolo que no se puede usar. Probá copiar el texto sin formato.' };
+  if (HTML_LIKE.test(v)) return { ok: false, error: 'Escribí solo texto, sin códigos raros (como <b>).' };
   return { ok: true, value: v };
 }
 
@@ -266,7 +266,7 @@ export function effectiveRows(rows: Iterable<TextRow>, mode: Mode): OverlayRow[]
   ];
 }
 
-/** Secciones con textos sin publicar (para marcarlas "Borrador" en la vista previa). */
+/** Secciones con textos sin publicar (para marcarlas "Todavía no se ve" en la vista previa). */
 export function draftSections(rows: Iterable<TextRow>): SectionId[] {
   const out = new Set<SectionId>();
   for (const r of rows) {

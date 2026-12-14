@@ -22,7 +22,7 @@ export const POST: APIRoute = adminPost(async ({ request, db, email, cookies, ur
   const store = createBlobStore(serverEnv());
   if (!store) {
     return wantsHtml(request)
-      ? errorPage(503, 'Subida no configurada', 'Falta conectar el almacenamiento de archivos (BLOB_READ_WRITE_TOKEN). Avisale al desarrollador.', GALLERY_LINK)
+      ? errorPage(503, 'Todavía no se pueden subir fotos', 'Falta terminar una configuración. Avisale a quien te armó la página.', GALLERY_LINK)
       : json(503, { error: 'upload_not_configured' });
   }
   const form = await readForm(request);
@@ -44,7 +44,7 @@ export const POST: APIRoute = adminPost(async ({ request, db, email, cookies, ur
   if (!checked.ok) {
     const e: FileError = checked.error;
     // Una URL con otra forma (mayúsculas, :443, /./) es un alias: se rechaza sin tocar ningún blob.
-    if (e.code === 'non_canonical') return wantsHtml(request) ? errorPage(409, 'Dirección no válida', e.message, GALLERY_LINK) : json(409, { error: 'non_canonical_url', message: e.message });
+    if (e.code === 'non_canonical') return wantsHtml(request) ? errorPage(409, 'No pudimos usar ese archivo', e.message, GALLERY_LINK) : json(409, { error: 'non_canonical_url', message: e.message });
     // Solo se borra el blob si se comprobó que el archivo es inválido; un fallo transitorio (lectura, red) no lo borra
     // y el formulario conserva las URLs para reintentar.
     const invalid = INVALID_FILE_CODES.includes(e.code);

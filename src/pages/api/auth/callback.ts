@@ -14,7 +14,7 @@ export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) =
   const env = serverEnv();
   const cfg = authConfig(env);
   const db = await getDb('rw', env);
-  if (!cfg || !db) return errorPage(503, 'Panel no configurado', 'El panel de administración todavía no está configurado en este entorno.', { href: '/es/', label: 'Volver al sitio' });
+  if (!cfg || !db) return errorPage(503, 'El panel todavía no está listo', 'Falta terminar una configuración. Avisale a quien te armó la página.', { href: '/es/', label: '← Volver a la página' });
 
   const cookieName = oauthCookieName(url);
   const oauthCookie = cookies.get(cookieName)?.value;
@@ -38,11 +38,11 @@ export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) =
   }
   // Mensajes genéricos: no se distingue entre email fuera de la lista, sin verificar o token inválido.
   if (result.status === 429) {
-    const res = errorPage(429, 'Demasiados intentos', 'Esperá un minuto y probá de nuevo.', retry);
+    const res = errorPage(429, 'Fue muy rápido', 'Esperá un minuto y probá de nuevo. No pasa nada.', retry);
     res.headers.set('Retry-After', String(result.retryAfterSeconds ?? 60));
     return res;
   }
-  if (result.status === 400) return errorPage(400, 'No pudimos iniciar sesión', 'El pedido de acceso no es válido o venció.', retry);
-  if (result.status === 503) return errorPage(503, 'Panel no configurado', 'El panel de administración todavía no está configurado en este entorno.');
-  return errorPage(403, 'Sin acceso', 'Esta cuenta no tiene acceso al panel.', { href: '/es/', label: 'Volver al sitio' });
+  if (result.status === 400) return errorPage(400, 'No pudimos entrar', 'El pedido de acceso venció. No pasa nada: probá de nuevo.', retry);
+  if (result.status === 503) return errorPage(503, 'El panel todavía no está listo', 'Falta terminar una configuración. Avisale a quien te armó la página.');
+  return errorPage(403, 'Esta cuenta no tiene acceso', 'Esta cuenta de Google no puede entrar al panel. Probá con otra cuenta.', { href: '/es/', label: '← Volver a la página' });
 };

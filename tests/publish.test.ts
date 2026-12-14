@@ -199,29 +199,29 @@ describe('banner del panel', () => {
     return c.renderToString(AdminIndex as never, { request: new Request(`http://localhost:4321/admin${query}`), locals: { user: { email: 'ana@example.com', tokenHash: 'h' } } });
   };
 
-  it('con cambios pendientes muestra el aviso y el botón (formulario POST)', async () => {
+  it('con cambios pendientes muestra la tarjeta destacada con UN botón "Revisar y publicar" que lleva a ver cómo queda', async () => {
     const html = await render();
-    expect(html).toContain('Hay cambios sin publicar');
-    expect(html).toContain('<form method="post" action="/api/admin/publish" data-once>');
-    expect(html).toContain('Publicar cambios');
-    expect(html).toContain('a más tardar, en la actualización automática de las 3 de la mañana');
-    expect(html).toContain('Los borradores nunca aparecen');
+    expect(html).toContain('Hiciste cambios que todavía NO se ven en la página');
+    expect(html).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-primary">Revisar y publicar<\/a>/);
+    expect(html.match(/Revisar y publicar/g)).toHaveLength(1);
+    expect(html).not.toContain('action="/api/admin/publish"'); // la pantalla de publicar es la de ver cómo queda
     expect(html).toContain('Todavía no se publicó desde el panel');
   });
 
-  it('sin cambios: "Todo está publicado", último publicado en hora de Argentina y sin botón', async () => {
+  it('sin cambios: "Todo está al día", último publicado en hora de Argentina y sin botón de publicar', async () => {
     await setState(`dirty = false, last_publish_at = '2026-12-13 15:30:00+00'`);
     const html = await render();
-    expect(html).toContain('Todo está publicado');
-    expect(html).not.toContain('Publicar cambios');
-    expect(html).toContain('Último publicado: 13/12/2026 12:30');
+    expect(html).toContain('Todo está al día. Lo que ves en la página es lo último que guardaste.');
+    expect(html).not.toContain('Revisar y publicar');
+    expect(html).not.toContain('Hiciste cambios');
+    expect(html).toContain('Última vez que se publicó: 13/12/2026 12:30');
   });
 
   it('muestra el resultado solo para claves conocidas', async () => {
     {
       const ok = await render('?p=ok');
-      expect(ok).toContain('Listo: el sitio se actualiza en unos minutos');
-      expect(ok).toContain('avisale al desarrollador');
+      expect(ok).toContain('Listo: la página se está actualizando');
+      expect(ok).toContain('avisanos por WhatsApp');
       expect(ok).not.toContain('2 minutos');
     }
     expect(await render('?p=fallo')).toContain('role="alert"');

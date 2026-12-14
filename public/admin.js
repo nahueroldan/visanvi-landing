@@ -7,11 +7,15 @@ document.querySelectorAll('form[data-once]').forEach(function (form) {
   });
 });
 
-// Contador de caracteres en vivo (sin JS el formulario muestra el largo al cargar y el navegador respeta maxlength).
+// Contador de letras en vivo (sin JS el formulario muestra el texto al cargar y el navegador respeta maxlength).
 document.querySelectorAll('[data-count]').forEach(function (field) {
   var out = field.closest('form').querySelector('[data-counter]');
   if (!out) return;
   var max = field.getAttribute('maxlength');
-  function update() { out.textContent = Array.from(field.value).length + ' de ' + max + ' caracteres.'; }
+  function letras(n) { return n + (n === 1 ? ' letra' : ' letras'); }
+  function update() {
+    var left = Number(max) - Array.from(field.value).length;
+    out.textContent = left < 0 ? 'Se pasó por ' + letras(-left) + '. Sacá un poco y listo.' : left === 0 ? 'Llegaste al máximo de letras.' : 'Te quedan ' + letras(left) + '.';
+  }
   field.addEventListener('input', update);
 });

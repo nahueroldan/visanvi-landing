@@ -182,7 +182,7 @@ describe('POST /api/admin/media (registro)', () => {
       expect([src, j.res.status]).toEqual([src, 409]);
       const h = await call(create, '/api/admin/media', { form: imageForm({ src }), accept: 'text/html' });
       expect([src, h.res.status]).toEqual([src, 409]);
-      expect(await h.res.text()).toContain('Volver a la galería');
+      expect(await h.res.text()).toContain('Volver a Fotos y videos');
     }
     expect(fs.calls.del).toEqual([]);
     expect(fs.has('media/img/a1.webp')).toBe(true);
@@ -217,8 +217,9 @@ describe('POST /api/admin/media (registro)', () => {
     expect(page.res.status).toBe(503);
     expect(page.res.headers.get('Content-Type')).toContain('text/html');
     const html = await page.res.text();
-    expect(html).toContain('Subida no configurada');
-    expect(html).toContain('Volver a la galería');
+    expect(html).toContain('Todavía no se pueden subir fotos');
+    expect(html).toContain('Avisale a quien te armó la página');
+    expect(html).toContain('Volver a Fotos y videos');
     expect(await rows()).toEqual([]);
   });
 });
@@ -349,22 +350,23 @@ describe('páginas de la galería', () => {
     await call(create, '/api/admin/media', { form: imageForm({ alt_es: 'Maceta "x" onerror=alert(1) con flores' }) });
     const { res, html } = await render(IndexPage, '/admin/galeria');
     expect(res.status).toBe(200);
-    expect(html).toContain('Hay cambios sin publicar');
+    expect(html).toContain('Hiciste cambios que todavía no se ven');
     expect(html).toContain(blobUrl('media/thumb/a1.webp'));
     expect(html).toContain('alt="Maceta &quot;x&quot; onerror=alert(1) con flores"');
     expect(html).not.toMatch(/<img[^>]*" onerror=/);
-    expect(html).toContain('Subir foto o video');
-    expect(html).toContain('href="/admin/galeria"');
+    expect(html).toContain('Subir una foto o video');
+    expect(html).toContain('href="/admin/galeria/nueva"');
   });
 
-  it('sin BLOB_READ_WRITE_TOKEN muestra "Subida no configurada" y no rompe', async () => {
+  it('sin BLOB_READ_WRITE_TOKEN avisa que todavía no se puede subir, sin nombrar la configuración, y no rompe', async () => {
     vi.stubEnv('BLOB_READ_WRITE_TOKEN', '');
     const list = await render(IndexPage, '/admin/galeria');
     expect(list.res.status).toBe(200);
-    expect(list.html).toContain('Subida no configurada');
-    expect(list.html).not.toContain('Subir foto o video</a>');
+    expect(list.html).toContain('Todavía no se pueden subir fotos');
+    expect(list.html).not.toContain('BLOB_READ_WRITE_TOKEN');
+    expect(list.html).not.toContain('Subir una foto o video</a>');
     const n = await render(NewPage, '/admin/galeria/nueva');
-    expect(n.html).toContain('Subida no configurada');
+    expect(n.html).toContain('Todavía no se pueden subir fotos');
     expect(n.html).not.toContain('data-media-form');
   });
 
@@ -387,7 +389,7 @@ describe('páginas de la galería', () => {
     for (const bad of ['no-existe', '..', 'A%2fb']) {
       const r = await render(EditPage, `/admin/galeria/x`, { params: { id: bad } });
       expect([bad, r.res.status]).toEqual([bad, 404]);
-      expect(r.html).toContain('Volver a la galería');
+      expect(r.html).toContain('Volver a Fotos y videos');
     }
     await call(remove, '/x', { params: { id }, form: null });
     expect((await render(EditPage, `/admin/galeria/${id}`, { params: { id } })).res.status).toBe(404);

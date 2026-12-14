@@ -51,11 +51,12 @@ describe('/admin/vista-previa: contenido', () => {
       const { res, html } = await render();
       expect(res.status).toBe(503);
       expect(res.headers.get('Cache-Control')).toBe('no-store');
-      expect(html).toContain('El panel no está configurado');
+      expect(html).toContain('El panel todavía no está listo');
+      expect(html).toContain('Avisale a quien te armó la página');
     } finally { h.db = t.db; }
   });
 
-  it('muestra los textos en BORRADOR con la etiqueta de la sección y el banner con volver y publicar', async () => {
+  it('muestra los textos que todavía no se ven con la etiqueta de la sección y el banner con volver y publicar', async () => {
     await saveText(t.db, A, 'what.heading', 'Hecho con mucho amor');
     await t.pg.exec(`UPDATE site_state SET dirty = true`);
     const { res, html } = await render();
@@ -64,17 +65,18 @@ describe('/admin/vista-previa: contenido', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
     expect(html).toContain('Hecho con mucho amor');
     expect(html).not.toContain('Todo hecho con cariño');
-    expect(html).toContain('Borrador: hay textos sin publicar en esta sección');
-    expect(html).toContain('Estás viendo una vista previa, esto todavía no está en el sitio');
-    expect(html).toMatch(/<a href="\/admin"[^>]*>Volver al panel<\/a>/);
-    expect(html).toMatch(/<form method="post" action="\/api\/admin\/publish"[^>]*>\s*<button type="submit"[^>]*>Publicar cambios<\/button>/);
+    expect(html).toContain('Hay textos que todavía no se ven en la página en esta parte');
+    expect(html).toContain('Estás viendo cómo queda. Todavía no se ve en la página.');
+    expect(html).toMatch(/<a href="\/admin"[^>]*>← Volver<\/a>/);
+    expect(html).toMatch(/<form method="post" action="\/api\/admin\/publish"[^>]*>\s*<button type="submit"[^>]*>Publicar en la página<\/button>/);
+    expect(html).toContain('Así lo ven tus clientas.');
   });
 
-  it('sin cambios pendientes no ofrece publicar y no marca nada como borrador', async () => {
+  it('sin cambios pendientes no ofrece publicar y no marca nada como pendiente', async () => {
     const { html } = await render();
-    expect(html).toContain('No hay cambios para publicar');
+    expect(html).toContain('No hay nada para publicar');
     expect(html).not.toContain('action="/api/admin/publish"');
-    expect(html).not.toContain('Borrador');
+    expect(html).not.toContain('Todavía no se ve');
   });
 
   it('lo no tocado vuelve al original: un reset pendiente se ve como original', async () => {
@@ -129,7 +131,7 @@ describe('/admin/vista-previa: contenido', () => {
     expect(html).toContain('Me encantó mi maceta');
     expect(html).not.toContain(es.clients.items[0]!.quote);
     expect(html).toContain(es.clients.items[1]!.quote); // ejemplo visible fuera de producción
-    expect(html).toContain('Borrador: hay textos sin publicar en esta sección');
+    expect(html).toContain('Hay textos que todavía no se ven en la página en esta parte');
     vi.stubEnv('VERCEL_ENV', 'production');
     html = (await render()).html;
     expect(html).toContain('Me encantó mi maceta');
@@ -177,7 +179,7 @@ describe('/admin/vista-previa: respeta la CSP del panel', () => {
     expect(html).toContain('application/ld+json');
     expect(html).toContain('style="--i:0"');
     expect(html).toContain('<link rel="canonical"');
-    for (const s of ['pv-', 'data-i=', 'Borrador', 'admin-preview', 'noindex']) expect(html, s).not.toContain(s);
+    for (const s of ['pv-', 'data-i=', 'Todavía no se ve', 'admin-preview', 'noindex']) expect(html, s).not.toContain(s);
   });
 });
 

@@ -18,6 +18,7 @@ Se cargan en Vercel (Project → Settings → Environment Variables) y, para tra
 | `DATABASE_URL` | Conexión de lectura y escritura a Neon (la usa el panel y `db:migrate`) | Neon → tu proyecto → Connect → conexión con rol de escritura | Sí |
 | `DATABASE_URL_RO` | Conexión de solo lectura (la usa el build para leer lo publicado) | Neon → rol `visanvi_ro` (ver abajo) | Sí en producción: sin ella el build falla a propósito |
 | `ADMIN_EMAILS` | Correos de las administradoras, separados por coma | Los correos de Google de cada una | Sí: vacía, nadie entra |
+| `ADMIN_HELP_WHATSAPP` | Número de WhatsApp al que escriben las usuarias del panel cuando necesitan ayuda. Solo dígitos, con código de país (por ejemplo `5491100000000`) | El número de quien mantiene el sitio | No: sin ella el panel muestra "Si necesitás ayuda, avisale a quien te armó la página." en lugar del botón |
 | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Credenciales del inicio de sesión con Google | Google Cloud Console → APIs y servicios → Credenciales → ID de cliente OAuth (aplicación web) | Sí |
 | `RATE_LIMIT_SECRET` | Secreto para contar intentos por IP sin guardar la IP | Lo generás: `openssl rand -hex 32` | Sí en producción: sin él el login responde 503 |
 | `DEPLOY_HOOK_URL` | Dirección que dispara un deploy (botón Publicar y cron) | Vercel → Settings → Git → Deploy Hooks (rama `main`) | Sí, para publicar |
@@ -48,7 +49,7 @@ El orden importa: primero hay que impedir que se pueda volver a entrar, y recié
 
 1. **Asegurar la cuenta de Google** de esa persona, desde otro dispositivo: myaccount.google.com → Seguridad → Tus dispositivos → cerrar sesión en el equipo perdido, y cambiar la contraseña. Sin esto, quien tenga el celular puede volver a entrar al panel con su sesión de Google.
    Si no se puede asegurar la cuenta (o la persona ya no debe tener acceso): quitá su correo de `ADMIN_EMAILS` y **redesplegá**. Ese deploy es el corte.
-2. Entrá al panel desde otro dispositivo y apretá **Cerrar las sesiones de todas** (en `/admin`, sección Sesiones). Confirmá. Se cierran las sesiones de todas las personas; cada una vuelve a entrar con Google. No se borra ningún dato.
+2. Entrá al panel desde otro dispositivo y apretá **Cerrar las sesiones de todas** (en `/admin/ajustes`, "Más opciones", sección Sesiones). Confirmá. Se cierran las sesiones de todas las personas; cada una vuelve a entrar con Google. No se borra ningún dato.
 3. Si nadie puede entrar al panel: en Neon → SQL Editor, ejecutá `DELETE FROM sessions;`. Es instantáneo.
 4. Revisá qué se hizo: `SELECT at, actor, action, entity, entity_id FROM audit_log ORDER BY at DESC LIMIT 50;`. Si ves algo raro, restaurá desde la papelera o la base (secciones 5 y 6).
 
@@ -69,7 +70,7 @@ Siempre: cambiar el valor en Vercel y **redesplegar**. Si se filtró algo, adem�
 
 ## 5. Restaurar un evento o una foto borrada
 
-- **Hasta 30 días después de borrarlo:** `/admin/eventos` o `/admin/galeria` → Papelera → **Restaurar**. Vuelve como borrador: revisalo, marcá como publicado y apretá Publicar cambios.
+- **Hasta 30 días después de borrarlo:** `/admin/eventos` (Talleres y ferias) o `/admin/galeria` (Fotos y videos) → "Lo que sacaste de la página" → **Recuperar**. Vuelve como "Todavía no se muestra": revisalo, marcá como publicado y apretá Publicar cambios.
 - **Pasados los 30 días:** la fila y los archivos se borran para siempre en la limpieza de las 3 de la mañana. Los archivos de Blob no tienen papelera. Un evento o los datos de una foto se pueden recuperar desde la base (sección 6); la foto en sí, no: hay que volver a subirla.
 
 ### Borrar algo de inmediato (pedido de privacidad)
@@ -132,7 +133,7 @@ Sirve si se borró o se estropeó información. Neon guarda un historial que per
 
 Todos los días a las 3 de la mañana corre `/api/cron/daily`: reconstruye el sitio (así los eventos vencidos pasan a pasados) y borra lo que ya no sirve: eventos y fotos con más de 30 días en la papelera (con sus archivos), archivos sueltos de más de 7 días (con guardas: no corre con la galería vacía, no borra si serían más de la mitad del store, máximo 100 por día), sesiones vencidas, contadores de intentos, códigos de formulario y auditoría de más de un año.
 
-El resultado de la última corrida se ve en `/admin`, sección **Limpieza automática**: fecha, qué se borró y errores. Si dice que no corre hace más de un día, mirá Vercel → Settings → Cron Jobs y los logs de `/api/cron/daily`.
+El resultado de la última corrida se ve en `/admin/ajustes` ("Más opciones", al final del Inicio), sección **Limpieza automática**: fecha, qué se borró y errores. Si dice que no corre hace más de un día, mirá Vercel → Settings → Cron Jobs y los logs de `/api/cron/daily`.
 
 Para correrla a mano: `curl -H "Authorization: Bearer $CRON_SECRET" https://<dominio>/api/cron/daily` (respeta el límite de 2 minutos entre publicaciones).
 
@@ -174,3 +175,10 @@ Antes de dar el sitio por publicado:
 - [ ] **Cabeceras** (sección 10) y consola del navegador sin violaciones de CSP en cada página del panel, con sesión iniciada.
 - [ ] Probar una subida real de foto y de video en producción: la CSP y el store solo se pueden comprobar ahí.
 - [ ] **Privacidad:** leer la política (`/es/privacidad`) y confirmar que dice lo que de verdad pasa.
+
+## 9. Ayuda y vocabulario del panel (para quien lo mantiene)
+
+- **Botón de ayuda:** cada pantalla del panel termina con "¿Necesitás ayuda? Escribinos por WhatsApp", que abre `wa.me` con el número de `ADMIN_HELP_WHATSAPP` y el mensaje "Hola, necesito ayuda con el panel. Estoy en: <pantalla>". Sin la variable muestra "Si necesitás ayuda, avisale a quien te armó la página.". Cambiar el número: editar la variable en Vercel y redesplegar.
+- **Nombres que ven las usuarias:** Inicio, Cambiar un texto, Fotos y videos, Talleres y ferias, Ver cómo queda, Publicar en la página, "Sacar de la página" (se recupera durante 30 días). En el código y en esta guía siguen los nombres internos (borrador, papelera, estado).
+- **Qué no sale en pantalla:** un test (`tests/admin-ux.test.ts`) falla si el panel muestra palabras técnicas (borrador, estado, papelera, caracteres, token, Vercel, deploy, base de datos, mp4, webm, px, slug, rev). Los mensajes de configuración faltante dicen "Avisale a quien te armó la página".
+- **Pantalla "Más opciones" (`/admin/ajustes`):** limpieza automática y cierre de sesiones. Está al final del Inicio, junto a "Cerrar sesión".
