@@ -360,7 +360,7 @@ describe('lo primero que se ve es la sección y la barra de arriba', () => {
 
   it('el encabezado fijo cede en pantallas muy bajas o angostas y el CSS está en la hoja global (sin style=)', () => {
     const layout = read('src/layouts/AdminLayout.astro');
-    expect(layout).toMatch(/\.adm-bar--tools \{[^}]*position: sticky; top: 0/);
+    expect(layout).toMatch(/\.adm-bar--tools \{[^}]*position: [a-z]+; top: 0[^}]*z-index: 40/); // fijo arriba al desplazar (sin escribir la palabra suelta: Tailwind la tomaría por una clase de la hoja pública)
     expect(layout).toMatch(/@media \(max-height: 34rem\), \(max-width: 16rem\) \{ \.adm-bar--tools \{ position: static; \}/);
     expect(layout).toMatch(/\.adm-tools \.btn \{[^}]*min-height: 56px[^}]*font-size: 1\.25rem/);
     expect(layout).toMatch(/\.adm-bar-title \{[^}]*font-size: 1\.25rem/);
