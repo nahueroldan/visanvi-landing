@@ -9,7 +9,7 @@ export const SERVER_DIR = '.vercel/output/functions/_render.func/.vercel/output/
 /** Los únicos scripts que Astro puede dejar inline son los del sitio público. */
 const PUBLIC_INLINE_SCRIPT = /(^|[\\/])src[\\/](components[\\/](Gallery|PublicScripts)\.astro|pages[\\/]es[\\/])/;
 /** Plantillas de la home que también usa la vista previa del panel: sus `style=` solo pueden existir apagados en modo preview. */
-const PREVIEW_SHARED = ['HomePage', 'EventCard', 'GalleryGrid'];
+const PREVIEW_SHARED = ['HomePage', 'EventCard', 'GalleryGrid', 'Leaf', 'ExtLink'];
 const GUARDED_STYLE = /^style=\{(preview \? undefined|sty\()/;
 const isPanelRoute = (route) => /^\/(admin|api)(\/|$)/.test(route);
 
@@ -68,7 +68,7 @@ export function loadPanelBuild(rootDir) {
   ].filter((f) => f.endsWith('.astro') && existsSync(f));
   const sources = Object.fromEntries(panelSources.map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]));
   const previewSources = Object.fromEntries(
-    PREVIEW_SHARED.map((n) => join(rootDir, `src/components/${n}.astro`)).filter((f) => existsSync(f)).map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]),
+    [...PREVIEW_SHARED.map((n) => join(rootDir, `src/components/${n}.astro`)), join(rootDir, 'src/layouts/Layout.astro')].filter((f) => existsSync(f)).map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]),
   );
   return { manifest, chunks, sources, previewSources };
 }

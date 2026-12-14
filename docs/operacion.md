@@ -28,7 +28,7 @@ Se cargan en Vercel (Project → Settings → Environment Variables) y, para tra
 
 Notas:
 
-- **Rol de solo lectura.** En Neon, creá un rol llamado `visanvi_ro` (Neon → Roles y bases). Si lo creás después de aplicar las migraciones, dale permiso a mano en el editor SQL: `GRANT SELECT ON v_public_events, v_public_media TO visanvi_ro;`. El rol solo ve lo publicado.
+- **Rol de solo lectura.** En Neon, creá un rol llamado `visanvi_ro` (Neon → Roles y bases). Si lo creás después de aplicar las migraciones, dale permiso a mano en el editor SQL: `GRANT SELECT ON v_public_events, v_public_media, v_public_texts TO visanvi_ro;`. El rol solo ve lo publicado.
 - **Redirect de Google.** En el cliente OAuth, autorizá `https://<dominio>/api/auth/callback` y, para probar en local, `http://localhost:4321/api/auth/callback`. Pantalla de consentimiento en modo "Externo" o "Interno" según la cuenta; con la app en modo "Prueba", agregá a cada administradora como usuaria de prueba.
 - **Un valor por entorno.** Producción, Preview y Development tienen variables separadas. Usá una base y un store de Blob distintos para Preview y Development: así un experimento no toca los datos reales (ver el checklist de salida).
 
@@ -95,6 +95,9 @@ Una foto o video no se puede recuperar después de esto. Las copias que ya tenga
   - Volver TODOS los textos al original: `UPDATE site_texts SET published = NULL, draft = NULL, has_draft = false;` (mismo paso de publicar).
   - Poner un texto anterior: `UPDATE site_texts SET published = to_jsonb('texto'::text), draft = NULL, has_draft = false WHERE key = '...';`
   - Recuperar un testimonio o pregunta borrado: está en `audit_log` con `action = 'text_item_remove'` (`detail.item`). Se vuelve a cargar desde `/admin/textos` (Agregar).
+- **Si el build dice que el rol de solo lectura no tiene permiso sobre `v_public_texts`** (error 42501): falta el GRANT de la línea de arriba.
+- **Textos y la actualización de las 3:** el cron reconstruye el sitio pero NO publica textos en borrador: esos salen solo con Publicar cambios (el panel sigue mostrando "hay cambios sin publicar" aunque el cron haya corrido).
+- **Título y frase destacada** de la portada van de a par: "volver al original" y "deshacer" actúan sobre los dos, y si por algún motivo quedan incoherentes, Publicar cambios los deja en borrador y avisa en la pantalla de Portada.
 - **Si un texto "no sale":** el build ignora, con un aviso en el log (`[textos] ...`), un valor que no cumple las reglas o que rompe el esquema del sitio, y deja el original. Buscá `[textos]` en el log del build.
 - **Los mensajes de WhatsApp** (`whatsapp.messages`) y todo lo que no figura en `src/lib/editable-texts.ts` no se editan desde el panel.
 
@@ -160,7 +163,7 @@ Antes de dar el sitio por publicado:
 
 - [ ] **Plan de Vercel.** Hobby es solo para uso no comercial. Un negocio necesita el plan Pro. Resolverlo antes de publicar.
 - [ ] **Dominio** agregado en Vercel y apuntado; `SITE_URL` con ese dominio y `SITE_STRICT=1` en Producción.
-- [ ] **Base:** proyecto Neon de producción; `npm run db:migrate` con su `DATABASE_URL` aplicó las migraciones `001`, `002` y `003`; el rol `visanvi_ro` existe y tiene `SELECT` en las vistas.
+- [ ] **Base:** proyecto Neon de producción; `npm run db:migrate` con su `DATABASE_URL` aplicó las migraciones `001` a `004`; el rol `visanvi_ro` existe y tiene `SELECT` en las tres vistas (`v_public_events`, `v_public_media` y `v_public_texts`).
 - [ ] **Variables** de la tabla de arriba cargadas en **Producción**, cada una con su valor real (sin copiar las de pruebas).
 - [ ] **Google OAuth:** redirect `https://<dominio>/api/auth/callback` autorizado; pantalla de consentimiento publicada (o las administradoras como usuarias de prueba).
 - [ ] **Blob:** un store **por entorno** (producción separado de pruebas), público, y su token en la variable.

@@ -8,8 +8,13 @@ import { discardText, editList, loadTexts, resetText, saveText } from '../src/li
 import { fakeJar } from './helpers/http';
 import { createTestDb } from './helpers/pglite';
 
-const h = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock('../src/lib/db', () => ({ getDb: async () => h.db }));
+const h = vi.hoisted(() => ({ db: null as unknown, real: false, connections: 0 }));
+// getDb de mentira salvo cuando `real`: ahí corre el de verdad (con el driver de Neon reemplazado por un contador de conexiones)
+vi.mock('../src/lib/db', async (orig) => {
+  const real = await orig<typeof import('../src/lib/db')>();
+  return { ...real, getDb: async (kind: 'ro' | 'rw', env: Record<string, string | undefined>) => (h.real ? real.getDb(kind, env) : h.db) };
+});
+vi.mock('@neondatabase/serverless', () => ({ neon: () => { h.connections++; throw new Error('se abrió una conexión'); } }));
 
 import { POST as saveEndpoint } from '../src/pages/api/admin/textos/index';
 import { POST as itemsEndpoint } from '../src/pages/api/admin/textos/items';
@@ -91,7 +96,7 @@ describe('textos sueltos: borrador, restablecer, publicar', () => {
     // El cron (sin promoteTexts) reconstruye pero no publica borradores
     expect(await publish(t.db, { hookUrl: HOOK, actor: 'cron', onlyIfDirty: false, fetchImpl: ok() })).toEqual({ status: 'published' });
     expect(await fetchPublishedTexts({ env: {}, db: t.db })).toEqual([]);
-    await t.pg.exec(`UPDATE site_state SET last_publish_at = NULL, dirty = true`);
+    await t.pg.exec(`UPDATE site_state SET last_publish_at = NULL`);
     const f = ok();
     expect(await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: f })).toEqual({ status: 'published' });
     expect(await fetchPublishedTexts({ env: {}, db: t.db })).toEqual([{ key: 'contact.heading', value: 'Charlemos' }]);
@@ -102,11 +107,10 @@ describe('textos sueltos: borrador, restablecer, publicar', () => {
 
   it('un reset publicado deja de superponer el texto (vuelve el original)', async () => {
     await saveText(t.db, A, 'contact.heading', 'Charlemos');
-    await t.pg.exec(`UPDATE site_state SET dirty = true`);
     await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() });
     await resetText(t.db, A, 'contact.heading');
     expect(await fetchPublishedTexts({ env: {}, db: t.db })).toHaveLength(1); // todavía publicado
-    await t.pg.exec(`UPDATE site_state SET dirty = true, last_publish_at = NULL`);
+    await t.pg.exec(`UPDATE site_state SET last_publish_at = NULL`);
     await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() });
     expect(await fetchPublishedTexts({ env: {}, db: t.db })).toEqual([]);
   });
@@ -198,6 +202,146 @@ describe('listas: testimonios y preguntas', () => {
   });
 });
 
+describe('el cron no esconde los textos en borrador', () => {
+  it('después del cron el panel sigue mostrando cambios sin publicar y Publicar cambios los promueve', async () => {
+    const { getSiteState } = await import('../src/lib/publish');
+    await saveText(t.db, A, 'contact.heading', 'Charlemos');
+    expect(await publish(t.db, { hookUrl: HOOK, actor: 'cron', onlyIfDirty: false, fetchImpl: ok() })).toEqual({ status: 'published' });
+    expect((await t.db.query<{ dirty: boolean }>('SELECT dirty FROM site_state'))[0]!.dirty).toBe(true); // el cron no lo limpia
+    expect((await getSiteState(t.db)).dirty).toBe(true);
+    await t.pg.exec(`UPDATE site_state SET last_publish_at = NULL`);
+    expect(await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() })).toEqual({ status: 'published' });
+    expect(await row('contact.heading')).toMatchObject({ published: 'Charlemos', has_draft: false });
+    expect((await getSiteState(t.db)).dirty).toBe(false);
+    await t.pg.exec(`UPDATE site_state SET last_publish_at = NULL`);
+    expect((await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() })).status).toBe('nothing_to_publish');
+  });
+
+  it('un borrador solo (sin dirty) igual se puede publicar, y también se ve en el banner del panel', async () => {
+    const { getSiteState } = await import('../src/lib/publish');
+    await t.db.query(`INSERT INTO site_texts (key, draft, has_draft, updated_by) VALUES ('what.intro', to_jsonb('Intro nuevo'::text), true, 'x')`);
+    expect((await t.db.query<{ dirty: boolean }>('SELECT dirty FROM site_state'))[0]!.dirty).toBe(false);
+    expect((await getSiteState(t.db)).dirty).toBe(true);
+    expect(await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() })).toEqual({ status: 'published' });
+    expect(await row('what.intro')).toMatchObject({ published: 'Intro nuevo' });
+  });
+
+  it('carrera: un guardado que llega después de promover queda en borrador y la publicación no lo borra ni limpia dirty', async () => {
+    const { getSiteState } = await import('../src/lib/publish');
+    await saveText(t.db, A, 'contact.heading', 'Charlemos');
+    // El hook "tarda": mientras responde, otra persona guarda otro texto
+    const slow = vi.fn(async () => { await saveText(t.db, 'vivi@example.com', 'what.intro', 'Guardado durante la publicación'); return new Response('{}', { status: 201 }); });
+    expect(await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: slow as never })).toEqual({ status: 'published' });
+    expect(await row('contact.heading')).toMatchObject({ published: 'Charlemos', has_draft: false });
+    expect(await row('what.intro')).toMatchObject({ published: null, draft: 'Guardado durante la publicación', has_draft: true });
+    expect((await getSiteState(t.db)).dirty).toBe(true);
+    // Guardado y publicación en paralelo: pase lo que pase, nada se pierde y lo pendiente sigue visible
+    await t.pg.exec(`TRUNCATE site_texts; UPDATE site_state SET last_publish_at = NULL`);
+    await saveText(t.db, A, 'contact.heading', 'Uno');
+    await Promise.all([
+      publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() }),
+      saveText(t.db, 'vivi@example.com', 'contact.heading', 'Dos'),
+    ]);
+    const r = (await row('contact.heading'))!;
+    expect(r.has_draft || r.published === 'Dos' || r.published === 'Uno').toBe(true);
+    expect([r.published, r.draft].filter(Boolean).length).toBeGreaterThan(0);
+    if (r.has_draft) expect((await getSiteState(t.db)).dirty).toBe(true);
+  });
+});
+
+describe('título y frase destacada van de a par', () => {
+  it('volver al original y deshacer actúan sobre las dos claves', async () => {
+    await saveText(t.db, A, 'hero.highlight', 'Macetas');
+    await saveText(t.db, A, 'hero.title', 'Macetas con alma');
+    expect(await row('hero.highlight')).toMatchObject({ has_draft: true });
+    expect(await row('hero.title')).toMatchObject({ has_draft: true });
+    expect(await resetText(t.db, A, 'hero.highlight')).toBe(true);
+    expect(await row('hero.title')).toMatchObject({ draft: null, has_draft: false });
+    expect(await row('hero.highlight')).toMatchObject({ draft: null, has_draft: false });
+    await saveText(t.db, A, 'hero.highlight', 'Macetas');
+    await saveText(t.db, A, 'hero.title', 'Macetas con alma');
+    expect(await discardText(t.db, A, 'hero.title')).toBe(true);
+    expect((await t.db.query('SELECT 1 FROM site_texts WHERE has_draft'))).toEqual([]);
+    const log = await audit();
+    expect(log.filter((a) => a.action === 'text_reset')).toHaveLength(2); // una fila de auditoría por clave
+    expect(log.find((a) => a.action === 'text_reset')!.detail).toMatchObject({ before: expect.any(String) });
+  });
+
+  it('dos guardados simultáneos del par: el segundo se rechaza y el par queda coherente', async () => {
+    // Entre que se lee el estado y se escribe, la otra persona guarda la otra clave
+    const racing = { query: async <T,>(text: string, params?: unknown[]) => {
+      const rows = await t.db.query<T>(text, params);
+      if (text.startsWith('SELECT key, published')) await saveText(t.db, 'vivi@example.com', 'hero.highlight', 'Macetas');
+      return rows;
+    } };
+    const r = await saveText(racing, A, 'hero.title', 'Macetas pintadas a mano');
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining('Otra persona') });
+    expect(await row('hero.title')).toBeUndefined();
+    expect(await row('hero.highlight')).toMatchObject({ draft: 'Macetas' });
+  });
+
+  it('publicar no promueve un par incoherente (se chequea en la misma sentencia) pero sí el resto', async () => {
+    await t.db.query(`INSERT INTO site_texts (key, draft, has_draft, updated_by) VALUES ('hero.title', to_jsonb('Plantas con alma'::text), true, 'x'), ('hero.highlight', to_jsonb('pintadas a mano'::text), true, 'x'), ('contact.heading', to_jsonb('Charlemos'::text), true, 'x')`);
+    expect(await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() })).toEqual({ status: 'published' });
+    expect(await row('contact.heading')).toMatchObject({ published: 'Charlemos' });
+    expect(await row('hero.title')).toMatchObject({ published: null, has_draft: true });
+    expect(await row('hero.highlight')).toMatchObject({ published: null, has_draft: true });
+    const { getSiteState } = await import('../src/lib/publish');
+    expect((await getSiteState(t.db)).dirty).toBe(true); // sigue pendiente
+  });
+
+  it('un par coherente con U+00A0 vs espacio sí se promueve', async () => {
+    await t.db.query(`INSERT INTO site_texts (key, draft, has_draft, updated_by) VALUES ('hero.title', to_jsonb($1::text), true, 'x')`, [`Macetas pintadas a mano y más`]);
+    expect(await publish(t.db, { hookUrl: HOOK, actor: A, onlyIfDirty: true, promoteTexts: true, fetchImpl: ok() })).toEqual({ status: 'published' });
+    expect(await row('hero.title')).toMatchObject({ published: 'Macetas pintadas a mano y más', has_draft: false });
+  });
+});
+
+describe('listas: auditoría de "volver al original" y altas en paralelo', () => {
+  const fields = { quote: 'Hermoso', name: 'Ana', detail: 'Macetas' };
+  it('volver a la lista original guarda en la auditoría lo que había', async () => {
+    await editList(t.db, A, 'faq', { op: 'add', fields: { q: '¿Nueva?', a: 'Sí' }, token: randomBytes(18).toString('base64url') });
+    expect(await editList(t.db, A, 'faq', { op: 'reset' })).toEqual({ ok: true });
+    const entry = (await audit()).find((a) => a.action === 'text_reset')!;
+    expect(entry.entity_id).toBe('faq.items');
+    const before = (entry.detail as { before: { q: string }[] }).before;
+    expect(before.at(-1)).toMatchObject({ q: '¿Nueva?' });
+    expect(before).toHaveLength(defaultList('faq').length + 1);
+  });
+
+  it('una lista que nunca se publicó vuelve al original y deja de figurar como cambiada', async () => {
+    await editList(t.db, A, 'clients', { op: 'hide', id: 'o1', hidden: true });
+    expect(await discardText(t.db, A, 'clients.items')).toBe(true);
+    expect((await t.db.query('SELECT 1 FROM site_texts WHERE has_draft'))).toEqual([]);
+  });
+
+  it('dos altas en paralelo con el mismo token: una gana, la otra es duplicado y NO libera el token', async () => {
+    const tk = randomBytes(18).toString('base64url');
+    const add = () => editList(t.db, A, 'clients', { op: 'add', fields, token: tk });
+    const results = await Promise.all([add(), add()]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: 'duplicate' }]);
+    expect((await t.db.query('SELECT 1 FROM form_tokens'))).toHaveLength(1);
+    expect(((await row('clients.items'))!.draft as unknown[]).length).toBe(defaultList('clients').length + 1);
+    // Y un tercer envío tardío sigue siendo duplicado
+    expect(await add()).toEqual({ ok: false, reason: 'duplicate' });
+  });
+
+  it('si el claim lo hizo la sentencia perdedora por conflicto de rev, solo ese token se libera', async () => {
+    const tkWinner = randomBytes(18).toString('base64url');
+    await editList(t.db, A, 'clients', { op: 'add', fields, token: tkWinner });
+    const racing = { query: async <T,>(text: string, params?: unknown[]) => {
+      const rows = await t.db.query<T>(text, params);
+      if (text.startsWith('SELECT key, published')) await t.db.query(`UPDATE site_texts SET rev = rev + 1 WHERE key = 'clients.items'`);
+      return rows;
+    } };
+    const tkLoser = randomBytes(18).toString('base64url');
+    expect(await editList(racing, A, 'clients', { op: 'add', fields, token: tkLoser })).toEqual({ ok: false, reason: 'conflict' });
+    const hashes = (await t.db.query<{ token_hash: string }>('SELECT token_hash FROM form_tokens')).length;
+    expect(hashes).toBe(1); // el del ganador sigue; el del perdedor se liberó
+  });
+});
+
 describe('loader del build (overlay)', () => {
   const base = (data: unknown) => ({
     name: 'base',
@@ -218,12 +362,22 @@ describe('loader del build (overlay)', () => {
   };
   const es = { hero: { title: 'Original' } };
 
-  it('sin base configurada deja es.json tal cual y no abre ninguna conexión', async () => {
-    vi.resetModules();
+  it('sin base configurada deja es.json tal cual y no abre ninguna conexión (getDb real, driver de Neon espiado)', async () => {
     const { ctx, entries } = makeCtx();
-    h.db = null;
-    await siteWithTexts(base(es) as never, () => ({})).load(ctx as never);
-    expect(entries.get('es')!.data).toEqual(es);
+    h.real = true; h.connections = 0;
+    try {
+      await siteWithTexts(base(es) as never, () => ({})).load(ctx as never);
+      expect(entries.get('es')!.data).toEqual(es);
+      expect(h.connections).toBe(0);
+      // Contraprueba: con DATABASE_URL_RO sí intenta conectarse (el driver espiado lo cuenta y falla)
+      await expect(siteWithTexts(base(es) as never, () => ({ DATABASE_URL_RO: 'postgres://ro@h/db' })).load(makeCtx().ctx as never)).rejects.toThrow('se abrió una conexión');
+      expect(h.connections).toBe(1);
+    } finally { h.real = false; }
+  });
+
+  it('un error de permisos sobre la vista se explica claro (42501)', async () => {
+    const denied = { query: async () => { throw Object.assign(new Error('permission denied'), { code: '42501' }); } };
+    await expect(fetchPublishedTexts({ env: {}, db: denied })).rejects.toThrow('GRANT SELECT ON v_public_texts');
   });
 
   it('un valor publicado que rompe el esquema se ignora con aviso y no tumba el build', async () => {

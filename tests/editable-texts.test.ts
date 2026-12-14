@@ -64,18 +64,28 @@ describe('validación de texto plano', () => {
     expect(validateText(['x'], 'line', 10).ok).toBe(false);
   });
 
-  it('rechaza caracteres de control, NUL, marcas bidireccionales y sustitutos sueltos', () => {
-    for (const bad of ['a\u0000b', 'a\u0007b', 'a\u001bb', 'a\u007fb', 'a\u0085b', 'a‮b', 'a⁦b', 'a﻿b', 'a b', 'a\tb', 'a\ud800b']) {
-      expect(validateText(bad, 'paragraph', 50), JSON.stringify(bad)).toMatchObject({ ok: false });
-    }
-    expect(validateText('Emoji 👩‍🌾 ♡ ñ', 'line', 50).ok).toBe(true);
+  it('rechaza caracteres de control, NUL, ancho cero, marcas de dirección, guion blando, etiquetas y sustitutos sueltos', () => {
+    const bad = ['0000', '0007', '001b', '007f', '0085', '00ad', '061c', '200b', '200c', '200e', '200f', '2028', '2029', '202a', '202e', '2060', '2064', '2066', '2069', 'feff'];
+    for (const c of bad) expect(validateText(`a${String.fromCharCode(parseInt(c, 16))}b`, 'paragraph', 50), c).toMatchObject({ ok: false });
+    for (const raw of ['a\tb', 'a\ud800b', `a${String.fromCodePoint(0xe0041)}b`, `a${String.fromCodePoint(0xe007f)}b`]) expect(validateText(raw, 'paragraph', 50), JSON.stringify(raw)).toMatchObject({ ok: false });
+    expect(validateText('Emoji ♡ ñ 😀', 'line', 50).ok).toBe(true);
   });
 
-  it('rechaza etiquetas HTML y comentarios, pero deja pasar símbolos sueltos', () => {
-    for (const bad of ['<b>hola</b>', 'x <script>alert(1)</script>', '<img src=x onerror=alert(1)>', '< a href=x>', '<!-- c -->', '<?php', 'a </p>']) {
+  it('la unión de cero ancho (U+200D) solo se admite entre emojis', () => {
+    const zwj = String.fromCharCode(0x200d);
+    expect(validateText(`Familia \u{1F469}${zwj}\u{1F33E} lista`.replace(/\\u\{(\w+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16))), 'line', 50).ok).toBe(true);
+    for (const raw of [`a${zwj}b`, `${zwj}x`, `x${zwj}`, `a${String.fromCodePoint(0x1f469)}${zwj}b`]) expect(validateText(raw, 'line', 50).ok, JSON.stringify(raw)).toBe(false);
+  });
+
+  it('el espacio de no separar (U+00A0) es válido', () => {
+    expect(validateText(`pintadas a${String.fromCharCode(160)}mano`, 'line', 50).ok).toBe(true);
+  });
+
+  it('rechaza etiquetas HTML y comentarios, pero deja pasar símbolos sueltos y "a < b"', () => {
+    for (const bad of ['<b>hola</b>', 'x <script>alert(1)</script>', '<img src=x onerror=alert(1)>', '<!-- c -->', '<?php', 'a </p>', '</x>', 'a<b']) {
       expect(validateText(bad, 'paragraph', 100), bad).toMatchObject({ ok: false, error: expect.stringContaining('etiquetas') });
     }
-    for (const ok of ['5 < 6 y 7 > 3', 'Tom & Jerry', '"comillas" y \'simples\'', 'a<3']) expect(validateText(ok, 'line', 50).ok, ok).toBe(true);
+    for (const ok of ['5 < 6 y 7 > 3', 'a < b', 'a < b > c', 'Tom & Jerry', '"comillas" y \'simples\'', 'a<3', '< a href=x>', 'x <  b']) expect(validateText(ok, 'line', 50).ok, ok).toBe(true);
   });
 
   it('ítems de lista: errores por campo y valores crudos conservados', () => {

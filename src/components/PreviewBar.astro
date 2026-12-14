@@ -26,6 +26,8 @@ const { state } = Astro.props;
   .pv-actions .btn { min-height: 44px; padding-block: 0.25rem; }
   .pv-none { font-weight: 800; font-size: 0.9375rem; padding: 0.5rem; }
   :root { --pv-h: 11.25rem; }
+  /* Las anclas y el foco no quedan tapados por la barra ni por el encabezado fijo */
+  html { scroll-padding-top: calc(var(--pv-h) + 5rem); }
   @media (min-width: 40rem) { :root { --pv-h: 4.75rem; } }
   .pv-bar ~ .site-header { top: calc(var(--pv-h) + 0.5rem); }
   .pv-bar ~ main { padding-top: var(--pv-h); }
