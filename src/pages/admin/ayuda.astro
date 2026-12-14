@@ -1,0 +1,103 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+
+export const prerender = false;
+
+// El middleware ya exigió sesión; esto es una segunda barrera.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+// Cada guía tiene tres pasos cortos. Los dibujos son SVG propios de public/panel-ayuda (sin librerías); el texto dice lo mismo, así que no hace falta verlos.
+interface Guide { id: string; title: string; intro?: string; steps: { icon: string; text: string }[] }
+const GUIDES: Guide[] = [
+  {
+    id: 'texto',
+    title: 'Cambiar un texto',
+    steps: [
+      { icon: 'texto', text: 'En el inicio, tocá "Cambiar un texto" y elegí la parte de la página.' },
+      { icon: 'ver', text: 'Escribí el texto nuevo. Abajo ves cómo queda.' },
+      { icon: 'listo', text: 'Tocá "Guardar este texto". Para que se vea en la página, falta publicar (mirá la guía "Publicar los cambios").' },
+    ],
+  },
+  {
+    id: 'foto',
+    title: 'Subir una foto',
+    steps: [
+      { icon: 'foto', text: 'En el inicio, tocá "Subir una foto o video". Después tocá "Sacar una foto ahora" o "Elegir de mi galería".' },
+      { icon: 'texto', text: 'Contá qué se ve en la foto con una frase corta.' },
+      { icon: 'listo', text: 'Tocá "Guardar". Para que se vea en la página, falta publicar.' },
+    ],
+  },
+  {
+    id: 'publicar',
+    title: 'Publicar los cambios',
+    steps: [
+      { icon: 'publicar', text: 'En el inicio, tocá "Revisar y publicar" y después "Siguiente: mirar cómo queda".' },
+      { icon: 'ver', text: 'Mirá cómo queda la página. Si está bien, tocá "Siguiente: publicar".' },
+      { icon: 'listo', text: 'Tocá "Sí, publicar ahora". La página se actualiza en unos minutos.' },
+    ],
+  },
+];
+const HOME_SCREEN: Guide[] = [
+  {
+    id: 'android',
+    title: 'En un celular Android (con Chrome)',
+    steps: [
+      { icon: 'inicio', text: 'Abrí el panel con Chrome.' },
+      { icon: 'menu', text: 'Tocá los tres puntitos de arriba, a la derecha.' },
+      { icon: 'listo', text: 'Tocá "Agregar a la pantalla principal" (o "Instalar app") y confirmá.' },
+    ],
+  },
+  {
+    id: 'iphone',
+    title: 'En un iPhone (con Safari)',
+    steps: [
+      { icon: 'inicio', text: 'Abrí el panel con Safari, la aplicación con la brújula azul.' },
+      { icon: 'compartir', text: 'Tocá el botón Compartir: el cuadradito con una flecha hacia arriba, abajo en el medio.' },
+      { icon: 'listo', text: 'Bajá y tocá "Agregar a pantalla de inicio". Después tocá "Agregar".' },
+    ],
+  },
+];
+---
+<AdminLayout title="Ayuda" current="ayuda" back="/admin">
+  <h1>Ayuda</h1>
+  <p class="adm-lead">Guías cortas, de tres pasos cada una. Si algo no sale, escribinos por WhatsApp con el botón de abajo.</p>
+
+  <h2>Lo más usado</h2>
+  {GUIDES.map((g) => (
+    <section class="paper adm-guide" aria-labelledby={`g-${g.id}`}>
+      <h2 id={`g-${g.id}`}>{g.title}</h2>
+      <ol class="adm-guide-steps">
+        {g.steps.map((s, i) => (
+          <li>
+            <img src={`/panel-ayuda/${s.icon}.svg`} alt="" width="64" height="64" />
+            <p><span class="adm-guide-n">Paso {i + 1}</span>{s.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
+
+  <h2>Agregar el panel a la pantalla de inicio del celular</h2>
+  <p class="adm-lead">Así lo abrís con un toque, como cualquier otra aplicación.</p>
+  {HOME_SCREEN.map((g) => (
+    <section class="paper adm-guide" aria-labelledby={`g-${g.id}`}>
+      <h2 id={`g-${g.id}`}>{g.title}</h2>
+      <ol class="adm-guide-steps">
+        {g.steps.map((s, i) => (
+          <li>
+            <img src={`/panel-ayuda/${s.icon}.svg`} alt="" width="64" height="64" />
+            <p><span class="adm-guide-n">Paso {i + 1}</span>{s.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
+
+  <h2>La bienvenida</h2>
+  <p class="adm-lead">¿Querés volver a leer el mensaje de bienvenida del inicio?</p>
+  <form method="post" action="/api/admin/bienvenida" class="adm-actions">
+    <input type="hidden" name="accion" value="ver" />
+    <button type="submit" class="btn btn-ghost">Ver la bienvenida otra vez</button>
+  </form>
+</AdminLayout>

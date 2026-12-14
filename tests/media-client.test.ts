@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  MOV_MESSAGE, overallPercent, trackTokenStatus, UPLOAD_RATE_LIMITED, UploadError, uploadErrorMessage, UPLOAD_FAILED,
+  MOV_HELP_MESSAGE, MOV_MESSAGE, MOV_STEPS, overallPercent, trackTokenStatus, UPLOAD_RATE_LIMITED, UploadError, uploadErrorMessage, UPLOAD_FAILED,
   ACCEPT, buildPathname, checkVideoDuration, checkVideoSize, classifyFile, detectMime, fitWithin, JPEG_OUTPUT, pickOutput, planImage, uploadPayload, uploadPrepared,
   VIDEO_UNREADABLE, WEBP_OUTPUT, type PreparedMedia,
 } from '../src/lib/media-client';
@@ -43,7 +43,7 @@ describe('decisión de tipo', () => {
   });
   it('rechaza HEIC, mov, gif, svg, pdf y desconocidos con un mensaje claro', () => {
     expect(classifyFile(f('a.heic', 'image/heic'))).toMatchObject({ ok: false, message: expect.stringContaining('Más compatible') });
-    expect(classifyFile(f('a.mov', 'video/quicktime'))).toMatchObject({ ok: false, message: expect.stringContaining('Más compatible') });
+    expect(classifyFile(f('a.mov', 'video/quicktime'))).toEqual({ ok: false, message: MOV_MESSAGE });
     for (const t of ['image/gif', 'image/svg+xml', 'application/pdf', 'application/x-msdownload', '']) {
       expect([t, classifyFile(f('a', t)).ok]).toEqual([t, false]);
     }
@@ -168,8 +168,12 @@ describe('progreso, errores de subida y .mov', () => {
       const c = classifyFile(f);
       expect(c).toEqual({ ok: false, message: MOV_MESSAGE });
     }
-    expect(MOV_MESSAGE).toContain('Ajustes > Cámara > Formatos');
-    expect(MOV_MESSAGE).toContain('Más compatible');
-    expect(MOV_MESSAGE).not.toMatch(/mp4|mov/i);
+    // tres pasos cortos, sin nombrar formatos
+    expect(MOV_MESSAGE).toContain('3 pasos');
+    expect(MOV_STEPS).toHaveLength(3);
+    expect(MOV_STEPS[0]).toContain('Ajustes');
+    expect(MOV_STEPS[1]).toContain('Más compatible');
+    expect([MOV_MESSAGE, ...MOV_STEPS].join(' ')).not.toMatch(/mp4|mov|\bpx\b/i);
+    expect(MOV_HELP_MESSAGE).toBe('Necesito ayuda para subir un video del iPhone');
   });
 });

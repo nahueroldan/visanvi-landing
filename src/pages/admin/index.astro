@@ -3,9 +3,11 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import { PUBLISH_MESSAGES } from '../../lib/admin-http';
 import { getDb } from '../../lib/db';
 import { draftSections, SECTIONS } from '../../lib/editable-texts';
+import { pendingDays, pendingDaysText } from '../../lib/pending-days';
 import { getSiteState } from '../../lib/publish';
 import { serverEnv } from '../../lib/server-env';
 import { loadTexts } from '../../lib/texts-repo';
+import { welcomeHidden } from '../../lib/welcome';
 
 export const prerender = false;
 
@@ -19,6 +21,10 @@ const state = db ? await getSiteState(db) : null;
 const texts = db ? await loadTexts(db) : null;
 // Qué textos tienen cambios sin publicar (para talleres, ferias y fotos solo se sabe si hay algo: `state.dirty`)
 const changedSections = texts ? draftSections(texts.values()).map((id) => SECTIONS.find((s) => s.id === id)?.title).filter((t): t is string => !!t) : [];
+// Olvidos: cambios guardados que siguen sin publicarse hace más de un día
+const days = db ? await pendingDays(db) : null;
+// Bienvenida de primer uso: se ve hasta que se toca "Entendido, no mostrar más"
+const showWelcome = !welcomeHidden(Astro.cookies, Astro.url);
 const key = Astro.url.searchParams.get('p') ?? '';
 const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : null;
 // Solo se saluda por nombre si la sesión trae uno; el correo no se muestra.
@@ -26,8 +32,33 @@ const name = user.name?.trim() ?? '';
 ---
 <AdminLayout title="Inicio" current="panel">
   <h1>{name ? `Hola, ${name}` : 'Hola'}</h1>
+  {showWelcome && (
+    <section class="adm-welcome" aria-labelledby="bienvenida">
+      <h2 id="bienvenida">Te damos la bienvenida</h2>
+      <h3>Esto es tu panel</h3>
+      <p>Desde acá cambiás los textos, las fotos y los talleres de tu página.</p>
+      <h3>Así cambiás algo</h3>
+      <p>Tocá lo que querés hacer, por ejemplo "Cambiar un texto". Hacé el cambio y tocá Guardar.</p>
+      <h3>Así lo publicás</h3>
+      <p>Lo que guardás todavía no se ve en la página. Cuando termines, tocá el botón de publicar que aparece en el inicio.</p>
+      <form method="post" action="/api/admin/bienvenida" class="adm-actions">
+        <input type="hidden" name="accion" value="ocultar" />
+        <button type="submit" class="btn btn-primary">Entendido, no mostrar más</button>
+        <a href="/admin/ayuda" class="btn btn-ghost">Ver las guías paso a paso</a>
+      </form>
+    </section>
+  )}
   {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
+  {days !== null && (
+    <section class="adm-alert adm-remind" aria-labelledby="olvido">
+      <h2 id="olvido">{pendingDaysText(days)}</h2>
+      <p>No te olvides: lo que guardaste todavía no se ve en la página.</p>
+      <div class="adm-actions">
+        <a href="/admin/publicar" class="btn btn-primary">Ir a publicar</a>
+      </div>
+    </section>
+  )}
   {state?.dirty && (
     <section class="adm-alert" aria-labelledby="pendiente">
       <h2 id="pendiente">Hiciste cambios que todavía NO se ven en la página</h2>
@@ -58,6 +89,10 @@ const name = user.name?.trim() ?? '';
   <ul class="adm-tasks">
     <li><a href="/admin/eventos" class="adm-task adm-task--soft"><strong>Talleres y ferias</strong></a></li>
     <li><a href="/admin/galeria" class="adm-task adm-task--soft"><strong>Fotos y videos</strong></a></li>
+  </ul>
+
+  <ul class="adm-tasks">
+    <li><a href="/admin/ayuda" class="adm-task adm-task--soft"><strong>Ayuda</strong><span>Guías paso a paso</span></a></li>
   </ul>
 
   <div class="adm-foot">

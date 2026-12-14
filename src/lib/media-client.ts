@@ -2,7 +2,7 @@
 // Arriba, las funciones puras (dimensiones, tipos, límites, nombres, mensajes): se prueban con Vitest.
 // Abajo, la parte que toca canvas y el DOM, aislada y mínima: solo corre en un navegador.
 import {
-  EXT_BY_MIME, IMAGE_MAX_SIDE, JPEG_QUALITY, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, THUMB_MAX_SIDE, VIDEO_MIMES, WEBP_QUALITY,
+  EXT_BY_MIME, IMAGE_MAX_SIDE, JPEG_QUALITY, KIND_RULES, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, THUMB_MAX_SIDE, VIDEO_MIMES, WEBP_QUALITY,
   type MediaKind, type UploadPayload,
 } from './media-rules';
 
@@ -31,16 +31,26 @@ export function detectMime(file: { type: string; name: string }): string {
 /** Entradas que acepta el selector de archivos (el servidor igual no confía en esto). */
 export const IMAGE_INPUT_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const ACCEPT = [...IMAGE_INPUT_MIMES, ...VIDEO_MIMES].join(',');
+/** "Sacar una foto ahora" abre la cámara (con `capture`); "Elegir de mi galería" deja elegir una foto o un video. */
+export const ACCEPT_CAMERA = 'image/*';
+export const ACCEPT_GALLERY = 'image/*,video/mp4,video/webm';
 
-/** El iPhone graba .mov (QuickTime) por defecto: se explica cómo conseguir un mp4. */
-export const MOV_MESSAGE =
-  'Este video es del tipo que graba el iPhone y no se puede subir así. En el iPhone: Ajustes > Cámara > Formatos > "Más compatible" y grabalo de nuevo. O abrí el video, tocá Compartir y elegí "Más compatible" (o "Compatible") antes de enviarlo.';
+/** El iPhone graba .mov (QuickTime) por defecto: se explica en 3 pasos cortos cómo conseguir un video que sí se pueda subir. */
+export const MOV_MESSAGE = 'Este video es del iPhone y no se puede subir así. Hacé estos 3 pasos:';
+export const MOV_STEPS = ['Abrí Ajustes y tocá Cámara.', 'Tocá Formatos y elegí "Más compatible".', 'Grabá el video de nuevo y elegilo acá.'] as const;
+/** Mensaje precargado del botón de ayuda por WhatsApp que acompaña al rechazo del video del iPhone. */
+export const MOV_HELP_MESSAGE = 'Necesito ayuda para subir un video del iPhone';
+export const MOV_HELP_BUTTON = 'Pedir ayuda por WhatsApp';
+
+/** Una foto de más de 50 MB ni se intenta leer: el celular se podría quedar sin memoria. */
+export const MAX_IMAGE_INPUT_BYTES = 50 * 1024 * 1024;
+export const IMAGE_TOO_BIG = 'Esta foto es muy grande: sacala de nuevo con la cámara del celular o elegí otra.';
 
 export type Classified = { ok: true; kind: 'image' | 'video'; mime: string } | { ok: false; message: string };
 
 export function classifyFile(file: { type: string; name: string; size: number }): Classified {
   const mime = detectMime(file);
-  if ((IMAGE_INPUT_MIMES as readonly string[]).includes(mime)) return { ok: true, kind: 'image', mime };
+  if ((IMAGE_INPUT_MIMES as readonly string[]).includes(mime)) return file.size > MAX_IMAGE_INPUT_BYTES ? { ok: false, message: IMAGE_TOO_BIG } : { ok: true, kind: 'image', mime };
   if ((VIDEO_MIMES as readonly string[]).includes(mime)) return { ok: true, kind: 'video', mime };
   if (mime === 'image/heic' || mime === 'image/heif') return { ok: false, message: 'Esta foto no se puede subir así. Elegí la opción "Más compatible" en los ajustes de la cámara y sacala de nuevo.' };
   if (mime === 'video/quicktime') return { ok: false, message: MOV_MESSAGE };
@@ -57,6 +67,9 @@ export function checkVideoDuration(seconds: number): string | null {
 }
 export const VIDEO_UNREADABLE = 'No pudimos leer este video. Probá con otro.';
 export const IMAGE_UNREADABLE = 'No pudimos leer esta foto. Probá con otra.';
+
+/** La foto ya achicada tiene que entrar en el tope del servidor; si no, se pide otra. */
+export const checkImageBytes = (bytes: number): string | null => (bytes > KIND_RULES.img.maxBytes ? IMAGE_TOO_BIG : null);
 
 export interface OutputFormat { mime: 'image/webp' | 'image/jpeg'; quality: number; ext: 'webp' | 'jpg' }
 export const WEBP_OUTPUT: OutputFormat = { mime: 'image/webp', quality: WEBP_QUALITY, ext: 'webp' };
@@ -93,13 +106,21 @@ export function overallPercent(totalBytes: number, doneBytes: number, currentLoa
 }
 
 /** Sube cada archivo preparado con `upload` (el del SDK, inyectado) y devuelve las URLs por campo. Falla con el primer error. */
-export async function uploadPrepared(prepared: PreparedMedia, upload: UploadFn, random?: () => Uint8Array, onPercent?: (percent: number) => void): Promise<{ src: string; thumb_src: string; poster: string }> {
-  const out = { src: '', thumb_src: '', poster: '' };
+export interface UploadedUrls { src: string; thumb_src: string; poster: string }
+export const noUrls = (): UploadedUrls => ({ src: '', thumb_src: '', poster: '' });
+
+/**
+ * `into` guarda las URLs a medida que se suben: si la subida se corta, al "Probar de nuevo" (misma `into`) se salta lo que ya llegó
+ * y solo se sube lo que falta.
+ */
+export async function uploadPrepared(prepared: PreparedMedia, upload: UploadFn, random?: () => Uint8Array, onPercent?: (percent: number) => void, into: UploadedUrls = noUrls()): Promise<UploadedUrls> {
+  const out = into;
   const fields = (['src', 'thumb_src', 'poster'] as const).filter((f) => prepared.files[f]);
   const totalBytes = fields.reduce((n, f) => n + prepared.files[f]!.blob.size, 0);
-  let done = 0;
-  onPercent?.(0);
+  let done = fields.filter((f) => out[f] !== '').reduce((n, f) => n + prepared.files[f]!.blob.size, 0);
+  onPercent?.(overallPercent(totalBytes, done, 0));
   for (const field of fields) {
+    if (out[field] !== '') continue;
     const f = prepared.files[field]!;
     const pathname = buildPathname(f.kind, f.mime, random?.());
     const r = await upload(pathname, f.blob, {
@@ -156,7 +177,37 @@ export async function trackTokenStatus<T>(target: { fetch: typeof fetch }, endpo
   }
 }
 
-export const UPLOAD_FAILED = 'No pudimos subir el archivo. Revisá la conexión y probá de nuevo.';
+export const UPLOAD_FAILED = 'Se cortó la subida. No pasa nada: tu archivo sigue acá. Tocá "Probar de nuevo".';
+
+export type UploadKind = 'image' | 'video';
+const thing = (kind: UploadKind) => (kind === 'video' ? 'video' : 'foto');
+
+/** Sin internet: el archivo elegido no se pierde. */
+export const offlineMessage = (kind: UploadKind = 'image'): string => `Parece que no tenés internet. No pasa nada: tu ${thing(kind)} sigue acá.`;
+export const BACK_ONLINE_MESSAGE = 'Ya volvió el internet. Tocá "Probar de nuevo".';
+export const RETRY_LABEL = 'Probar de nuevo';
+
+/** Tiempo a partir del cual se avisa que la subida sigue en marcha. */
+export const SLOW_UPLOAD_MS = 15000;
+
+/** Lo que se lee mientras sube, en palabras: primero "un momento"; si tarda, que siga sin cerrar la pantalla. */
+export function uploadProgressText(kind: UploadKind, elapsedMs: number): string {
+  if (elapsedMs >= SLOW_UPLOAD_MS) return 'Sigue subiendo, no cierres esta pantalla';
+  return `Subiendo ${kind === 'video' ? 'el video' : 'la foto'}… un momento`;
+}
+
+function cutMessage(kind: UploadKind): string {
+  return `Se cortó la subida. No pasa nada: tu ${thing(kind)} sigue acá. Tocá "${RETRY_LABEL}".`;
+}
+
+/** Qué decir cuando la subida falla y si corresponde ofrecer "Probar de nuevo" (sin internet o cortada sí; sesión vencida o archivo rechazado no). */
+export function describeUploadFailure(o: { status: number | null; online: boolean; kind: UploadKind }): { message: string; retry: boolean } {
+  if (!o.online) return { message: offlineMessage(o.kind), retry: true };
+  const s = o.status;
+  if (s === 429) return { message: UPLOAD_RATE_LIMITED, retry: true };
+  if (s === null || (s >= 500 && s !== 503)) return { message: cutMessage(o.kind), retry: true };
+  return { message: uploadErrorMessage(s), retry: false };
+}
 
 // ---------------------------------------------------------------------------
 // Navegador: canvas y DOM (no se prueba con Vitest; se verifica a mano en el navegador)
@@ -201,6 +252,8 @@ export async function prepareImage(file: File): Promise<PreparedMedia> {
   try {
     const plan = planImage(bitmap.width, bitmap.height);
     const main = await encode(bitmap, plan.main);
+    const tooBig = checkImageBytes(main.blob.size);
+    if (tooBig) throw new Error(tooBig);
     const thumb = await encode(bitmap, plan.thumb);
     return {
       type: 'image', width: plan.main.width, height: plan.main.height,

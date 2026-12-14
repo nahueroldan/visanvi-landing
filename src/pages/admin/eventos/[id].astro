@@ -29,5 +29,6 @@ const NO_ERRORS = {};
 ---
 <AdminLayout title="Cambiar un taller o feria" current="eventos" back="/admin/eventos">
   <h1>Cambiar un taller o feria</h1>
+  <p class="adm-lead">Cambiá lo que necesites y tocá Guardar.</p>
   <EventForm action={`/api/admin/eventos/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" cancelHref="/admin/eventos" />
 </AdminLayout>

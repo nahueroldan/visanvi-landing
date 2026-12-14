@@ -78,7 +78,16 @@ export function parseEventForm(data: FormData | URLSearchParams | Record<string,
   return { ok: false, errors, values };
 }
 
-export const emptyValues = (): FormValues => ({ title: '', type: 'taller', date: '', start_time: '', end_time: '', place: '', description: '', reserve_url: '', whatsapp_message: '', status: 'draft' });
+/** Un taller o feria nuevo se muestra en la página por defecto ("¿Mostrar en la página?": Sí). */
+export const emptyValues = (): FormValues => ({ title: '', type: 'taller', date: '', start_time: '', end_time: '', place: '', description: '', reserve_url: '', whatsapp_message: '', status: 'published' });
+
+/** Campos que van dentro de "Agregar más datos (opcional)": el resto (nombre, tipo, día, hora y lugar) está siempre a la vista. */
+export const MORE_FIELDS = ['end_time', 'description', 'reserve_url', 'whatsapp_message', 'status'] as const;
+
+/** "Agregar más datos" se muestra abierto si ya hay algo cargado ahí (o se eligió "Todavía no") o si algún campo de adentro tiene un error. */
+export function moreOpen(values: FormValues, errors: Partial<Record<EventField, string>>): boolean {
+  return MORE_FIELDS.some((f) => !!errors[f]) || values.end_time !== '' || values.description !== '' || values.reserve_url !== '' || values.whatsapp_message !== '' || values.status !== 'published';
+}
 
 /** Los ids de ruta son los de la base: minúsculas, números y guiones (nada de `%2f`, `%25` ni `..`). */
 export const EVENT_ID_RE = /^[a-z0-9-]{1,80}$/;

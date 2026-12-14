@@ -22,7 +22,7 @@ const trash = db ? await listEvents(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(EVENT_MESSAGES, okKey) ? EVENT_MESSAGES[okKey] : null;
-const again = { href: '/admin/eventos/nuevo', label: 'Agregar otro taller o feria' };
+const again = { href: '/admin/eventos/nuevo', label: 'Agregar otro' };
 const TYPE = { taller: 'Taller', feria: 'Feria' } as const;
 const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.date))}, ${e.start_time}${e.end_time ? ` a ${e.end_time}` : ''} hs`;
 ---

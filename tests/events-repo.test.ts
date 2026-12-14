@@ -142,7 +142,7 @@ describe('validación del formulario', () => {
 
   it('acepta un formulario completo y normaliza vacíos a null', () => {
     const r = form({ end_time: '', description: '  ', reserve_url: '', whatsapp_message: '' });
-    expect(r).toMatchObject({ ok: true, value: { title: 'Taller', end_time: null, description: null, reserve_url: null, whatsapp_message: null, status: 'draft' } });
+    expect(r).toMatchObject({ ok: true, value: { title: 'Taller', end_time: null, description: null, reserve_url: null, whatsapp_message: null, status: 'published' } });
   });
   it('fin igual o anterior al inicio se rechaza; posterior se acepta', () => {
     expect(errorsOf({ end_time: '09:59' }).end_time).toMatch(/después de la hora en que empieza/);
