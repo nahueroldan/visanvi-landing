@@ -1,0 +1,39 @@
+---
+import type { SiteState } from '../lib/publish';
+interface Props { state: SiteState }
+const { state } = Astro.props;
+---
+<div class="pv-bar" role="region" aria-label="Vista previa">
+  <p class="pv-msg"><strong>Estás viendo una vista previa, esto todavía no está en el sitio.</strong></p>
+  <div class="pv-actions">
+    <a href="/admin" class="btn btn-ghost">Volver al panel</a>
+    {state.dirty ? (
+      <form method="post" action="/api/admin/publish" data-once>
+        <button type="submit" class="btn btn-primary">Publicar cambios</button>
+      </form>
+    ) : <span class="pv-none">No hay cambios para publicar</span>}
+  </div>
+</div>
+<style is:global>
+  /* Vista previa del panel: hoja externa (la CSP no admite estilos inline). Sin palabras sueltas que Tailwind tome por clases. */
+  .pv-bar { position: fixed; inset: 0 0 auto 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 1rem; min-height: var(--pv-h); background: var(--color-paper); color: var(--color-forest); border-bottom-width: 3px; border-bottom-style: solid; border-bottom-color: var(--color-rosa-deep); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18); }
+  .pv-msg { margin: 0; font-size: 0.9375rem; }
+  .pv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; width: 100%; }
+  @media (min-width: 40rem) { .pv-actions { width: auto; flex-wrap: nowrap; } .pv-actions > .btn, .pv-actions > form { flex: 0 0 auto; } .pv-actions form .btn { width: auto; } }
+  .pv-actions > .btn, .pv-actions > form { flex: 1 1 auto; }
+  .pv-actions form .btn { width: 100%; }
+  .pv-actions form { display: contents; }
+  .pv-actions .btn { min-height: 44px; padding-block: 0.25rem; }
+  .pv-none { font-weight: 800; font-size: 0.9375rem; padding: 0.5rem; }
+  :root { --pv-h: 11.25rem; }
+  @media (min-width: 40rem) { :root { --pv-h: 4.75rem; } }
+  .pv-bar ~ .site-header { top: calc(var(--pv-h) + 0.5rem); }
+  .pv-bar ~ main { padding-top: var(--pv-h); }
+  .pv-display { font-family: var(--font-display); font-weight: 400; }
+  .pv-tag { display: inline-block; margin: 0 0 1rem; padding: 0.25rem 0.75rem; border-width: 2px; border-style: dashed; border-color: var(--color-rosa-deep); border-radius: 9999px; background: #fff5f6; color: #7a1f30; font-size: 0.875rem; font-weight: 800; }
+  .chip.pv-draft { background: #fff5f6; color: #7a1f30; border-color: var(--color-rosa-deep); }
+  [data-i='0'] { --i: 0; } [data-i='1'] { --i: 1; } [data-i='2'] { --i: 2; } [data-i='3'] { --i: 3; } [data-i='4'] { --i: 4; }
+  [data-i='5'] { --i: 5; } [data-i='6'] { --i: 6; } [data-i='7'] { --i: 7; } [data-i='8'] { --i: 8; } [data-i='9'] { --i: 9; }
+  [data-i='10'] { --i: 10; } [data-i='11'] { --i: 11; } [data-i='12'] { --i: 12; } [data-i='13'] { --i: 13; } [data-i='14'] { --i: 14; }
+  [data-i='15'] { --i: 15; } [data-i='16'] { --i: 16; } [data-i='17'] { --i: 17; } [data-i='18'] { --i: 18; } [data-i='19'] { --i: 19; }
+</style>

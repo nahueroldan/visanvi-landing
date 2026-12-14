@@ -41,6 +41,18 @@ describe('chequeo de la CSP sobre el build del panel (la lógica, con entradas s
   });
 });
 
+describe('plantillas compartidas con la vista previa', () => {
+  const shared = (src: string) => ({ ...ok(), previewSources: { 'src/components/HomePage.astro': src } });
+  it('un style= apagado en modo preview es válido', () => {
+    expect(checkPanelBuild(shared('<li style={sty(i)} data-i={di(i)}></li><p style={preview ? undefined : \'a:b\'}></p>'))).toEqual([]);
+  });
+  it('falla con un style= fijo o un <style> nuevo', () => {
+    expect(checkPanelBuild(shared('<p style="color:red"></p>'))).toEqual([expect.stringContaining('style= que la vista previa no apaga')]);
+    expect(checkPanelBuild(shared('<p style={`--i:${i}`}></p>'))).toHaveLength(1);
+    expect(checkPanelBuild(shared('<style>p{}</style>'))).toHaveLength(1);
+  });
+});
+
 describe('chequeo de la CSP sobre el build real (corre solo si existe .vercel/output)', () => {
   const build = loadPanelBuild(fileURLToPath(new URL('../', import.meta.url)));
   it.skipIf(!build)('las rutas /admin y /api no producen scripts ni estilos inline', () => {

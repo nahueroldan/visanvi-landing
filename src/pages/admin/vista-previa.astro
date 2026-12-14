@@ -1,0 +1,28 @@
+---
+import { getEntry } from 'astro:content';
+import HomePage from '../../components/HomePage.astro';
+import PreviewBar from '../../components/PreviewBar.astro';
+import { getDb } from '../../lib/db';
+import { errorPage } from '../../lib/http';
+import { loadPreview } from '../../lib/preview-data';
+import { serverEnv } from '../../lib/server-env';
+import { hideMocks } from '../../lib/visibility';
+
+export const prerender = false;
+
+// Vista previa de la home con los borradores. El middleware ya exigió sesión (y pone no-store, noindex y la CSP del
+// panel); esto es una segunda barrera. Sin scripts ni estilos inline: ver docs/admin-design.md.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
+const env = serverEnv();
+const db = await getDb('rw', env);
+if (!db) return errorPage(503, 'El panel no está configurado', 'Falta configurar la base de datos. Avisale al desarrollador.', { href: '/admin', label: 'Volver al panel' });
+const entry = await getEntry('site', 'es');
+if (!entry) throw new Error('Falta src/content/site/es.json');
+const p = await loadPreview(db, entry.data, hideMocks(env));
+---
+<HomePage site={p.site} events={p.events} gallery={p.gallery} testimonials={p.testimonials} faq={p.faq} preview={p.marks}>
+  <PreviewBar slot="preview-bar" state={p.state} />
+</HomePage>
