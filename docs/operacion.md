@@ -88,7 +88,7 @@ Una foto o video no se puede recuperar después de esto. Las copias que ya tenga
 
 ## 5 bis. Textos del sitio y vista previa
 
-- **Dónde:** `/admin/textos` (por sección). Lo que se guarda es un borrador; sale al sitio al apretar **Publicar cambios**. Cada campo tiene **Volver al texto original** y **Deshacer el cambio sin publicar**.
+- **Dónde:** `/admin/textos` (por sección). Lo que se guarda es un borrador; sale al sitio al apretar **Publicar cambios**. Los textos se cambian en el editor en línea de cada sección (necesita JavaScript); **Deshacer** vuelve al valor de cuando se abrió la pantalla.
 - **Ver cómo queda antes de publicar:** `/admin/vista-previa` (link "Ver cómo queda" en el panel, en cada sección de textos y tras guardar un evento o una foto). Muestra la home con los borradores, marcados "Borrador", y su barra ofrece "Sí, publicar", que lleva al paso 3 de la pantalla de publicar. Es solo para administradoras: sin sesión redirige al login.
 - **Orden al desplegar esta versión:** aplicar la migración antes (`npm run db:migrate`). Sin la migración 004 el build falla con el mensaje "Falta la migración 004_site_texts". Si el rol de solo lectura se llama `visanvi_ro` la migración le da acceso a la vista nueva; si se creó con otro nombre: `GRANT SELECT ON v_public_texts TO <rol>;`.
 - **Restaurar un texto a mano (Neon → SQL Editor):**
@@ -187,7 +187,7 @@ Antes de dar el sitio por publicado:
 ## 10. Publicar en 3 pasos, un texto por pantalla y saludo (tanda 2A)
 
 - **Publicar** (desde la tanda 2C no hay paso de revisar): "Publicar en la página" abre un cartel de confirmación con lo que cambió; sin JavaScript lleva a `/admin/publicar` (una sola página con la misma confirmación). Los enlaces viejos `/admin/publicar/mirar` y `/confirmar` redirigen ahí. El resultado se muestra en `/admin/publicar/listo` con lenguaje simple: listo, "Ya publicaste hace un momento" (cooldown de 2 minutos), "Todavía no se puede publicar" (falta `DEPLOY_HOOK_URL`) o "No pudimos publicar ahora" (el hook falló; en `audit_log` queda `publish_failed` con el motivo). Un doble toque no publica dos veces (token de un solo uso; el cron borra los viejos).
-- **Textos:** cada uno se edita en `/admin/textos/<seccion>/<campo>`. El título de la portada y su palabra en verde se guardan juntos. Lo que reemplaza un texto queda en `audit_log` (`from` y `to`), como siempre.
+- **Textos:** se editan en el editor en línea de `/admin/textos/<seccion>` (las direcciones viejas `/admin/textos/<seccion>/<campo>` redirigen ahí). El título de la portada y su palabra en verde se guardan juntos. Lo que reemplaza un texto queda en `audit_log` (`from` y `to`), como siempre.
 - **Saludo por nombre:** variable `ADMIN_NAMES` en Vercel, formato `correo:Nombre,correo2:Nombre2`. Requiere un redeploy para tomar cambios. Si un nombre no aparece, revisá que el correo sea el mismo que en `ADMIN_EMAILS` y que el nombre use solo letras, espacios, apóstrofe, punto o guion (hasta 40 letras).
 
 ## Notas de la tanda 2B (para quien mantiene el panel)
@@ -200,7 +200,7 @@ Antes de dar el sitio por publicado:
 
 ## Notas de la tanda 2C (editor en línea y publicar con cartel)
 
-- **Cambiar textos:** al elegir una parte (por ejemplo Portada) se ve esa parte de la página y se toca el texto que se quiere cambiar. Se pueden cambiar varios y guardar todo junto con "Guardar"; si algún texto no es válido no se guarda ninguno y la pantalla marca cuál. Cada texto sigue pudiéndose cambiar con el formulario de siempre ("Editar con formulario").
-- **Después de guardar** se vuelve al inicio de "Cambiar un texto" con el aviso y el botón "Publicar en la página".
+- **Cambiar textos:** al elegir una parte (por ejemplo Portada) se ve esa parte de la página y se toca el texto que se quiere cambiar. Se pueden cambiar varios y guardar todo junto con "Guardar"; si algún texto no es válido no se guarda ninguno y la pantalla marca cuál. Ya no hay formulario por texto: el editor en línea es el único camino (si el navegador tiene JavaScript apagado, la sección se ve pero no se puede cambiar).
+- **Después de guardar** se vuelve a la misma sección con un aviso corto (se cierra con "Cerrar"). "Ver cómo queda" y "Publicar" están siempre en la barra de arriba; "Publicar" se ve apagado si no hay nada para publicar y con un punto si hay cambios.
 - **Auditoría:** cada texto guardado deja su línea `text_update` en `audit_log` (`from` y `to`), igual que antes, aunque se guarden varios a la vez.
 - **Si algo falla al guardar varios** (pantalla vieja, dos personas a la vez): se muestra el aviso por texto y lo escrito queda en pantalla. No se pierde nada ya guardado.
