@@ -1,19 +1,16 @@
 ---
 import type { SiteState } from '../lib/publish';
-interface Props { state: SiteState }
-const { state } = Astro.props;
+// `flow`: se llegó desde los 3 pasos de "Publicar": el "← Volver" regresa al paso 2 en vez de al inicio.
+interface Props { state: SiteState; flow?: boolean }
+const { state, flow = false } = Astro.props;
 ---
 <div class="pv-bar" role="region" aria-label="Ver cómo queda">
   <p class="pv-msg"><strong>{state.dirty ? 'Estás viendo cómo queda. Todavía no se ve en la página.' : 'Así se ve la página ahora. No hay nada para publicar.'}</strong></p>
   <div class="pv-actions">
-    <a href="/admin" class="btn btn-ghost">← Volver</a>
-    {state.dirty && (
-      <form method="post" action="/api/admin/publish" data-once>
-        <button type="submit" class="btn btn-primary">Publicar en la página</button>
-      </form>
-    )}
+    <a href={flow ? '/admin/publicar/mirar' : '/admin'} class="btn btn-ghost">← Volver</a>
+    {state.dirty && <a href="/admin/publicar/confirmar" class="btn btn-primary">Sí, publicar</a>}
   </div>
-  {state.dirty && <p class="pv-sub">Así lo ven tus clientas.</p>}
+  {state.dirty && <p class="pv-sub">Así lo ven tus clientas. Si está bien, tocá "Sí, publicar".</p>}
 </div>
 <style is:global>
   /* Ver cómo queda: hoja externa (la CSP no admite estilos inline). Sin palabras sueltas que Tailwind tome por clases.
@@ -23,7 +20,6 @@ const { state } = Astro.props;
   .pv-msg { margin: 0; font-size: 1.25rem; line-height: 1.4; }
   .pv-sub { margin: 0; font-size: 1.125rem; color: var(--color-ink); }
   .pv-actions { display: flex; flex-direction: column; gap: 1rem; }
-  .pv-actions form { display: contents; }
   .pv-actions .btn { min-height: 56px; width: 100%; font-size: 1.25rem; padding: 0.5rem 1.5rem; }
   .pv-actions .btn-primary { background: #7a3f0e; }
   @media (min-width: 40rem) { .pv-actions { flex-direction: row; flex-wrap: wrap; } .pv-actions .btn { width: auto; } }

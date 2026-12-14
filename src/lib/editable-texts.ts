@@ -29,7 +29,7 @@ const STEPS = ['Primer paso', 'Segundo paso', 'Tercer paso'];
 
 export const TEXT_FIELDS: readonly TextField[] = [
   f('portada', 'hero.eyebrow', 'Frase chica sobre el título de la portada', 'line', 60),
-  f('portada', 'hero.title', 'Título principal de la portada', 'line', 100, 'Tiene que incluir la frase destacada que figura abajo.'),
+  f('portada', 'hero.title', 'Título principal de la portada', 'line', 100, 'Tiene que incluir la palabra en verde que figura abajo.'),
   f('portada', 'hero.highlight', 'Frase destacada del título (lleva la pincelada verde)', 'line', 60, 'Tiene que estar escrita igual dentro del título principal.'),
   f('portada', 'hero.subtitle', 'Texto debajo del título de la portada', 'paragraph', 300),
   f('portada', 'hero.cta', 'Botón principal de la portada (WhatsApp)', 'line', 40),
@@ -62,6 +62,26 @@ export const TEXT_FIELDS: readonly TextField[] = [
 const FIELD_BY_KEY = new Map(TEXT_FIELDS.map((t) => [t.key, t]));
 export const getField = (key: unknown): TextField | null => (typeof key === 'string' ? (FIELD_BY_KEY.get(key) ?? null) : null);
 export const fieldsOf = (section: SectionId) => TEXT_FIELDS.filter((t) => t.section === section);
+
+// Una pantalla por texto: `/admin/textos/<seccion>/<campo>`. El id de la dirección es la clave sin puntos y en minúsculas
+// (`hero.secondaryCta` -> `hero-secondarycta`). La frase destacada no tiene pantalla propia: se cambia junto con el título.
+const HIGHLIGHT_KEY = 'hero.highlight';
+export const fieldSlug = (field: TextField): string => field.key.replaceAll('.', '-').toLowerCase();
+/** Los textos de una sección que tienen su propia pantalla, en orden. */
+export const screensOf = (section: SectionId): TextField[] => fieldsOf(section).filter((t) => t.key !== HIGHLIGHT_KEY);
+/** Texto de la sección según el id de la dirección (lista blanca: cualquier otra cosa es null). Acepta el de la frase destacada. */
+export const parseFieldSlug = (section: SectionId, slug: unknown): TextField | null =>
+  typeof slug === 'string' ? (fieldsOf(section).find((t) => fieldSlug(t) === slug) ?? null) : null;
+/** La pantalla que edita este texto (la frase destacada se edita en la del título). */
+export const screenOf = (field: TextField): TextField => (field.key === HIGHLIGHT_KEY ? (getField('hero.title') as TextField) : field);
+
+/** Ayuda en lenguaje simple y un ejemplo (el texto de siempre, tal cual figura en la página). */
+export function textHelp(field: TextField): { help: string; example: string } {
+  const base = field.kind === 'line' ? 'Una frase corta, en una sola línea.' : 'Podés escribir una o dos oraciones.';
+  const orig = defaultText(field.key);
+  const short = [...orig].length > 140 ? `${[...orig].slice(0, 140).join('').trimEnd()}…` : orig;
+  return { help: field.help ? `${base} ${field.help}` : base, example: short };
+}
 
 // ---------------------------------------------------------------------------
 // Listas: testimonios y preguntas frecuentes (ids estables, orden = orden del arreglo)

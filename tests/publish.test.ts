@@ -202,9 +202,9 @@ describe('banner del panel', () => {
   it('con cambios pendientes muestra la tarjeta destacada con UN botón "Revisar y publicar" que lleva a ver cómo queda', async () => {
     const html = await render();
     expect(html).toContain('Hiciste cambios que todavía NO se ven en la página');
-    expect(html).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-primary">Revisar y publicar<\/a>/);
+    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Revisar y publicar<\/a>/);
     expect(html.match(/Revisar y publicar/g)).toHaveLength(1);
-    expect(html).not.toContain('action="/api/admin/publish"'); // la pantalla de publicar es la de ver cómo queda
+    expect(html).not.toContain('action="/api/admin/publish"'); // publicar es la pantalla de 3 pasos
     expect(html).toContain('Todavía no se publicó desde el panel');
   });
 

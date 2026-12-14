@@ -8,7 +8,7 @@ import { EVENT_MESSAGES, MEDIA_MESSAGES, PUBLISH_MESSAGES, TEXT_MESSAGES } from 
 import { recordCronRun } from '../src/lib/cron-run';
 import { guard, type GuardContext } from '../src/lib/guard';
 import { errorPage, problem } from '../src/lib/http';
-import { SECTIONS } from '../src/lib/editable-texts';
+import { defaultText, fieldSlug, SECTIONS, screensOf } from '../src/lib/editable-texts';
 import { createSession } from '../src/lib/session';
 import { editList, saveText } from '../src/lib/texts-repo';
 import { fakeJar } from './helpers/http';
@@ -28,6 +28,11 @@ import MediaIndex from '../src/pages/admin/galeria/index.astro';
 import NewMedia from '../src/pages/admin/galeria/nueva.astro';
 import Home from '../src/pages/admin/index.astro';
 import CloseAll from '../src/pages/admin/sesiones/cerrar-todas.astro';
+import PublishConfirm from '../src/pages/admin/publicar/confirmar.astro';
+import PublishStep1 from '../src/pages/admin/publicar/index.astro';
+import PublishDone from '../src/pages/admin/publicar/listo.astro';
+import PublishLook from '../src/pages/admin/publicar/mirar.astro';
+import TextField from '../src/pages/admin/textos/[seccion]/[campo].astro';
 import TextSection from '../src/pages/admin/textos/[seccion].astro';
 import TextsIndex from '../src/pages/admin/textos/index.astro';
 
@@ -91,6 +96,11 @@ async function screens(): Promise<Record<string, { html: string; back: string | 
   await add('inicio', Home, '/admin', null);
   await add('textos', TextsIndex, '/admin/textos', '/admin');
   for (const s of SECTIONS) await add(`textos/${s.id}`, TextSection, `/admin/textos/${s.id}`, '/admin/textos', { seccion: s.id });
+  for (const s of SECTIONS) for (const f of screensOf(s.id)) await add(`textos/${s.id}/${fieldSlug(f)}`, TextField, `/admin/textos/${s.id}/${fieldSlug(f)}`, `/admin/textos/${s.id}`, { seccion: s.id, campo: fieldSlug(f) });
+  await add('publicar/1', PublishStep1, '/admin/publicar', '/admin');
+  await add('publicar/2', PublishLook, '/admin/publicar/mirar', '/admin/publicar');
+  await add('publicar/3', PublishConfirm, '/admin/publicar/confirmar', '/admin/publicar/mirar');
+  for (const k of ['ok', 'nada', 'espera', 'sin_hook', 'fallo', 'repetido']) await add(`publicar/listo ${k}`, PublishDone, `/admin/publicar/listo?r=${k}`, null);
   await add('eventos', EventsIndex, '/admin/eventos', '/admin');
   await add('eventos/nuevo', NewEvent, '/admin/eventos/nuevo', '/admin/eventos');
   await add('eventos/editar', EditEvent, '/admin/eventos/t-1', '/admin/eventos', { id: 't-1' });
@@ -271,7 +281,7 @@ describe('inicio por tareas', () => {
   });
 
   it('saluda por nombre solo si la sesión lo trae (nunca muestra el correo)', async () => {
-    expect((await render(Home, '/admin', { locals: { user: { ...user, name: 'Susana López' } } })).html).toContain('<h1>Hola, Susana</h1>');
+    expect((await render(Home, '/admin', { locals: { user: { ...user, name: 'Susana López' } } })).html).toContain('<h1>Hola, Susana López</h1>');
     expect((await render(Home, '/admin', { locals: { user } })).html).toContain('<h1>Hola</h1>');
   });
 
@@ -347,6 +357,10 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
     const h1 = (k: string) => /<h1[^>]*>([^<]*)</.exec(all[k]!.html)?.[1];
     expect(h1('textos')).toBe('Cambiar un texto');
     expect(h1('textos/portada')).toBe('Cambiar textos: Portada');
+    expect(h1('textos/portada/hero-title')).toBe('Texto 2 de 5');
+    expect(h1('publicar/1')).toBe('Esto cambiaste');
+    expect(h1('publicar/2')).toBe('Mirá cómo queda');
+    expect(h1('publicar/3')).toBe('Sí, publicar');
     expect(h1('eventos')).toBe('Talleres y ferias');
     expect(h1('eventos/nuevo')).toBe('Agregar un taller o feria');
     expect(h1('eventos/editar')).toBe('Cambiar un taller o feria');
@@ -358,15 +372,15 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
     for (const [name, { html }] of Object.entries(all)) expect(html.match(/<h1/g), name).toHaveLength(1);
   });
 
-  it('"Ver cómo queda" tiene su propio Volver al inicio y publica con "Publicar en la página" y "Así lo ven tus clientas"', async () => {
+  it('"Ver cómo queda" tiene su propio Volver al inicio y ofrece "Sí, publicar" y "Así lo ven tus clientas"', async () => {
     const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
     const html = await c.renderToString(PreviewBar as never, { props: { state: { dirty: true, lastPublish: null, lastChange: null } } });
     expect(html).toMatch(/<a href="\/admin" class="btn btn-ghost">← Volver<\/a>/);
-    expect(html).toContain('Publicar en la página');
+    expect(html).toMatch(/<a href="\/admin\/publicar\/confirmar" class="btn btn-primary">Sí, publicar<\/a>/);
     expect(html).toContain('Así lo ven tus clientas.');
     expectClean('barra de ver cómo queda', html);
     const clean = await c.renderToString(PreviewBar as never, { props: { state: { dirty: false, lastPublish: null, lastChange: null } } });
-    expect(clean).not.toContain('Publicar en la página');
+    expect(clean).not.toContain('Sí, publicar');
     expectClean('barra sin cambios', clean);
   });
 });
@@ -402,15 +416,15 @@ describe('confirmaciones sin JavaScript', () => {
 
   it('los textos piden confirmación para "Dejar el texto de siempre" y "Descartar lo que cambié", apartados de "Guardar"', async () => {
     await seed();
-    const { html } = await render(TextSection, '/admin/textos/portada', { params: { seccion: 'portada' } });
-    const card = /<form[^>]*id="t-hero-subtitle"[\s\S]*?<\/form>/.exec(html)![0];
-    expect(card).toContain('Si seguís, tu texto se cambia por el de siempre.');
+    const { html } = await render(TextField, '/admin/textos/portada/hero-subtitle', { params: { seccion: 'portada', campo: 'hero-subtitle' } });
+    const card = /<form[^>]*id="editar"[\s\S]*?<\/form>/.exec(html)![0];
+    expect(card).toContain('Si seguís, tu texto se cambia por el de siempre');
     expect(card).toMatch(/<summary>Dejar el texto de siempre<\/summary>/);
     expect(card).toMatch(/name="accion" value="original" class="btn btn-rosa" formnovalidate>Sí, dejar el texto de siempre<\/button>/);
     expect(card).toMatch(/<summary>Descartar lo que cambié<\/summary>/);
     expect(card).toMatch(/name="accion" value="descartar" class="btn btn-rosa" formnovalidate>Sí, descartar lo que cambié<\/button>/);
     // "Guardar" va primero, en su propio bloque, y las acciones destructivas en otro bloque aparte
-    const save = card.indexOf('>Guardar</button>');
+    const save = card.indexOf('>Guardar y pasar al siguiente</button>');
     const danger = card.indexOf('<div class="adm-danger">');
     expect(save).toBeGreaterThan(0);
     expect(danger).toBeGreaterThan(save);
@@ -422,9 +436,9 @@ describe('confirmaciones sin JavaScript', () => {
   it('un texto sin tocar no ofrece nada para descartar', async () => {
     const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
     const field = { key: 'hero.cta', section: 'portada', label: 'Botón', kind: 'line', max: 40 } as const;
-    const html = await c.renderToString(TextFieldCard as never, { props: { field, value: 'Escribinos por WhatsApp' } });
+    const html = await c.renderToString(TextFieldCard as never, { props: { main: { field, value: defaultText('hero.cta') }, hasNext: true } });
     expect(html).not.toContain('adm-confirm');
-    expect(html).toContain('>Guardar</button>');
+    expect(html).toContain('>Guardar este texto</button>');
   });
 
   it('en las listas: borrar, descartar y volver a la lista de siempre piden confirmación', async () => {
@@ -450,6 +464,7 @@ describe('confirmaciones sin JavaScript', () => {
     expect(note).toContain('Seguir con otro texto');
     expect(note).toContain('Ver cómo queda');
     expect(note).toContain('Terminé, quiero publicar');
+    expect(note).toContain('href="/admin/publicar"');
     expect(note).not.toContain('>Panel<');
     const ev = (await render(EventsIndex, '/admin/eventos?ok=guardado')).html;
     expect(ev).toContain('Agregar otro taller o feria');

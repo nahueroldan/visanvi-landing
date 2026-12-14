@@ -1,0 +1,36 @@
+---
+import PublishSteps from '../../../components/PublishSteps.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getDb } from '../../../lib/db';
+import { getSiteState } from '../../../lib/publish';
+import { serverEnv } from '../../../lib/server-env';
+
+export const prerender = false;
+
+// Publicar, paso 2 de 3: mirar cómo queda (la vista previa de siempre) y volver acá.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const db = await getDb('rw', serverEnv());
+if (!db) Astro.response.status = 503;
+const state = db ? await getSiteState(db) : null;
+---
+<AdminLayout title="Publicar: mirá cómo queda" current="publicar" back="/admin/publicar">
+  <PublishSteps step={2} />
+  <h1>Mirá cómo queda</h1>
+  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
+  {state && !state.dirty && (
+    <>
+      <p class="adm-ok">No hay nada para publicar. Todo está al día.</p>
+      <div class="adm-actions"><a href="/admin" class="btn btn-primary">Volver al inicio</a></div>
+    </>
+  )}
+  {state?.dirty && (
+    <>
+      <p class="adm-lead">Abrí la vista previa: es la página tal como la van a ver tus clientas, con tus cambios. Cuando termines de mirar, tocá "Sí, publicar" arriba de todo.</p>
+      <div class="adm-actions"><a href="/admin/vista-previa?desde=publicar" class="btn btn-primary">Mirar cómo queda</a></div>
+      <p class="adm-lead">¿Ya lo viste?</p>
+      <div class="adm-actions"><a href="/admin/publicar/confirmar" class="btn btn-ghost">Siguiente: publicar</a></div>
+    </>
+  )}
+</AdminLayout>

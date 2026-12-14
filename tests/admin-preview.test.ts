@@ -68,7 +68,8 @@ describe('/admin/vista-previa: contenido', () => {
     expect(html).toContain('Hay textos que todavía no se ven en la página en esta parte');
     expect(html).toContain('Estás viendo cómo queda. Todavía no se ve en la página.');
     expect(html).toMatch(/<a href="\/admin"[^>]*>← Volver<\/a>/);
-    expect(html).toMatch(/<form method="post" action="\/api\/admin\/publish"[^>]*>\s*<button type="submit"[^>]*>Publicar en la página<\/button>/);
+    expect(html).toMatch(/<a href="\/admin\/publicar\/confirmar" class="btn btn-primary">Sí, publicar<\/a>/);
+    expect(html).not.toContain('action="/api/admin/publish"'); // la publicación es el paso 3, no un botón suelto
     expect(html).toContain('Así lo ven tus clientas.');
   });
 

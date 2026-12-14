@@ -22,7 +22,7 @@ const changedSections = texts ? draftSections(texts.values()).map((id) => SECTIO
 const key = Astro.url.searchParams.get('p') ?? '';
 const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : null;
 // Solo se saluda por nombre si la sesión trae uno; el correo no se muestra.
-const name = user.name?.trim().split(/\s+/)[0] ?? '';
+const name = user.name?.trim() ?? '';
 ---
 <AdminLayout title="Inicio" current="panel">
   <h1>{name ? `Hola, ${name}` : 'Hola'}</h1>
@@ -39,7 +39,7 @@ const name = user.name?.trim().split(/\s+/)[0] ?? '';
       )}
       <p>{changedSections.length > 0 ? 'También puede haber cambios en talleres o fotos.' : 'Hay cambios en talleres o fotos.'}</p>
       <div class="adm-actions">
-        <a href="/admin/vista-previa" class="btn btn-primary">Revisar y publicar</a>
+        <a href="/admin/publicar" class="btn btn-primary">Revisar y publicar</a>
       </div>
     </section>
   )}
