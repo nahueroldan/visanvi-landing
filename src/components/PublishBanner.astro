@@ -1,16 +1,19 @@
 ---
 import type { SiteState } from '../lib/publish';
-interface Props { state: SiteState; headingId?: string }
-const { state, headingId = 'publicar' } = Astro.props;
+import PublishModal from './PublishModal.astro';
+// `sections`: nombres de las secciones de textos con cambios (para decir qué cambió).
+interface Props { state: SiteState; headingId?: string; sections?: string[] }
+const { state, headingId = 'publicar', sections = [] } = Astro.props;
 ---
 <section class="paper adm-banner" aria-labelledby={headingId}>
   {state.dirty ? (
     <>
       <h2 id={headingId}>Hiciste cambios que todavía no se ven</h2>
-      <p class="adm-meta">Lo que guardaste todavía no está en la página. Se ve cuando los publicás (tres pasos cortos) o, a más tardar, en la actualización automática de las 3 de la mañana. Los textos salen solo cuando los publicás.</p>
+      <p class="adm-meta">Lo que guardaste todavía no está en la página. Se ve cuando lo publicás o, a más tardar, en la actualización automática de las 3 de la mañana. Los textos salen solo cuando los publicás.</p>
+      {sections.length > 0 && <p class="adm-meta">Textos cambiados: <strong>{sections.join(', ')}</strong>.</p>}
       <div class="adm-actions">
         <a href="/admin/vista-previa" class="btn btn-ghost">Ver cómo queda</a>
-        <a href="/admin/publicar" class="btn btn-primary">Revisar y publicar</a>
+        <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>
       </div>
       <p class="adm-meta">Así lo ven tus clientas.</p>
     </>
@@ -22,3 +25,4 @@ const { state, headingId = 'publicar' } = Astro.props;
   )}
   <p class="adm-meta">{state.lastPublish ? `Última vez que se publicó: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>
 </section>
+<PublishModal dirty={state.dirty} />

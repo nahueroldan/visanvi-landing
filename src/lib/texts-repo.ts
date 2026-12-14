@@ -105,6 +105,80 @@ export async function savePair(db: Db, actor: string, rawTitle: unknown, rawHigh
   return { ok: true, changed: true };
 }
 
+export interface SectionEntry { key: string; value: unknown; rev: number }
+export type SectionResult =
+  | { ok: true; saved: string[] }
+  | { ok: false; reason: 'invalid' | 'conflict'; errors: Record<string, string> }
+  | { ok: false; reason: 'duplicate' };
+
+const CONFLICT = 'Otra persona cambió este texto mientras editabas. Mirá lo último que hay y volvé a hacer tu cambio: lo que escribiste sigue en la pantalla.';
+
+/**
+ * Guarda VARIOS textos de una sección a la vez (editor en línea). Todo o nada: se valida cada texto (largo, caracteres, HTML,
+ * par título/palabra en verde) y se compara su `rev` con el de la base; si alguno falla no se guarda NINGUNO y se devuelve el
+ * error de cada texto. Si todo está bien, un token de un solo uso y las escrituras (con su auditoría y `dirty`) van en UNA
+ * sentencia: o entra todo o no entra nada, aunque el driver sea HTTP.
+ */
+export async function saveSection(db: Db, actor: string, entries: SectionEntry[], token: string): Promise<SectionResult> {
+  const rows = await loadTexts(db);
+  const errors: Record<string, string> = {};
+  const clean = new Map<string, string>();
+  for (const e of entries) {
+    const field = getField(e.key);
+    if (!field) { errors[e.key] = 'Ese texto no se puede editar desde el panel.'; continue; }
+    const r = validateField(field, e.value);
+    if (r.ok) clean.set(e.key, r.value); else errors[e.key] = r.error;
+  }
+  // Título y palabra en verde: juntos, y la palabra tiene que estar dentro del título (se guarda la forma que calza exacta)
+  const touchesPair = PAIR_KEYS.some((k) => clean.has(k) || k in errors);
+  if (touchesPair && !PAIR_KEYS.some((k) => k in errors)) {
+    const title = clean.get('hero.title') ?? effectiveText('hero.title', rows.get('hero.title'), 'draft');
+    const hi = clean.get('hero.highlight') ?? effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft');
+    const aligned = alignHighlight(title, hi);
+    if (!aligned) errors['hero.highlight'] = `La palabra en verde tiene que estar escrita igual dentro del título ("${title}"). Corregí el título o la palabra.`;
+    else { clean.set('hero.title', aligned.title); clean.set('hero.highlight', aligned.highlight); }
+  }
+  // Control de concurrencia: lo que se leyó al abrir la pantalla tiene que seguir igual (los dos del par, si se toca uno)
+  const revs = new Map(entries.map((e) => [e.key, e.rev]));
+  const checked = new Set<string>([...clean.keys(), ...(touchesPair ? PAIR_KEYS : [])]);
+  for (const k of checked) {
+    const asked = revs.get(k);
+    if (asked !== undefined && (rows.get(k)?.rev ?? 0) !== asked && !errors[k]) errors[k] = CONFLICT;
+  }
+  const conflict = Object.values(errors).includes(CONFLICT);
+  if (Object.keys(errors).length) return { ok: false, reason: conflict ? 'conflict' : 'invalid', errors };
+
+  const writes = [...clean].filter(([k, v]) => v !== effectiveText(k, rows.get(k), 'draft'));
+  if (writes.length === 0) return { ok: true, saved: [] };
+  const hash = createHash('sha256').update(`section:${token}`).digest('hex');
+  const checkKeys = [...checked];
+  const res = await db.query<{ hit: number | string; claimed: number | string }>(
+    `WITH claim AS (
+       INSERT INTO form_tokens (token_hash) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1
+     ), w AS (
+       SELECT k, v, f FROM unnest($2::text[], $3::text[], $4::text[]) AS w(k, v, f)
+     ), good AS (
+       SELECT EXISTS (SELECT 1 FROM claim)
+         AND NOT EXISTS (SELECT 1 FROM unnest($5::text[], $6::int[]) AS c(k, r) WHERE COALESCE((SELECT rev FROM site_texts WHERE key = c.k), 0) <> c.r) AS ok
+     ), hit AS (
+       INSERT INTO site_texts (key, draft, has_draft, updated_by)
+       SELECT k, to_jsonb(v), true, $7 FROM w WHERE (SELECT ok FROM good)
+       ON CONFLICT (key) DO UPDATE SET draft = EXCLUDED.draft, has_draft = true, rev = site_texts.rev + 1, updated_at = now(), updated_by = EXCLUDED.updated_by
+       RETURNING key
+     ), a AS (
+       INSERT INTO audit_log (actor, action, entity, entity_id, detail)
+       SELECT $7, 'text_update', 'site_text', w.k, jsonb_build_object('from', w.f, 'to', w.v) FROM w WHERE w.k IN (SELECT key FROM hit)
+     ), s AS (UPDATE site_state SET dirty = true, last_change_at = now() WHERE id = 1 AND EXISTS (SELECT 1 FROM hit))
+     SELECT (SELECT count(*) FROM hit) AS hit, (SELECT count(*) FROM claim) AS claimed`,
+    [hash, writes.map(([k]) => k), writes.map(([, v]) => v), writes.map(([k]) => effectiveText(k, rows.get(k), 'draft')),
+      checkKeys, checkKeys.map((k) => revs.get(k) ?? rows.get(k)?.rev ?? 0), actor],
+  );
+  if (Number(res[0]?.hit) > 0) return { ok: true, saved: writes.map(([k]) => k) };
+  if (Number(res[0]?.claimed) === 0) return { ok: false, reason: 'duplicate' }; // el mismo envío ya se había procesado
+  await db.query('DELETE FROM form_tokens WHERE token_hash = $1', [hash]); // el token era nuestro: se libera para reintentar
+  return { ok: false, reason: 'conflict', errors: Object.fromEntries(checkKeys.filter((k) => clean.has(k)).map((k) => [k, CONFLICT])) };
+}
+
 /** El título y la frase destacada se restablecen y se deshacen juntos: cada uno solo tiene sentido con el otro. */
 const PAIR_KEYS = ['hero.title', 'hero.highlight'];
 const keysOf = (key: string) => (PAIR_KEYS.includes(key) ? PAIR_KEYS : [key]);

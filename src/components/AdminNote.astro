@@ -2,7 +2,7 @@
 import type { EventMessage } from '../lib/admin-http';
 // Aviso de resultado del panel: letra grande, no desaparece solo y ofrece el siguiente paso con botones.
 // `again`: botón para seguir con otra cosa de la misma pantalla. Si lo guardado todavía no se ve en la página
-// (`message.pending`), también "Ver cómo queda" y "Terminé, quiero publicar".
+// (`message.pending`), también "Ver cómo queda" y "Publicar en la página".
 interface Props { message: EventMessage; again?: { href: string; label: string }; view?: string }
 const { message, again, view = '/admin/vista-previa' } = Astro.props;
 ---
@@ -12,7 +12,7 @@ const { message, again, view = '/admin/vista-previa' } = Astro.props;
     <div class="adm-actions">
       {again && <a href={again.href} class="btn btn-ghost">{again.label}</a>}
       {message.pending && <a href={view} class="btn btn-ghost">Ver cómo queda</a>}
-      {message.pending && <a href="/admin/publicar" class="btn btn-primary">Terminé, quiero publicar</a>}
+      {message.pending && <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>}
     </div>
   )}
 </div>

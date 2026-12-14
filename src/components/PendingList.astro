@@ -1,0 +1,46 @@
+---
+// Lo que cambió desde la última publicación, en lenguaje simple. `compact`: una sola lista corta (modal de confirmación);
+// si no, una tarjeta por tema (página /admin/publicar). Los títulos de talleres y fotos salen de la base y se escapan al dibujar.
+import type { PendingSummary } from '../lib/publish-flow';
+import { WHAT_LABEL } from '../lib/publish-flow';
+interface Props { summary: PendingSummary; compact?: boolean }
+const { summary, compact = false } = Astro.props;
+const { sections, events, media, more, other } = summary;
+---
+{compact ? (
+  <ul class="pm-list">
+    {sections.map((t) => <li>Textos: {t}</li>)}
+    {events.map((e) => <li>Taller o feria: {e.title} <span class="adm-meta">({WHAT_LABEL[e.what]})</span></li>)}
+    {media.map((m) => <li>Foto o video: {m.title} <span class="adm-meta">({WHAT_LABEL[m.what]})</span></li>)}
+    {more > 0 && <li>Y {more} {more === 1 ? 'cambio más' : 'cambios más'} en talleres, ferias o fotos</li>}
+    {other && <li>{sections.length > 0 ? 'También puede haber cambios en talleres, ferias o fotos' : 'Cambios en talleres, ferias o fotos'}</li>}
+  </ul>
+) : (
+  <>
+    {sections.length > 0 && (
+      <section class="paper adm-card adm-pending" aria-labelledby="p-textos">
+        <h2 id="p-textos">Textos que cambiaste</h2>
+        <ul>{sections.map((t) => <li>{t}</li>)}</ul>
+      </section>
+    )}
+    {events.length > 0 && (
+      <section class="paper adm-card adm-pending" aria-labelledby="p-eventos">
+        <h2 id="p-eventos">Talleres y ferias</h2>
+        <ul>{events.map((e) => <li>{e.title} <span class="adm-meta">({WHAT_LABEL[e.what]})</span></li>)}</ul>
+      </section>
+    )}
+    {media.length > 0 && (
+      <section class="paper adm-card adm-pending" aria-labelledby="p-fotos">
+        <h2 id="p-fotos">Fotos y videos</h2>
+        <ul>{media.map((m) => <li>{m.title} <span class="adm-meta">({WHAT_LABEL[m.what]})</span></li>)}</ul>
+      </section>
+    )}
+    {more > 0 && <p class="adm-note">Y {more} {more === 1 ? 'cambio más' : 'cambios más'} en talleres, ferias o fotos.</p>}
+    {other && (
+      <section class="paper adm-card adm-pending" aria-labelledby="p-otros">
+        <h2 id="p-otros">Cambios en talleres o fotos</h2>
+        <p>{sections.length > 0 ? 'También puede haber cambios en talleres, ferias o fotos.' : 'Hay cambios en talleres, ferias o fotos.'}</p>
+      </section>
+    )}
+  </>
+)}

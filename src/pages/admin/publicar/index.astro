@@ -1,30 +1,27 @@
 ---
-import PublishSteps from '../../../components/PublishSteps.astro';
+import { randomBytes } from 'node:crypto';
+import PendingList from '../../../components/PendingList.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getDb } from '../../../lib/db';
-import { draftSections, SECTIONS } from '../../../lib/editable-texts';
 import { getSiteState } from '../../../lib/publish';
-import { pendingChanges, WHAT_LABEL } from '../../../lib/publish-flow';
+import { pendingSummary } from '../../../lib/publish-flow';
 import { serverEnv } from '../../../lib/server-env';
-import { loadTexts } from '../../../lib/texts-repo';
 
 export const prerender = false;
 
-// Publicar, paso 1 de 3: lo que está pendiente, en lenguaje simple. El middleware ya exigió sesión; esto es una segunda barrera.
+// Publicar: lo que cambió y la confirmación, en una sola página (es lo que se ve sin JS; con JS, "Publicar en la página" abre
+// el mismo contenido en un modal). El botón lleva un token de un solo uso: un doble toque no publica dos veces.
 if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 const db = await getDb('rw', serverEnv());
 if (!db) Astro.response.status = 503;
 const state = db ? await getSiteState(db) : null;
-const texts = db ? await loadTexts(db) : null;
-const sections = texts ? draftSections(texts.values()).map((id) => SECTIONS.find((s) => s.id === id)?.title).filter((t): t is string => !!t) : [];
-const pending = db && state?.dirty ? await pendingChanges(db) : null;
-const listed = pending ? pending.events.length + pending.media.length : 0;
+const summary = db && state?.dirty ? await pendingSummary(db) : null;
+const token = randomBytes(18).toString('base64url');
 ---
-<AdminLayout title="Publicar: esto cambiaste" current="publicar" back="/admin">
-  <PublishSteps step={1} />
-  <h1>Esto cambiaste</h1>
+<AdminLayout title="Publicar en la página" current="publicar" back="/admin">
+  <h1>¿Publicamos los cambios?</h1>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {state && !state.dirty && (
     <>
@@ -32,36 +29,17 @@ const listed = pending ? pending.events.length + pending.media.length : 0;
       <div class="adm-actions"><a href="/admin" class="btn btn-primary">Volver al inicio</a></div>
     </>
   )}
-  {state?.dirty && (
+  {summary && (
     <>
-      <p class="adm-lead">Esto todavía no se ve en la página. Si está todo bien, seguí al próximo paso.</p>
-      {sections.length > 0 && (
-        <section class="paper adm-card adm-pending" aria-labelledby="p-textos">
-          <h2 id="p-textos">Textos que cambiaste</h2>
-          <ul>{sections.map((t) => <li>{t}</li>)}</ul>
-        </section>
-      )}
-      {pending && pending.events.length > 0 && (
-        <section class="paper adm-card adm-pending" aria-labelledby="p-eventos">
-          <h2 id="p-eventos">Talleres y ferias</h2>
-          <ul>{pending.events.map((e) => <li>{e.title} <span class="adm-meta">({WHAT_LABEL[e.what]})</span></li>)}</ul>
-        </section>
-      )}
-      {pending && pending.media.length > 0 && (
-        <section class="paper adm-card adm-pending" aria-labelledby="p-fotos">
-          <h2 id="p-fotos">Fotos y videos</h2>
-          <ul>{pending.media.map((m) => <li>{m.title} <span class="adm-meta">({WHAT_LABEL[m.what]})</span></li>)}</ul>
-        </section>
-      )}
-      {pending && pending.more > 0 && <p class="adm-note">Y {pending.more} {pending.more === 1 ? 'cambio más' : 'cambios más'} en talleres, ferias o fotos.</p>}
-      {listed === 0 && (
-        <section class="paper adm-card adm-pending" aria-labelledby="p-otros">
-          <h2 id="p-otros">Cambios en talleres o fotos</h2>
-          <p>{sections.length > 0 ? 'También puede haber cambios en talleres, ferias o fotos.' : 'Hay cambios en talleres, ferias o fotos.'}</p>
-        </section>
-      )}
-      <div class="adm-actions"><a href="/admin/publicar/mirar" class="btn btn-primary">Siguiente: mirar cómo queda</a></div>
-      <div class="adm-actions"><a href="/admin" class="btn btn-ghost">← Todavía no, volver al inicio</a></div>
+      <p class="adm-lead">Esto es lo que cambiaste. Todavía no se ve en la página.</p>
+      <PendingList summary={summary} />
+      <p class="adm-lead"><strong>Así lo van a ver tus clientas en unos minutos.</strong> Después de publicar, hay que esperar un par de minutos para volver a hacerlo.</p>
+      <form method="post" action="/api/admin/publish" class="adm-actions" data-once>
+        <input type="hidden" name="form_token" value={token} />
+        <button type="submit" class="btn btn-primary">Sí, publicar</button>
+      </form>
+      <div class="adm-actions"><a href="/admin" class="btn btn-ghost">No, volver</a></div>
+      <div class="adm-actions"><a href="/admin/vista-previa" class="btn btn-ghost">Ver cómo queda</a></div>
     </>
   )}
 </AdminLayout>

@@ -64,7 +64,7 @@ export function loadPanelBuild(rootDir) {
   const panelSources = [
     ...walk(join(rootDir, 'src/pages/admin')),
     join(rootDir, 'src/layouts/AdminLayout.astro'),
-    ...['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard', 'LivePreviewCard', 'AdminNote'].map((n) => join(rootDir, `src/components/${n}.astro`)),
+    ...['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard', 'LivePreviewCard', 'AdminNote', 'SectionEditor', 'PublishModal', 'PendingList'].map((n) => join(rootDir, `src/components/${n}.astro`)),
   ].filter((f) => f.endsWith('.astro') && existsSync(f));
   const sources = Object.fromEntries(panelSources.map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]));
   const previewSources = Object.fromEntries(

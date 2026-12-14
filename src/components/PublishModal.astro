@@ -1,0 +1,44 @@
+---
+// Confirmación de "Publicar en la página": un <dialog> nativo que abre public/admin-publish.js al tocar cualquier botón con
+// `data-publish-open`. Sin JS el diálogo queda cerrado y esos botones son enlaces a /admin/publicar (la misma confirmación
+// en una página). "Sí, publicar" es un formulario normal con el token de un solo uso que ya usa la publicación.
+// Solo se dibuja si hay algo para publicar. Va una vez por pantalla (lo dibuja PublishBanner o PreviewBar).
+import { randomBytes } from 'node:crypto';
+import { getDb } from '../lib/db';
+import { pendingSummary } from '../lib/publish-flow';
+import { serverEnv } from '../lib/server-env';
+import PendingList from './PendingList.astro';
+interface Props { dirty: boolean }
+const db = Astro.props.dirty ? await getDb('rw', serverEnv()) : null;
+const summary = db ? await pendingSummary(db) : null;
+const token = randomBytes(18).toString('base64url');
+---
+{summary && (
+  <dialog class="pm-dialog" data-publish-dialog aria-labelledby="pm-title" aria-describedby="pm-when">
+    <form method="post" action="/api/admin/publish" class="pm-body" data-once>
+      <input type="hidden" name="form_token" value={token} />
+      <h2 id="pm-title" class="pm-title">¿Publicamos los cambios?</h2>
+      <PendingList summary={summary} compact />
+      <p id="pm-when" class="pm-text">Así lo van a ver tus clientas en unos minutos.</p>
+      <div class="pm-actions">
+        <button type="submit" class="btn btn-primary pm-btn">Sí, publicar</button>
+        <button type="button" class="btn btn-ghost pm-btn" data-publish-close>No, volver</button>
+      </div>
+    </form>
+  </dialog>
+  <script is:inline src="/admin-publish.js" defer></script>
+)}
+<style is:global>
+  /* Modal de publicar: hoja externa (la CSP no admite estilos inline). Funciona dentro y fuera del panel (la vista previa no
+     usa el diseño del panel). Texto de 20 px o más, botones de 56 px o más. */
+  .pm-dialog { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 0; border-width: 3px; border-style: solid; border-color: var(--color-forest); border-radius: 20px; background: var(--color-paper); color: var(--color-ink); font-size: 1.25rem; line-height: 1.5; overflow: auto; overflow-wrap: anywhere; }
+  .pm-dialog::backdrop { background: rgba(20, 30, 20, 0.6); }
+  .pm-body { display: grid; gap: 1rem; padding: 1.25rem; }
+  .pm-title { margin: 0; font-family: var(--font-sans); font-size: 1.5rem; font-weight: 800; line-height: 1.2; color: var(--color-forest); }
+  .pm-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; font-size: 1.25rem; }
+  .pm-text { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--color-forest); }
+  .pm-actions { display: grid; gap: 1rem; }
+  .pm-dialog .pm-btn { min-height: 56px; width: 100%; font-size: 1.25rem; padding: 0.5rem 1.5rem; }
+  .pm-dialog .btn-primary { background: #7a3f0e; color: #fff; }
+  .pm-dialog .adm-meta { font-size: 1.125rem; }
+</style>

@@ -1,0 +1,91 @@
+---
+// Editor en línea de una sección: la parte real de la página, dibujada con los MISMOS componentes del sitio (HomeSections,
+// en modo `live`) a tamaño natural de celular, y public/admin-editor.js deja tocar cada texto para cambiarlo en su lugar
+// (con un <textarea>, nunca contenteditable). Los datos de cada texto viajan en atributos `data-*` de elementos ocultos.
+// Sin JS la parte queda como imagen (inert) y se edita con los botones "Cambiar este texto" de abajo: nada se rompe.
+import { HOME_PART, textHelp, type EditorField, type Section } from '../lib/editable-texts';
+import type { SiteData } from '../lib/schemas';
+import HomeSections from './HomeSections.astro';
+
+interface Props { section: Section; site: SiteData; fields: EditorField[]; token: string }
+const { section, site, fields, token } = Astro.props;
+const marks = { draftSections: [], draftEvents: [], draftMedia: [] };
+const bad = fields.filter((f) => f.error);
+---
+<section class="adm-ed" aria-labelledby="ed-title" data-editor data-section={section.id}>
+  <h2 id="ed-title" class="adm-first">Tocá un texto para cambiarlo</h2>
+  <p class="adm-hint adm-ed-js" data-ed-help hidden>Cada texto con el lápiz se cambia ahí mismo. Podés cambiar varios y guardar todo junto con el botón de abajo.</p>
+  <p class="adm-hint adm-ed-nojs" data-ed-nojs>Así se ve esta parte de la página. Para cambiar un texto, usá los botones "Cambiar este texto" que están más abajo.</p>
+  {bad.length > 0 && (
+    <div class="adm-summary" role="alert" aria-labelledby="ed-errores">
+      <h2 id="ed-errores">No guardamos nada: revisá estos textos</h2>
+      <ul>{bad.map((f) => <li><strong>{f.field.label}:</strong> {f.error}</li>)}</ul>
+      <p>Lo que escribiste sigue en la pantalla.</p>
+    </div>
+  )}
+  {fields.map((f) => (
+    <div hidden data-ed-field data-key={f.field.key} data-label={f.field.label} data-kind={f.field.kind} data-max={f.field.max} data-rev={f.rev} data-base={f.base} data-value={f.value} data-default={textHelp(f.field).example} data-help={textHelp(f.field).help} data-example={textHelp(f.field).example} data-error={f.error} data-sent={f.sent ? '' : undefined}></div>
+  ))}
+  <div class="adm-ed-stage" data-ed-stage inert>
+    <div class="adm-ed-canvas">
+      <HomeSections part={HOME_PART[section.id]} site={site} events={[]} gallery={[]} testimonials={[]} faq={[]} preview={marks} live />
+    </div>
+  </div>
+  <form method="post" action="/api/admin/textos" class="adm-ed-bar" data-ed-bar hidden aria-label="Guardar los cambios">
+    <input type="hidden" name="modo" value="guardar-seccion" />
+    <input type="hidden" name="seccion" value={section.id} />
+    <input type="hidden" name="form_token" value={token} />
+    <p class="adm-ed-count" role="status" aria-live="polite" data-ed-count>Todavía no cambiaste nada.</p>
+    <div class="adm-ed-ask" data-ed-ask hidden>
+      <p>¿Volvemos todo a como estaba cuando abriste esta pantalla?</p>
+      <div class="adm-ed-btns">
+        <button type="button" class="btn btn-rosa" data-ed-undo-yes>Sí, deshacer</button>
+        <button type="button" class="btn btn-ghost" data-ed-undo-no>No, seguir</button>
+      </div>
+    </div>
+    <div class="adm-ed-btns" data-ed-btns>
+      <button type="button" class="btn btn-ghost" data-ed-undo disabled>Deshacer</button>
+      <button type="submit" class="btn btn-primary" data-ed-save disabled>Guardar</button>
+    </div>
+  </form>
+  <div class="adm-ed-pad" aria-hidden="true"></div>
+</section>
+<style is:global>
+  /* Editor en línea. El contenido dibujado (.adm-ed-stage) reproduce el tamaño real del sitio: no sigue la regla de 20 px del
+     panel (igual que la tarjeta "Así se va a ver"); todo lo demás (barra, cajas de edición, avisos) es del panel: 20 px o más,
+     botones de 56 px o más. Sin movimiento: solo el contorno y el color de fondo cambian. */
+  .adm-ed-js[hidden] { display: none; }
+  .adm-ed.is-on .adm-ed-nojs { display: none; }
+  .adm-ed-stage { margin-top: 1rem; border-width: 2px; border-style: dashed; border-color: var(--color-sage); border-radius: 16px; background: var(--color-cream); overflow: clip; }
+  .adm-ed-canvas { font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.6; text-align: left; font-weight: 400; overflow-wrap: break-word; }
+  @media (min-width: 64rem) { .adm-ed-stage { width: min(calc(100vw - 2rem), 80rem); margin-left: calc(50% - min(calc(100vw - 2rem), 80rem) / 2); } }
+  .adm-ed-target { position: relative; cursor: pointer; outline-style: dashed; outline-width: 2px; outline-color: #4d6342; outline-offset: 4px; border-radius: 4px; }
+  .adm-ed-target::after { content: '\270E' / ''; display: inline-block; margin-left: 0.4rem; padding: 0 0.35rem; border-radius: 9999px; background: #fff; color: #14532d; font-family: var(--font-sans); font-size: 1.25rem; font-style: normal; font-weight: 800; line-height: 1.5; letter-spacing: 0; text-transform: none; vertical-align: middle; }
+  .adm-ed-target:focus-visible { outline-style: solid; outline-width: 4px; outline-color: #14532d; }
+  .adm-ed-target.adm-ed-changed { background: #e8f1dc; }
+  .adm-ed-target.adm-ed-bad { outline-color: #8f2a3d; outline-style: solid; }
+  .adm-ed-gone { display: none !important; }
+  .adm-ed-box { flex: 1 1 100%; width: 100%; max-width: 100%; margin: 0.5rem 0; padding: 0.75rem; border-width: 3px; border-style: solid; border-color: #14532d; border-radius: 16px; background: #fff; color: var(--color-ink); text-align: left; font-family: var(--font-sans); font-size: 1.25rem; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; }
+  .adm-ed-box label { display: block; margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 800; color: #14532d; }
+  .adm-ed-box textarea { display: block; width: 100%; max-width: 100%; min-height: 56px; padding: 8px 10px; border-width: 2px; border-style: solid; border-color: #14532d; border-radius: 12px; background: #fffdf5; color: #1b2a1f; resize: none; overflow: hidden; }
+  .adm-ed-box textarea[aria-invalid='true'] { border-color: #8f2a3d; }
+  .adm-ed-box .adm-ed-small { font-family: var(--font-sans); font-size: 1.25rem; font-weight: 400; line-height: 1.5; }
+  .adm-ed-box p { margin: 0.5rem 0 0; font-size: 1.125rem; line-height: 1.5; color: #1b2a1f; }
+  .adm-ed-box .adm-ed-err, .adm-ed-box .adm-ed-warn { font-weight: 800; color: #7a1f30; }
+  .adm-ed-box .adm-ed-green { margin-top: 1rem; }
+  .adm-ed-box .btn { min-height: 56px; width: 100%; margin-top: 1rem; font-size: 1.25rem; }
+  .adm-ed-box .btn-primary { background: #7a3f0e; color: #fff; }
+  .adm-ed-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); background: var(--color-paper); border-top-width: 3px; border-top-style: solid; border-top-color: var(--color-forest); box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.18); font-size: 1.25rem; }
+  .adm-ed-bar[hidden] { display: none; }
+  .adm-ed-bar > * { max-width: 40rem; margin-left: auto; margin-right: auto; }
+  .adm-ed-count { margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 800; color: var(--color-forest); }
+  .adm-ed-ask { padding: 0.25rem 0; }
+  .adm-ed-ask p { margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 700; color: #7a1f30; }
+  .adm-ed-ask[hidden] { display: none; }
+  .adm-ed-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .adm-ed-bar .btn { min-height: 56px; width: 100%; padding: 0.5rem 0.5rem; font-size: 1.25rem; }
+  .adm-ed-bar .btn-primary { background: #7a3f0e; color: #fff; }
+  .adm-ed-bar .btn-rosa { background: #8f2a3d; color: #fff; }
+  .adm-ed-bar .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+  .adm-ed-pad { height: 9rem; }
+</style>
