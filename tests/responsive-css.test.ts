@@ -53,7 +53,7 @@ describe('panel', () => {
 });
 
 describe('hero: logo grande en escritorio, oculto en celular', () => {
-  const home = read('src/components/HomePage.astro');
+  const home = read('src/components/HomeSections.astro'); // la portada vive en HomeSections
   const logoBlock = home.match(/<div class="hero-in relative[^"]*"[^>]*>\s*<div class="logo-frame[\s\S]*?<\/div>/)?.[0] ?? '';
   it('el bloque del logo está oculto por debajo de lg y visible desde lg', () => {
     expect(logoBlock).toContain('hidden');

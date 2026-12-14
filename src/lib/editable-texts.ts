@@ -21,6 +21,12 @@ export const SECTIONS: readonly Section[] = [
   { id: 'contacto', title: 'Contacto', intro: 'El título y el texto de cierre.', anchor: 'contacto' },
 ];
 export const SECTION_IDS = SECTIONS.map((s) => s.id) as SectionId[];
+
+/** Partes de la home (las dibuja HomeSections) y cuál corresponde a cada sección del panel. */
+export type HomePart = 'hero' | 'hacemos' | 'talleres' | 'galeria' | 'clientes' | 'encargar' | 'faq' | 'contacto';
+export const HOME_PART: Record<SectionId, HomePart> = {
+  portada: 'hero', 'que-hacemos': 'hacemos', talleres: 'talleres', galeria: 'galeria', clientes: 'clientes', 'como-encargar': 'encargar', preguntas: 'faq', contacto: 'contacto',
+};
 export const parseSection = (v: unknown): Section | null => SECTIONS.find((s) => s.id === v) ?? null;
 
 const f = (section: SectionId, key: string, label: string, kind: TextKind, max: number, help?: string): TextField => ({ key, section, label, kind, max, help });

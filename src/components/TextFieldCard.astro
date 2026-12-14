@@ -1,6 +1,7 @@
 ---
 // Formulario de UN texto (una pantalla por texto). El título de la portada lleva además la palabra en verde (opcional),
 // que se guarda junto con él. Sin JS: el contador se calcula acá; con JS (public/admin.js) se actualiza al escribir.
+// `data-live*` es lo que lee public/admin-live.js para actualizar la tarjeta "Así se va a ver" (el contenido del slot).
 import { lettersLeft } from '../lib/admin-help';
 import { defaultText, fieldSlug, statusOf, textHelp, type TextField, type TextRow } from '../lib/editable-texts';
 interface Part { field: TextField; value: string; error?: string }
@@ -12,7 +13,7 @@ const canReset = status === 'cambiado' || status === 'personalizado' || main.val
 const parts = [{ ...main, label: main.field.label, optional: false }, ...(highlight ? [{ ...highlight, label: 'Cambiar la palabra en verde (opcional)', optional: true }] : [])].map((p) => {
   const slug = fieldSlug(p.field);
   const help = textHelp(p.field);
-  return { ...p, slug, help: p.optional ? 'Es la palabra o frase del título que se ve en verde. Tiene que estar escrita igual dentro del título.' : help.help, example: help.example, len: [...p.value].length, describedBy: [`h-${slug}`, `x-${slug}`, p.error ? `e-${slug}` : ''].filter(Boolean).join(' ') };
+  return { ...p, original: defaultText(p.field.key), slug, help: p.optional ? 'Es la palabra o frase del título que se ve en verde. Tiene que estar escrita igual dentro del título.' : help.help, example: help.example, len: [...p.value].length, describedBy: [`h-${slug}`, `x-${slug}`, p.error ? `e-${slug}` : ''].filter(Boolean).join(' ') };
 });
 ---
 <form method="post" action="/api/admin/textos" class="paper adm-card adm-form" id="editar">
@@ -21,13 +22,14 @@ const parts = [{ ...main, label: main.field.label, optional: false }, ...(highli
     <div class="adm-field">
       <label for={`f-${p.slug}`}>{p.optional ? p.label : 'Escribí el texto nuevo'}</label>
       {p.field.kind === 'line'
-        ? <input type="text" id={`f-${p.slug}`} name={p.optional ? 'highlight' : 'value'} value={p.value} required maxlength={p.field.max} autocomplete="off" aria-invalid={p.error ? 'true' : undefined} aria-describedby={p.describedBy} data-count={`c-${p.slug}`} />
-        : <textarea id={`f-${p.slug}`} name="value" required maxlength={p.field.max} rows="5" aria-invalid={p.error ? 'true' : undefined} aria-describedby={p.describedBy} data-count={`c-${p.slug}`}>{p.value}</textarea>}
+        ? <input type="text" id={`f-${p.slug}`} name={p.optional ? 'highlight' : 'value'} value={p.value} required maxlength={p.field.max} autocomplete="off" aria-invalid={p.error ? 'true' : undefined} aria-describedby={p.describedBy} data-count={`c-${p.slug}`} data-live={p.field.key} data-live-max={p.field.max} data-live-default={p.original} />
+        : <textarea id={`f-${p.slug}`} name="value" required maxlength={p.field.max} rows="5" aria-invalid={p.error ? 'true' : undefined} aria-describedby={p.describedBy} data-count={`c-${p.slug}`} data-live={p.field.key} data-live-max={p.field.max} data-live-default={p.original}>{p.value}</textarea>}
       <p class="adm-hint" id={`h-${p.slug}`}><span id={`c-${p.slug}`}>{lettersLeft(p.len, p.field.max)}</span> {p.help} Escribí solo texto, sin formato.</p>
       <p class="adm-hint" id={`x-${p.slug}`}>Por ejemplo: <q>{p.example}</q></p>
       {p.error && <p class="adm-error" id={`e-${p.slug}`} role="alert">{p.error}</p>}
     </div>
   ))}
+  <slot />
   <div class="adm-actions">
     <button type="submit" name="accion" value="guardar" class="btn btn-primary">Guardar este texto</button>
     <button type="submit" name="accion" value="siguiente" class="btn btn-ghost">{hasNext ? 'Guardar y pasar al siguiente' : 'Guardar y volver a la lista'}</button>

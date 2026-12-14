@@ -202,3 +202,37 @@ Las usuarias del panel son adultas mayores y lo usan casi siempre desde el celul
 - **Un texto por pantalla.** `/admin/textos/<seccion>/<campo>`: el campo es la clave sin puntos y en minúsculas (`fieldSlug`: `hero.secondaryCta` es `hero-secondarycta`), validado contra la lista blanca y la sección; cualquier otra cosa es la página amable 404 sin tocar la base y el guard sigue rechazando con 400 los rastros de evasión. La frase destacada no tiene pantalla: su dirección redirige a la del título, que la guarda junto con él (`savePair`: una sola sentencia que exige que ni el título ni la frase hayan cambiado desde que se leyeron). La página de sección pasó a ser una lista; las listas (clientes, preguntas) conservan su pantalla.
 - **Guardar.** `POST /api/admin/textos` acepta `accion` = `guardar` (vuelve a la misma pantalla con aviso), `siguiente` (al próximo texto o, si era el último, a la lista), `original` y `descartar`. Hay un solo campo por pantalla (dos en la del título), así que guardar uno no pisa lo escrito en otro. El contador de letras se calcula en el servidor y `public/admin.js` lo actualiza en vivo (`data-count` apunta al id del contador).
 - **Saludo.** `ADMIN_NAMES` (`correo:Nombre,...`, ver `src/lib/admin-names.ts`) se lee en el guard con la misma allowlist y completa `locals.user.name`. Entradas inválidas se ignoran; los datos reales viven en Vercel, no en el repo.
+
+## Vista en vivo al editar un texto
+
+Las dueñas quieren ver cómo queda un cambio mientras lo escriben, parecido a WordPress. Se evaluaron cuatro caminos; en este PR se implementó el primero y los otros quedan documentados para decidir después de probar con ellas.
+
+### Opciones de vista en vivo evaluadas
+
+1. **Tarjeta "Así se va a ver" dentro de la pantalla de editar (implementada en este PR).**
+   - Qué es: debajo del campo (y encima de los botones de guardar) hay una tarjeta con la parte real de la home donde vive el texto, dibujada en el servidor con los mismos componentes que el sitio público. Con JavaScript se actualiza letra por letra; sin JavaScript muestra el texto guardado y el formulario funciona igual.
+   - Costo: bajo. Un componente por parte (`HomeSections.astro`, que la home pública también usa), la tarjeta (`LivePreviewCard.astro`), `public/admin-live.js` y unas reglas en el CSS global del panel. No cambia la arquitectura, ni la CSP, ni el HTML o la hoja de estilos públicos (se verifica comparando el build contra el de `main`).
+   - Riesgo: bajo. El script solo escribe con `textContent`, no hace pedidos ni guarda nada; la tarjeta no se puede tocar (`inert`) y no se lee dos veces (`aria-hidden`). Limitación: la parte se achica con `zoom` y los puntos de corte de la página dependen del ancho de la ventana, así que en compu la parte se arma como en pantalla grande y se achica más. Los mensajes de clientes y las preguntas frecuentes no se actualizan en vivo: en esas pantallas la tarjeta muestra la parte como está y se refresca al guardar. Tampoco se muestra la columna al costado en pantallas anchas: con los puntos de corte por ventana la parte se vería apretada, así que va siempre debajo del campo.
+   - Estado: implementada. El dueño va a probarla con las usuarias para decidir si alcanza como solución definitiva.
+2. **Pantalla dividida o pestañas "Escribir | Ver" con la vista previa completa en un iframe.**
+   - Costo: medio. Una pantalla nueva con el formulario y un iframe que recarga `/admin/vista-previa` (o recibe el texto por `postMessage`).
+   - Riesgo: medio. La vista previa hoy no se puede enmarcar: habría que permitir `frame-ancestors 'self'` y `X-Frame-Options: SAMEORIGIN` solo en `/admin/vista-previa`. Es una excepción de seguridad que hay que revisar (clickjacking, que ninguna otra ruta del panel quede enmarcable). En celular solo sirve como pestañas, no como pantalla dividida, y el iframe con la home entera pesa y se scrollea dentro de otro scroll, lo que confunde.
+   - Por qué se pospone: pide aflojar la seguridad del panel y su mejora sobre la opción 1 es menor en celular, que es donde se usa. Si la 1 no alcanza, es el siguiente paso.
+3. **Edición directa sobre la página (como el personalizador de WordPress).**
+   - Costo: alto. Hay que marcar cada texto como editable en la página, manejar el foco y el teclado del celular, y volver a guardar cada texto con las mismas reglas de validación.
+   - Riesgo: alto para quienes lo usan. Tocar un texto en una página chica del celular se confunde con navegar, el teclado tapa media pantalla y es fácil cambiar algo sin querer. Además mezcla la página pública con el panel (más superficie de ataque).
+   - Por qué se pospone: viable, pero es lo más caro y lo menos seguro de usar para el público objetivo en celular.
+4. **Cambios visibles en segundos en el sitio real.**
+   - Costo: alto. La home pasaría a renderizado bajo demanda o a regeneración incremental, en lugar de ser estática.
+   - Riesgo: alto. Cada visita depende de la base de datos, se pierde la robustez del sitio estático (si la base falla, el sitio falla), crece el gasto y hay que resolver cómo conviven los borradores con lo publicado, porque hoy lo no publicado nunca llega al sitio.
+   - Por qué se pospone: cambia el modelo de publicación ("Sí, publicar") que las usuarias ya conocen, y lo que se busca (ver el cambio antes de publicar) lo resuelven mejor las opciones 1 y 2.
+
+### Notas de implementación de la opción 1
+
+- **Mismo marcado que el sitio.** La home se partió en `src/components/HomeSections.astro` (una parte por vez: portada, qué hacemos, talleres y ferias, galería, clientes, cómo encargar, preguntas y contacto). `HomePage.astro` la usa ocho veces y la tarjeta una; el HTML público no cambia.
+- **`data-live-key`.** Cada texto editable de la tarjeta lleva `data-live-key="<clave de la lista blanca>"`. Solo se emite con `live` (la tarjeta); ni el sitio público ni la vista previa completa lo llevan. Dentro de un botón con ícono, `LiveText.astro` envuelve el texto en un `<span>` solo en la tarjeta.
+- **Par título y palabra en verde.** El título lleva la clave `hero.title` y el script lo vuelve a armar como `HomeSections` (primera aparición de la palabra, tomando U+00A0 como un espacio común, igual que `alignHighlight` al guardar). Si la palabra no está en el título o está vacía, no hay pincelada y la tarjeta lo avisa.
+- **Vacíos y límites.** Campo vacío: se ve el texto de siempre en gris. Más largo que el máximo: se corta en el máximo, contando letras y no unidades.
+- **Accesibilidad.** La parte dibujada va con `aria-hidden` e `inert`. Lo que se anuncia es un texto aparte con `aria-live="polite"` que se actualiza una sola vez, 1,5 segundos después de dejar de escribir. El destello de color al cambiar solo ocurre con `prefers-reduced-motion: no-preference` y cambia únicamente el color de fondo.
+- **CSP.** `public/admin-live.js` es un archivo externo; el CSS vive en el archivo global del panel; no hay estilos ni scripts inline. `scripts/panel-csp-check.mjs` revisa también `HomeSections`, `LiveText` y `LivePreviewCard`.
+- **Tamaño de letra.** El texto del panel de la tarjeta (título, ayudas, botón) sigue las reglas de 20 px y 56 px. El contenido de la parte dibujada reproduce el tamaño real del sitio, achicado, y queda afuera de esa regla (`.adm-live-body`): es una vista previa, no texto del panel.

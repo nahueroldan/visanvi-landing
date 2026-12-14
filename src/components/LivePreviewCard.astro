@@ -1,0 +1,44 @@
+---
+// Tarjeta "Así se va a ver": la parte real de la página donde vive el texto que se está editando, dibujada en el servidor
+// con los MISMOS componentes que el sitio público (HomeSections, en modo vista previa). Con JS, public/admin-live.js la va
+// actualizando mientras se escribe (solo con textContent). Sin JS queda con el texto guardado. Es una vista de ejemplo:
+// no se toca (inert), no se lee dos veces (aria-hidden) y se achica con CSS (.adm-live-zoom) para entrar en el celular.
+// `live`: false en las pantallas de listas (mensajes y preguntas): se ve la parte como está, sin actualizarse al escribir.
+import { HOME_PART, type Section } from '../lib/editable-texts';
+import type { SiteData } from '../lib/schemas';
+import HomeSections from './HomeSections.astro';
+
+interface Props {
+  section: Section;
+  site: SiteData;
+  testimonials: SiteData['clients']['items'];
+  faq: SiteData['faq']['items'];
+  /** A la vista previa completa, con el ancla de esta parte */
+  where: string;
+  live: boolean;
+  /** Clave del texto que se está editando (para el aviso de "cuándo se ve") */
+  editing?: string;
+}
+const { section, site, testimonials, faq, where, live, editing } = Astro.props;
+// Textos que en la página solo aparecen en ciertos casos: se aclara para que no sorprenda
+const WHEN: Record<string, string> = {
+  'events.empty': 'Este mensaje se ve cuando no hay talleres ni ferias próximos.',
+  'gallery.intro': 'Este texto se ve cuando ya hay fotos o videos cargados.',
+};
+const when = editing ? WHEN[editing] : undefined;
+const marks = { draftSections: [], draftEvents: [], draftMedia: [] };
+---
+<section class="paper adm-live" aria-labelledby="vivo" data-live-card={live ? '' : undefined}>
+  <h2 id="vivo">Así se va a ver (todavía no está en la página)</h2>
+  <p class="adm-hint">{live ? 'Es la parte de la página donde está este texto, en chiquito. Se va armando mientras escribís.' : 'Es la parte de la página como está ahora, en chiquito. Se actualiza cuando guardás.'}</p>
+  <p class="adm-hint adm-live-warn" data-live-warn hidden></p>
+  <p class="adm-hint" role="status" aria-live="polite" data-live-status></p>
+  {when && <p class="adm-hint">{when}</p>}
+  <div class="adm-live-body" aria-hidden="true" inert>
+    <div class="adm-live-zoom">
+      <HomeSections part={HOME_PART[section.id]} site={site} events={[]} gallery={[]} testimonials={testimonials} faq={faq} preview={marks} live={live} />
+    </div>
+  </div>
+  <div class="adm-actions"><a href={where} class="btn btn-ghost">Ver la página completa</a></div>
+  {live && <script is:inline src="/admin-live.js" defer></script>}
+</section>
