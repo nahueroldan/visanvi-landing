@@ -1,6 +1,6 @@
 ---
 import Layout from './Layout.astro';
-interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' }
+interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' }
 const { title, current = 'panel' } = Astro.props;
 ---
 <Layout title={`${title} | Visanvi`} description="Panel de administración" noindex panel>
@@ -9,6 +9,8 @@ const { title, current = 'panel' } = Astro.props;
       <a href="/admin" aria-current={current === 'panel' ? 'page' : undefined}>Panel</a>
       <a href="/admin/eventos" aria-current={current === 'eventos' ? 'page' : undefined}>Eventos</a>
       <a href="/admin/galeria" aria-current={current === 'galeria' ? 'page' : undefined}>Galería</a>
+      <a href="/admin/textos" aria-current={current === 'textos' ? 'page' : undefined}>Textos</a>
+      <a href="/admin/vista-previa">Vista previa</a>
     </nav>
   </header>
   <main id="main" class="adm-main">

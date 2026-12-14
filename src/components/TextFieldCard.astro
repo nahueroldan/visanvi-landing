@@ -1,0 +1,27 @@
+---
+import { defaultText, statusOf, type TextField, type TextRow } from '../lib/editable-texts';
+interface Props { field: TextField; row?: TextRow; value: string; error?: string }
+const { field, row, value, error } = Astro.props;
+const status = statusOf(row);
+const original = defaultText(field.key);
+const slug = field.key.replaceAll('.', '-');
+const STATUS = { original: 'Texto original', personalizado: 'Publicado, distinto del original', cambiado: 'Cambiado, sin publicar' } as const;
+const describedBy = [`h-${slug}`, error ? `e-${slug}` : ''].filter(Boolean).join(' ');
+const len = [...value].length;
+---
+<form method="post" action="/api/admin/textos" class="paper adm-card adm-form adm-field" id={`t-${slug}`}>
+  <input type="hidden" name="key" value={field.key} />
+  <label for={`f-${slug}`}>{field.label}</label>
+  <div class="adm-chips"><span class:list={['chip', status === 'cambiado' && 'chip-mock']}>{STATUS[status]}</span></div>
+  {field.kind === 'line'
+    ? <input type="text" id={`f-${slug}`} name="value" value={value} required maxlength={field.max} autocomplete="off" aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy} data-count />
+    : <textarea id={`f-${slug}`} name="value" required maxlength={field.max} rows="4" aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy} data-count>{value}</textarea>}
+  <p class="adm-hint" id={`h-${slug}`}><span data-counter>{len} de {field.max} caracteres.</span> Solo texto: no se interpretan etiquetas ni formato.{field.help ? ` ${field.help}` : ''}</p>
+  {error && <p class="adm-error" id={`e-${slug}`} role="alert">{error}</p>}
+  {value !== original && <details class="adm-hint"><summary>Ver el texto original</summary><p>{original}</p></details>}
+  <div class="adm-actions">
+    <button type="submit" name="accion" value="guardar" class="btn btn-primary">Guardar borrador</button>
+    {(status === 'cambiado' || status === 'personalizado' || value !== original) && <button type="submit" name="accion" value="original" class="btn btn-ghost">Volver al texto original</button>}
+    {status === 'cambiado' && <button type="submit" name="accion" value="descartar" class="btn btn-ghost">Deshacer el cambio sin publicar</button>}
+  </div>
+</form>
