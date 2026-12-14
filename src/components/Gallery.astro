@@ -1,62 +1,13 @@
 ---
-import { Icon } from 'astro-icon/components';
 import type { GalleryItemData, SiteData } from '../lib/schemas';
+import GalleryGrid from './GalleryGrid.astro';
 
+// Galería del sitio público: el marcado vive en GalleryGrid (la vista previa del panel lo usa sin este script,
+// porque la CSP del panel no admite scripts inline).
 interface Props { items: GalleryItemData[]; site: SiteData }
-const { items, site: c } = Astro.props;
-const g = c.gallery;
-// Solo se muestran las categorías que tienen ítems
-const present = (['taller', 'macetas', 'kokedamas', 'ferias'] as const).filter((k) => items.some((i) => i.category === k));
-const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
+const { items, site } = Astro.props;
 ---
-<div data-gallery data-label-video={g.video} data-label-video-mock={g.videoMock} data-label-mock={g.mockBadge}>
-  <div class="filter-bar mb-8 flex-wrap justify-center gap-2" role="group" aria-label={g.filterLabel}>
-    <button type="button" class="filter" data-filter="all" aria-pressed="true">{g.categories.all}</button>
-    {present.map((k) => <button type="button" class="filter" data-filter={k} aria-pressed="false">{catLabel(k)}</button>)}
-  </div>
-
-  <ul class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-    {items.map((i) => (
-      <li class="contents">
-        <button
-          type="button"
-          class="tile"
-          data-tile
-          data-category={i.category}
-          data-type={i.type}
-          data-src={i.src}
-          data-poster={i.poster ?? ''}
-          data-width={i.width}
-          data-height={i.height}
-          data-alt={i.alt}
-          data-caption={i.caption ?? ''}
-          data-mock={String(i.mock)}
-          aria-label={`${g.open}: ${i.caption ?? i.alt}${i.type === 'video' ? ` (${g.video})` : ''}`}
-        >
-          <img src={i.thumb ?? (i.type === 'video' ? i.poster : i.src)} alt={i.alt} width={i.width ?? 400} height={i.height ?? 500} loading="lazy" decoding="async" />
-          {i.type === 'video' && <span class="tile-play" aria-hidden="true"><span><Icon name="ph:play-fill" /></span></span>}
-          {i.mock && <span class="chip chip-mock tile-tag" aria-hidden="true">{g.mockBadge}</span>}
-        </button>
-      </li>
-    ))}
-  </ul>
-
-  <dialog class="lightbox" data-lightbox aria-label={g.dialogLabel}>
-    <button type="button" class="lb-close" data-lb-close aria-label={g.close}><Icon name="ph:x" aria-hidden="true" /></button>
-    <figure>
-      <div class="lb-media" data-lb-media></div>
-      <figcaption class="px-6 pt-4 text-center">
-        <p class="font-display text-2xl text-forest" data-lb-caption style="font-family: var(--font-display);"></p>
-        <p class="mt-1 text-sm font-bold text-muted" data-lb-note></p>
-      </figcaption>
-    </figure>
-    <div class="flex items-center justify-between gap-2 px-4 pb-6 pt-3 sm:px-6">
-      <button type="button" class="btn btn-ghost !px-4" data-lb-prev><Icon name="ph:caret-left" aria-hidden="true" />{g.prev}</button>
-      <p class="whitespace-nowrap text-sm font-bold text-muted" data-lb-count aria-live="polite"></p>
-      <button type="button" class="btn btn-ghost !px-4" data-lb-next>{g.next}<Icon name="ph:caret-right" aria-hidden="true" /></button>
-    </div>
-  </dialog>
-</div>
+<GalleryGrid items={items} site={site} />
 
 <script>
   const root = document.querySelector<HTMLElement>('[data-gallery]');
