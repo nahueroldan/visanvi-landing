@@ -1,13 +1,13 @@
 ---
 import { WHEN_LIVE_MEDIA } from '../lib/admin-http';
-import { ACCEPT } from '../lib/media-client';
-import { CATEGORY_LABELS, EDIT_FIELDS, MEDIA_LIMITS, SORT_MAX, type EditField, type MediaValues } from '../lib/media-form';
+import { ACCEPT_CAMERA, ACCEPT_GALLERY, MOV_HELP_BUTTON, MOV_STEPS, RETRY_LABEL } from '../lib/media-client';
+import { ALT_EXAMPLES, CATEGORY_LABELS, EDIT_FIELDS, MEDIA_LIMITS, mediaMoreOpen, SORT_MAX, type EditField, type MediaValues } from '../lib/media-form';
 import { GALLERY_CATEGORIES } from '../lib/schemas';
 
 // Formulario de metadatos de la galería. En modo `create` agrega el selector de archivo (la subida directa a Blob
 // la hace el script de la página) y los campos ocultos que llenan las URLs ya subidas.
-interface Props { token?: string; action: string; values: MediaValues; errors: Record<string, string>; submit: string; cancelHref: string; create?: boolean }
-const { token, action, values, errors, submit, cancelHref, create = false } = Astro.props;
+interface Props { token?: string; action: string; values: MediaValues; errors: Record<string, string>; submit: string; cancelHref: string; create?: boolean; /** Enlace de WhatsApp con el mensaje del video del iPhone (null: sin botón de ayuda). */ movHelp?: string | null }
+const { token, action, values, errors, submit, cancelHref, create = false, movHelp = null } = Astro.props;
 const labels: Record<EditField, string> = {
   caption: 'Título (si querés)', alt_es: 'Contá qué se ve en la foto', category: '¿De qué es?', sort_order: 'Lugar en la lista', status: '¿Mostrar en la página?',
 };
@@ -16,6 +16,8 @@ const fileError = errors.file ?? errors.src ?? errors.thumb_src ?? errors.poster
 const failed = EDIT_FIELDS.filter((f) => errors[f]);
 const total = failed.length + (fileError ? 1 : 0);
 const uploaded = create && values.src !== '' && values.src.startsWith('https://');
+const open = mediaMoreOpen(values, errors, create);
+const example = ALT_EXAMPLES[values.category as keyof typeof ALT_EXAMPLES] ?? ALT_EXAMPLES.macetas;
 const a11y = (f: EditField, hint = false) => ({
   id: `f-${f}`,
   name: f,
@@ -36,21 +38,37 @@ const a11y = (f: EditField, hint = false) => ({
     </div>
   )}
   {create && (
-    <div class="adm-field adm-filebox">
-      <label for="f-file">Foto o video</label>
+    <ol class="adm-step-list adm-steps3" aria-label="Los 3 pasos" data-steps>
+      <li class="is-now" data-step="1"><span class="adm-step-n">1</span> Foto o video</li>
+      <li data-step="2"><span class="adm-step-n">2</span> Contá qué se ve</li>
+      <li data-step="3"><span class="adm-step-n">3</span> Guardar</li>
+    </ol>
+  )}
+  {create && (
+    <div class="adm-field adm-filebox" id="f-file">
+      <h2 class="adm-step-title">Paso 1: la foto o el video</h2>
       {uploaded ? (
         <p class="adm-hint" id="h-file">Ya elegiste el archivo: completá los datos y guardá. Si querés cambiarlo, elegí otro.</p>
       ) : (
-        <p class="adm-hint" id="h-file">Elegí una foto o un video de tu celular. Las fotos se achican solas y se les quita el lugar donde se sacaron. Los videos pueden durar hasta 45 segundos.</p>
+        <p class="adm-hint" id="h-file">Sacá una foto ahora o elegí una de tu galería. Las fotos se achican solas y se les quita el lugar donde se sacaron. Los videos pueden durar hasta 45 segundos.</p>
       )}
-      <input type="file" id="f-file" accept={ACCEPT} required={!uploaded} aria-describedby={fileError ? 'h-file e-file' : 'h-file'} aria-invalid={fileError ? 'true' : undefined} data-file />
+      <div class="adm-picks">
+        <input type="file" class="adm-sr" id="f-file-camera" accept={ACCEPT_CAMERA} capture="environment" aria-describedby={fileError ? 'h-file e-file' : 'h-file'} data-file />
+        <label for="f-file-camera" class="btn btn-primary adm-pick">Sacar una foto ahora</label>
+        <input type="file" class="adm-sr" id="f-file-gallery" accept={ACCEPT_GALLERY} aria-describedby={fileError ? 'h-file e-file' : 'h-file'} data-file />
+        <label for="f-file-gallery" class="btn btn-ghost adm-pick">Elegir de mi galería</label>
+      </div>
       <p class="adm-error" id="e-file" role="alert" data-file-error hidden={!fileError}>{fileError ?? ''}</p>
+      <div class="adm-mov" data-mov-help hidden>
+        <ol class="adm-steps">{MOV_STEPS.map((t) => <li>{t}</li>)}</ol>
+        {movHelp && <a href={movHelp} class="btn adm-mov-btn" target="_blank" rel="noopener noreferrer" aria-label={`${MOV_HELP_BUTTON} (se abre en otra ventana)`}>{MOV_HELP_BUTTON}</a>}
+      </div>
       <div class="adm-preview" data-preview>
         {uploaded && (values.type === 'video' ? <img src={values.poster} alt="Portada del video elegido" width="160" height="200" /> : <img src={values.thumb_src || values.src} alt="Foto elegida" width="160" height="200" />)}
       </div>
       <p class="adm-hint" role="status" data-status></p>
       <div class="adm-progress" role="progressbar" aria-label="Progreso de la subida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-progress hidden><div data-progress-bar></div></div>
-      <p class="adm-hint" aria-hidden="true" data-progress-text hidden></p>
+      <button type="button" class="btn btn-primary adm-retry" data-retry hidden>{RETRY_LABEL}</button>
       <input type="hidden" name="type" value={values.type} data-field="type" />
       <input type="hidden" name="src" value={values.src} data-field="src" />
       <input type="hidden" name="thumb_src" value={values.thumb_src} data-field="thumb_src" />
@@ -60,40 +78,45 @@ const a11y = (f: EditField, hint = false) => ({
     </div>
   )}
   <div class="adm-field">
+    {create && <h2 class="adm-step-title">Paso 2: contá qué se ve</h2>}
     <label for="f-alt_es">{labels.alt_es}</label>
-    <textarea {...a11y('alt_es', true)} required minlength="5" maxlength={MEDIA_LIMITS.alt_es} rows="3">{values.alt_es}</textarea>
-    <p class="adm-hint" id="h-alt_es">Para que lo lean personas que no ven bien. Ej.: maceta pintada a mano con flores rosas. Entre 5 y {MEDIA_LIMITS.alt_es} letras.</p>
+    <textarea {...a11y('alt_es', true)} required minlength="5" maxlength={MEDIA_LIMITS.alt_es} rows="3" placeholder={`Ej.: ${example}`} data-alt>{values.alt_es}</textarea>
+    <p class="adm-hint" id="h-alt_es">Es para que lo lean personas que no ven bien. Escribí una frase corta, de 5 a {MEDIA_LIMITS.alt_es} letras.{!create && ` Ej.: ${example}.`}</p>
     {errors.alt_es && <p class="adm-error" id="e-alt_es">{errors.alt_es}</p>}
   </div>
-  <div class="adm-field">
-    <label for="f-caption">{labels.caption}</label>
-    <input type="text" {...a11y('caption')} value={values.caption} maxlength={MEDIA_LIMITS.caption} autocomplete="off" />
-    {errors.caption && <p class="adm-error" id="e-caption">{errors.caption}</p>}
-  </div>
-  <div class="adm-row">
-    <div class="adm-field">
-      <label for="f-category">{labels.category}</label>
-      <select {...a11y('category')} required>
-        {GALLERY_CATEGORIES.map((c) => <option value={c} selected={values.category === c}>{CATEGORY_LABELS[c]}</option>)}
-      </select>
-      {errors.category && <p class="adm-error" id="e-category">{errors.category}</p>}
+  <details class="adm-extra" open={open}>
+    <summary>Más opciones</summary>
+    <div class="adm-extra-body">
+      <div class="adm-field">
+        <label for="f-caption">{labels.caption}</label>
+        <input type="text" {...a11y('caption')} value={values.caption} maxlength={MEDIA_LIMITS.caption} autocomplete="off" />
+        {errors.caption && <p class="adm-error" id="e-caption">{errors.caption}</p>}
+      </div>
+      <div class="adm-field">
+        <label for="f-category">{labels.category}</label>
+        <select {...a11y('category')} required data-category>
+          {GALLERY_CATEGORIES.map((c) => <option value={c} selected={values.category === c} data-example={`Ej.: ${ALT_EXAMPLES[c]}`}>{CATEGORY_LABELS[c]}</option>)}
+        </select>
+        {errors.category && <p class="adm-error" id="e-category">{errors.category}</p>}
+      </div>
+      <div class="adm-field">
+        <label for="f-sort_order">{labels.sort_order}</label>
+        <input type="number" {...a11y('sort_order', true)} value={values.sort_order} min="0" max={SORT_MAX} step="1" inputmode="numeric" />
+        <p class="adm-hint" id="h-sort_order">Mientras más chico el número, más arriba.</p>
+        {errors.sort_order && <p class="adm-error" id="e-sort_order">{errors.sort_order}</p>}
+      </div>
+      <fieldset class="adm-field adm-fieldset" aria-describedby={['h-status', errors.status ? 'e-status' : ''].filter(Boolean).join(' ')}>
+        <legend>{labels.status}</legend>
+        <div class="adm-choices">
+          <label class="adm-choice" for="f-status"><input type="radio" id="f-status" name="status" value="published" checked={values.status === 'published'} /><span>Sí</span></label>
+          <label class="adm-choice" for="f-status-draft"><input type="radio" id="f-status-draft" name="status" value="draft" checked={values.status !== 'published'} /><span>Todavía no</span></label>
+        </div>
+        <p class="adm-hint" id="h-status">{WHEN_LIVE_MEDIA}</p>
+        {errors.status && <p class="adm-error" id="e-status">{errors.status}</p>}
+      </fieldset>
     </div>
-    <div class="adm-field">
-      <label for="f-sort_order">{labels.sort_order}</label>
-      <input type="number" {...a11y('sort_order', true)} value={values.sort_order} min="0" max={SORT_MAX} step="1" inputmode="numeric" />
-      <p class="adm-hint" id="h-sort_order">Mientras más chico el número, más arriba.</p>
-      {errors.sort_order && <p class="adm-error" id="e-sort_order">{errors.sort_order}</p>}
-    </div>
-  </div>
-  <div class="adm-field">
-    <label for="f-status">{labels.status}</label>
-    <select {...a11y('status', true)} required>
-      <option value="published" selected={values.status === 'published'}>Sí</option>
-      <option value="draft" selected={values.status !== 'published'}>Todavía no</option>
-    </select>
-    <p class="adm-hint" id="h-status">{WHEN_LIVE_MEDIA}</p>
-    {errors.status && <p class="adm-error" id="e-status">{errors.status}</p>}
-  </div>
+  </details>
+  {create && <h2 class="adm-step-title">Paso 3: guardar</h2>}
   <div class="adm-actions">
     <button type="submit" class="btn btn-primary" data-submit>{submit}</button>
     <a href={cancelHref} class="btn btn-ghost">Volver sin guardar</a>

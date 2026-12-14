@@ -372,7 +372,12 @@ describe('páginas de la galería', () => {
 
   it('nueva: formulario con accept, token, aviso de JavaScript y alt obligatorio', async () => {
     const { html } = await render(NewPage, '/admin/galeria/nueva');
-    expect(html).toContain('accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"');
+    // dos botones grandes: la cámara (capture) y la galería (sin capture, con videos)
+    expect(html).toMatch(/<input type="file"[^>]*id="f-file-camera"[^>]*accept="image\/\*" capture="environment"/);
+    expect(html).toMatch(/<input type="file"[^>]*id="f-file-gallery"[^>]*accept="image\/\*,video\/mp4,video\/webm"/);
+    expect(html.match(/capture=/g)).toHaveLength(1);
+    expect(html).toContain('>Sacar una foto ahora</label>');
+    expect(html).toContain('>Elegir de mi galería</label>');
     expect(html).toContain('<noscript>');
     expect(html).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
     expect(html).toMatch(/<textarea[^>]*id="f-alt_es"[^>]*required/);

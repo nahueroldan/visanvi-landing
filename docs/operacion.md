@@ -189,3 +189,11 @@ Antes de dar el sitio por publicado:
 - **Publicar** es `/admin/publicar` (paso 1: qué cambió; paso 2: mirar cómo queda; paso 3: "Sí, publicar ahora"). El resultado se muestra en `/admin/publicar/listo` con lenguaje simple: listo, "Ya publicaste hace un momento" (cooldown de 2 minutos), "Todavía no se puede publicar" (falta `DEPLOY_HOOK_URL`) o "No pudimos publicar ahora" (el hook falló; en `audit_log` queda `publish_failed` con el motivo). Un doble toque no publica dos veces (token de un solo uso; el cron borra los viejos).
 - **Textos:** cada uno se edita en `/admin/textos/<seccion>/<campo>`. El título de la portada y su palabra en verde se guardan juntos. Lo que reemplaza un texto queda en `audit_log` (`from` y `to`), como siempre.
 - **Saludo por nombre:** variable `ADMIN_NAMES` en Vercel, formato `correo:Nombre,correo2:Nombre2`. Requiere un redeploy para tomar cambios. Si un nombre no aparece, revisá que el correo sea el mismo que en `ADMIN_EMAILS` y que el nombre use solo letras, espacios, apóstrofe, punto o guion (hasta 40 letras).
+
+## Notas de la tanda 2B (para quien mantiene el panel)
+
+- **Talleres, ferias y fotos nuevos se muestran por defecto.** Ya no hace falta "pasarlos a publicados": se ven en la página en la próxima publicación. Para esconder uno, "No mostrar por ahora" o "Sacar de la página" desde la lista.
+- **Bienvenida del inicio.** Se oculta con una cookie del navegador (`__Host-welcome`); si alguien cambia de celular la vuelve a ver. Se puede ver de nuevo desde Ayuda.
+- **Recordatorio de cambios sin publicar.** Aparece en el inicio pasadas 24 horas del último cambio guardado. No publica nada solo.
+- **Video del iPhone (.mov).** Se rechaza a propósito; el aviso explica cómo grabarlo "Más compatible" y ofrece el WhatsApp de ayuda (`ADMIN_HELP_WHATSAPP`).
+- **Pendiente de probar en un celular real:** que "Sacar una foto ahora" abra la cámara con la cabecera `Permissions-Policy: camera=()` (no debería afectarla) en Android Chrome y iPhone Safari, y agregar el panel a la pantalla de inicio.

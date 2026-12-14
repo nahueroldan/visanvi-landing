@@ -6,7 +6,7 @@ import type { EventMessage } from '../lib/admin-http';
 interface Props { message: EventMessage; again?: { href: string; label: string }; view?: string }
 const { message, again, view = '/admin/vista-previa' } = Astro.props;
 ---
-<div class="adm-note" role="status">
+<div class:list={['adm-note', message.big && 'adm-note--big']} role="status">
   <p>{message.text}</p>
   {(again || message.pending) && (
     <div class="adm-actions">

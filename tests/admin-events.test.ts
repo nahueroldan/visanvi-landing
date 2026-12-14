@@ -230,7 +230,7 @@ describe('páginas', () => {
     expect(html).toContain('aria-describedby="h-reserve_url e-reserve_url"');
     noInjected(html);
     expect(html).toContain('value="&quot;><b>x</b>"'); // la comilla escapada no deja salir del atributo
-    for (const f of ['title', 'type', 'date', 'start_time', 'end_time', 'place', 'description', 'reserve_url', 'whatsapp_message', 'status']) expect(html).toContain(`<label for="f-${f}">`);
+    for (const f of ['title', 'type', 'date', 'start_time', 'end_time', 'place', 'description', 'reserve_url', 'whatsapp_message', 'status']) expect(html).toMatch(new RegExp(`<label[^>]*for="f-${f}"`));
   });
 
   it('sin errores previos el formulario nuevo da 200 y no usa cookies ajenas', async () => {
@@ -265,12 +265,12 @@ describe('textos, mensajes y errores amigables', () => {
     const draft = await msg('creado_borrador');
     expect(draft).toContain('Todavía no se muestra en la página');
     expect(draft).not.toContain('Terminé, quiero publicar');
-    expect(draft).toContain('Agregar otro taller o feria');
+    expect(draft).toContain('Agregar otro');
     for (const k of ['creado_publicado', 'guardado', 'estado']) {
       const html = await msg(k);
       expect(html, k).toContain('falta publicar.');
       expect(html, k).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Terminé, quiero publicar<\/a>/);
-      expect(html, k).toContain('Agregar otro taller o feria');
+      expect(html, k).toContain('Agregar otro');
       expect(html, k).not.toContain('>Panel<');
     }
     expect(await msg('creado')).not.toContain('adm-note"'); // la clave vieja ya no existe

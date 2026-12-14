@@ -2,8 +2,10 @@
 import { randomBytes } from 'node:crypto';
 import MediaForm from '../../../components/MediaForm.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { helpLinkWith } from '../../../lib/admin-help';
 import { blobConfigured } from '../../../lib/blob-store';
 import { takeFlash } from '../../../lib/flash';
+import { MOV_HELP_MESSAGE } from '../../../lib/media-client';
 import { emptyMediaValues, type MediaValues } from '../../../lib/media-form';
 import { serverEnv } from '../../../lib/server-env';
 
@@ -13,6 +15,8 @@ if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
 Astro.response.headers.set('Cache-Control', 'no-store');
 
 const canUpload = blobConfigured(serverEnv());
+// Botón de ayuda por WhatsApp que acompaña al aviso del video del iPhone (sin número configurado no hay botón)
+const movHelp = helpLinkWith(serverEnv(), MOV_HELP_MESSAGE);
 const flash = takeFlash<MediaValues>(Astro.cookies, Astro.url, 'galeria-nueva');
 if (flash) Astro.response.status = 422;
 const NO_ERRORS = {};
@@ -23,10 +27,11 @@ const token = randomBytes(18).toString('base64url');
   <h1>Subir una foto o video</h1>
   {canUpload ? (
     <>
+      <p class="adm-lead">Son tres pasos: elegís la foto, contás qué se ve y guardás.</p>
       <noscript>
         <p class="adm-note adm-note--warn" role="alert">Para subir fotos y videos hace falta tener activado JavaScript en el navegador: las fotos se achican antes de subirlas. Lo demás del panel funciona sin eso.</p>
       </noscript>
-      <MediaForm create token={token} action="/api/admin/media" values={flash?.values ?? emptyMediaValues()} errors={flash?.errors ?? NO_ERRORS} submit="Subir y guardar" cancelHref="/admin/galeria" />
+      <MediaForm create token={token} action="/api/admin/media" values={flash?.values ?? emptyMediaValues()} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" movHelp={movHelp} cancelHref="/admin/galeria" />
     </>
   ) : (
     <>
@@ -36,45 +41,67 @@ const token = randomBytes(18).toString('base64url');
 </AdminLayout>
 <script>
   import { upload } from '@vercel/blob/client';
-  import { prepareFile, trackTokenStatus, uploadErrorMessage, UploadError, uploadPrepared, type PreparedMedia } from '../../../lib/media-client';
+  import {
+    BACK_ONLINE_MESSAGE, describeUploadFailure, MOV_MESSAGE, noUrls, offlineMessage, prepareFile, SLOW_UPLOAD_MS, trackTokenStatus, UploadError, uploadPrepared, uploadProgressText,
+    type PreparedMedia, type UploadedUrls,
+  } from '../../../lib/media-client';
 
   // La subida es directa del navegador a Blob: el servidor solo entrega un token y después verifica el archivo.
   const form = document.querySelector<HTMLFormElement>('[data-media-form]');
   if (form) {
-    const input = form.querySelector<HTMLInputElement>('[data-file]')!;
+    const inputs = [...form.querySelectorAll<HTMLInputElement>('[data-file]')];
     const fileError = form.querySelector<HTMLElement>('[data-file-error]')!;
     const status = form.querySelector<HTMLElement>('[data-status]')!;
     const progress = form.querySelector<HTMLElement>('[data-progress]')!;
     const progressBar = form.querySelector<HTMLElement>('[data-progress-bar]')!;
-    const progressText = form.querySelector<HTMLElement>('[data-progress-text]')!;
-    const setProgress = (p: number | null) => {
-      progress.hidden = p === null;
-      progressText.hidden = p === null;
-      if (p === null) return;
-      progress.setAttribute('aria-valuenow', String(p));
-      progressBar.style.width = `${p}%`;
-      progressText.textContent = `Subiendo… ${p} %`;
-    };
+    const retry = form.querySelector<HTMLButtonElement>('[data-retry]')!;
+    const movHelp = form.querySelector<HTMLElement>('[data-mov-help]')!;
+    const steps = [...form.querySelectorAll<HTMLElement>('[data-step]')];
     const preview = form.querySelector<HTMLElement>('[data-preview]')!;
     const submit = form.querySelector<HTMLButtonElement>('[data-submit]')!;
     const field = (name: string) => form.querySelector<HTMLInputElement>(`[data-field="${name}"]`)!;
     let prepared: PreparedMedia | null = null;
     let previewUrl: string | null = null;
     let uploaded = form.dataset.uploaded === 'true';
+    // URLs ya subidas: si se corta, "Probar de nuevo" sigue desde donde quedó
+    let urls: UploadedUrls = noUrls();
 
-    const showError = (msg: string) => { fileError.textContent = msg; fileError.hidden = !msg; input.setAttribute('aria-invalid', msg ? 'true' : 'false'); };
+    const setProgress = (p: number | null) => {
+      progress.hidden = p === null;
+      if (p === null) return;
+      progress.setAttribute('aria-valuenow', String(p));
+      progressBar.style.width = `${p}%`;
+    };
+    const setStatus = (text: string) => { if (status.textContent !== text) status.textContent = text; };
+    // Paso en el que está: 1 elegir, 2 contar qué se ve, 3 guardar
+    const setStep = (n: number) => steps.forEach((li) => {
+      const i = Number(li.dataset.step);
+      li.classList.toggle('is-now', i === n);
+      li.classList.toggle('is-done', i < n);
+      if (i === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+    const showError = (msg: string) => {
+      fileError.textContent = msg;
+      fileError.hidden = !msg;
+      movHelp.hidden = msg !== MOV_MESSAGE;
+      for (const i of inputs) i.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    };
     const clearPreview = () => { if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null; preview.replaceChildren(); };
 
-    input.addEventListener('change', async () => {
+    const onPick = async (input: HTMLInputElement) => {
       const file = input.files?.[0];
+      for (const other of inputs) if (other !== input) other.value = '';
       prepared = null;
       uploaded = false;
+      urls = noUrls();
+      retry.hidden = true;
+      setStep(1);
       for (const n of ['type', 'src', 'thumb_src', 'poster', 'width', 'height']) field(n).value = '';
       clearPreview();
       showError('');
       if (!file) return;
       submit.disabled = true;
-      status.textContent = 'Preparando el archivo…';
+      setStatus('Preparando el archivo… un momento');
       try {
         prepared = await prepareFile(file);
         const first = prepared.type === 'video' ? file : prepared.files.thumb_src!.blob;
@@ -83,32 +110,46 @@ const token = randomBytes(18).toString('base64url');
         if (el instanceof HTMLVideoElement) { el.controls = true; el.preload = 'metadata'; el.muted = true; el.src = previewUrl; el.setAttribute('aria-label', 'Así se ve el video elegido'); }
         else { el.src = previewUrl; el.alt = 'Así se ve la foto elegida'; }
         preview.replaceChildren(el);
-        status.textContent = prepared.type === 'video' ? 'Listo para subir. El video se sube tal cual.' : 'Listo para subir. La foto ya está achicada y sin datos de ubicación.';
+        setStatus(prepared.type === 'video' ? 'Listo. Ahora contá qué se ve en el video.' : 'Listo. Ahora contá qué se ve en la foto.');
+        setStep(2);
       } catch (e) {
         input.value = '';
-        status.textContent = '';
+        setStatus('');
         showError(e instanceof Error ? e.message : 'No pudimos leer este archivo.');
       } finally {
         submit.disabled = false;
       }
-    });
+    };
+    for (const input of inputs) input.addEventListener('change', () => { void onPick(input); });
+
+    // Si se cortó por falta de internet, avisa cuando vuelve
+    window.addEventListener('online', () => { if (!retry.hidden) { setStatus(BACK_ONLINE_MESSAGE); retry.focus(); } });
+    retry.addEventListener('click', () => form.requestSubmit(submit));
 
     form.addEventListener('submit', async (ev) => {
       // Ya subido (el servidor devolvió el formulario por otro motivo): se envía tal cual.
       if (uploaded || field('src').value) return;
       ev.preventDefault();
-      if (!prepared) { showError('Elegí una foto o un video.'); input.focus(); return; }
-      submit.disabled = true;
+      if (!prepared) { showError('Elegí una foto o un video.'); inputs[0]?.focus(); return; }
+      const kind = prepared.type;
       showError('');
-      status.textContent = 'Subiendo… no cierres la página.';
+      retry.hidden = true;
+      // Sin internet no se intenta: el archivo elegido queda acá
+      if (navigator.onLine === false) { showError(offlineMessage(kind)); retry.hidden = false; return; }
+      submit.disabled = true;
+      setStep(3);
+      const started = Date.now();
+      setStatus(uploadProgressText(kind, 0));
+      const tick = window.setInterval(() => setStatus(uploadProgressText(kind, Date.now() - started)), Math.min(1000, SLOW_UPLOAD_MS));
       try {
         // El SDK pierde el estado HTTP del pedido de token: se anota para distinguir "demasiados archivos" (429) de un error de red.
-        const urls = await trackTokenStatus(window, '/api/admin/blob-upload', () =>
+        await trackTokenStatus(window, '/api/admin/blob-upload', () =>
           uploadPrepared(prepared!, async (pathname, body, o) => {
             const r = await upload(pathname, body, { access: 'public', handleUploadUrl: '/api/admin/blob-upload', contentType: o.contentType, clientPayload: o.clientPayload, onUploadProgress: (e) => o.onProgress?.(e.loaded, e.total) });
             return { url: r.url };
-          }, undefined, setProgress),
+          }, undefined, setProgress, urls),
         );
+        window.clearInterval(tick);
         field('type').value = prepared.type;
         field('src').value = urls.src;
         field('thumb_src').value = urls.thumb_src;
@@ -116,14 +157,19 @@ const token = randomBytes(18).toString('base64url');
         field('width').value = String(prepared.width);
         field('height').value = String(prepared.height);
         uploaded = true;
-        status.textContent = 'Guardando…';
+        setStatus('Guardando…');
         setProgress(null);
         form.submit();
       } catch (e) {
-        status.textContent = '';
+        window.clearInterval(tick);
+        setStatus('');
         setProgress(null);
-        showError(uploadErrorMessage(e instanceof UploadError ? e.status : null));
+        const f = describeUploadFailure({ status: e instanceof UploadError ? e.status : null, online: Boolean(navigator.onLine), kind });
+        showError(f.message);
+        retry.hidden = !f.retry;
         submit.disabled = false;
+        setStep(2);
+        if (f.retry) retry.focus();
       }
     });
   }

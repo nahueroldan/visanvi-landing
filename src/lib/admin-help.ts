@@ -19,6 +19,12 @@ export function helpLink(env: Env, screen: string): string | null {
   return phone ? waLink(phone, helpMessage(screen)) : null;
 }
 
+/** Enlace de wa.me con un mensaje propio (por ejemplo el del video del iPhone), o null si no hay número. */
+export function helpLinkWith(env: Env, message: string): string | null {
+  const phone = helpPhone(env);
+  return phone ? waLink(phone, message) : null;
+}
+
 /** Para las páginas de error, que no tienen layout: HTML ya escapado del bloque de ayuda. */
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export function helpHtml(env: Env, screen: string): string {

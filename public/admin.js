@@ -20,3 +20,15 @@ document.querySelectorAll('[data-count]').forEach(function (field) {
   }
   field.addEventListener('input', update);
 });
+
+// Subir o cambiar una foto: el ejemplo gris del cuadro "Contá qué se ve" sigue a la categoría elegida.
+document.querySelectorAll('select[data-category]').forEach(function (select) {
+  var form = select.closest('form');
+  var alt = form && form.querySelector('[data-alt]');
+  if (!alt) return;
+  select.addEventListener('change', function () {
+    var option = select.options[select.selectedIndex];
+    var example = option && option.getAttribute('data-example');
+    if (example) alt.setAttribute('placeholder', example);
+  });
+});

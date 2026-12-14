@@ -55,17 +55,23 @@ export function checkPanelBuild({ manifest, chunks, sources, previewSources = {}
 
 const walk = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)])) : []);
 
+/** Fuentes del panel que se revisan: todas las pantallas de src/pages/admin, el layout y los componentes del panel. */
+export const PANEL_COMPONENTS = ['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard', 'LivePreviewCard', 'AdminNote', 'SectionEditor', 'PublishModal', 'PendingList'];
+export function panelSourceFiles(rootDir) {
+  return [
+    ...walk(join(rootDir, 'src/pages/admin')),
+    join(rootDir, 'src/layouts/AdminLayout.astro'),
+    ...PANEL_COMPONENTS.map((n) => join(rootDir, `src/components/${n}.astro`)),
+  ].filter((f) => f.endsWith('.astro') && existsSync(f));
+}
+
 /** Lee el build real y las fuentes del panel. Devuelve null si no hay build del servidor. */
 export function loadPanelBuild(rootDir) {
   const server = join(rootDir, SERVER_DIR);
   if (!existsSync(join(server, 'entry.mjs'))) return null;
   const manifest = parseManifest(readFileSync(join(server, 'entry.mjs'), 'utf8'));
   const chunks = Object.fromEntries(walk(join(server, 'chunks')).filter((f) => f.endsWith('.mjs')).map((f) => [f.slice(server.length + 1), readFileSync(f, 'utf8')]));
-  const panelSources = [
-    ...walk(join(rootDir, 'src/pages/admin')),
-    join(rootDir, 'src/layouts/AdminLayout.astro'),
-    ...['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard', 'LivePreviewCard', 'AdminNote', 'SectionEditor', 'PublishModal', 'PendingList'].map((n) => join(rootDir, `src/components/${n}.astro`)),
-  ].filter((f) => f.endsWith('.astro') && existsSync(f));
+  const panelSources = panelSourceFiles(rootDir);
   const sources = Object.fromEntries(panelSources.map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]));
   const previewSources = Object.fromEntries(
     [...PREVIEW_SHARED.map((n) => join(rootDir, `src/components/${n}.astro`)), join(rootDir, 'src/layouts/Layout.astro')].filter((f) => existsSync(f)).map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]),
