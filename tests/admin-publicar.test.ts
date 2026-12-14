@@ -1,6 +1,9 @@
-// Publicar en 3 pasos (tanda 2A): qué cambió, mirar cómo queda, sí publicar y la pantalla de resultado.
+// Publicar sin paso de revisar: la página única /admin/publicar (lo que cambió + confirmación), el modal de confirmación,
+// las rutas viejas (mirar y confirmar redirigen) y la pantalla de resultado.
 // La publicación es la misma `publish()` de siempre (publish.test.ts prueba el cooldown atómico y la promoción de textos).
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { existsSync, readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guard, type GuardContext } from '../src/lib/guard';
 import { createSession } from '../src/lib/session';
@@ -13,6 +16,8 @@ const h = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('../src/lib/db', () => ({ getDb: async () => h.db }));
 
 import Confirm from '../src/pages/admin/publicar/confirmar.astro';
+import Home from '../src/pages/admin/index.astro';
+import TextsHome from '../src/pages/admin/textos/index.astro';
 import Step1 from '../src/pages/admin/publicar/index.astro';
 import Done from '../src/pages/admin/publicar/listo.astro';
 import Look from '../src/pages/admin/publicar/mirar.astro';
@@ -57,23 +62,24 @@ async function post(form: Record<string, string> | null, o: { json?: boolean; us
   } as never);
 }
 
-describe('paso 1: esto cambiaste', () => {
+describe('página de publicar: esto cambiaste', () => {
   it('sin nada pendiente dice que todo está al día y no ofrece seguir', async () => {
     const { res, html } = await render(Step1, '/admin/publicar');
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(visible(html)).toContain('No hay nada para publicar');
-    expect(html).not.toContain('Siguiente: mirar cómo queda');
+    expect(html).not.toContain('action="/api/admin/publish"');
   });
 
-  it('lista las secciones de textos en borrador con su nombre amigable y el botón grande del paso siguiente', async () => {
+  it('lista las secciones de textos en borrador con su nombre amigable y el botón de confirmar', async () => {
     await saveText(t.db, A, 'hero.subtitle', 'Un subtítulo nuevo');
     await saveText(t.db, A, 'contact.heading', 'Charlemos');
     const { html } = await render(Step1, '/admin/publicar');
     expect(html).toContain('Textos que cambiaste');
     expect(html).toContain('<li>Portada</li>');
     expect(html).toContain('<li>Contacto</li>');
-    expect(html).toMatch(/<a href="\/admin\/publicar\/mirar" class="btn btn-primary">Siguiente: mirar cómo queda<\/a>/);
+    expect(html).toMatch(/<button type="submit" class="btn btn-primary">Sí, publicar<\/button>/);
+    expect(html).toMatch(/<a href="\/admin" class="btn btn-ghost">No, volver<\/a>/);
     expect(html).not.toContain('hero.subtitle'); // nunca las claves internas
   });
 
@@ -115,61 +121,108 @@ describe('paso 1: esto cambiaste', () => {
     expect(html).toContain('Un taller o feria');
   });
 
-  it('muestra "Paso 1 de 3" con texto y marca el paso actual con aria-current', async () => {
+  it('no hay pasos ni "mirar cómo queda" obligatorio: una sola página, con el formulario de un solo uso y sin JavaScript propio', async () => {
     await dirty();
-    for (const [page, path, n] of [[Step1, '/admin/publicar', 1], [Look, '/admin/publicar/mirar', 2], [Confirm, '/admin/publicar/confirmar', 3]] as const) {
-      const { html } = await render(page, path);
-      expect(html, path).toContain(`Paso ${n} de 3`);
-      expect(html.match(/aria-current="step"/g), path).toHaveLength(1);
-      expect(html, path).toMatch(new RegExp(`<li class="[^"]*is-now[^"]*" aria-current="step">\\s*<span class="adm-step-n">${n}</span>`));
-      expect(html, path).toContain('Esto cambiaste');
-      expect(html, path).toContain('Mirá cómo queda');
-    }
-  });
-});
-
-describe('paso 2: mirar cómo queda', () => {
-  it('ofrece abrir la vista previa de siempre y seguir al paso 3; sin cambios no ofrece nada', async () => {
-    await dirty();
-    const { html } = await render(Look, '/admin/publicar/mirar');
-    expect(html).toMatch(/<a href="\/admin\/vista-previa\?desde=publicar" class="btn btn-primary">Mirar cómo queda<\/a>/);
-    expect(html).toContain('href="/admin/publicar/confirmar"');
-    await t.pg.exec('UPDATE site_state SET dirty = false');
-    expect((await render(Look, '/admin/publicar/mirar')).html).not.toContain('desde=publicar');
-  });
-
-  it('la vista previa abierta desde los pasos vuelve al paso 2 y ofrece "Sí, publicar" (que lleva al paso 3, sin publicar sola)', async () => {
-    await dirty();
-    const from = (await render(Preview, '/admin/vista-previa?desde=publicar')).html;
-    expect(from).toMatch(/<a href="\/admin\/publicar\/mirar" class="btn btn-ghost">← Volver<\/a>/);
-    expect(from).toMatch(/<a href="\/admin\/publicar\/confirmar" class="btn btn-primary">Sí, publicar<\/a>/);
-    expect(from).not.toContain('action="/api/admin/publish"');
-    const plain = (await render(Preview, '/admin/vista-previa')).html;
-    expect(plain).toMatch(/<a href="\/admin" class="btn btn-ghost">← Volver<\/a>/);
-  });
-});
-
-describe('paso 3: sí, publicar', () => {
-  it('es un formulario POST con token de un solo uso y sin JavaScript propio', async () => {
-    await dirty();
-    const { html } = await render(Confirm, '/admin/publicar/confirmar');
+    const { html } = await render(Step1, '/admin/publicar');
+    expect(html).not.toMatch(/Paso \d de 3|adm-steps-bar|aria-current="step"|Siguiente: mirar/);
     expect(html).toMatch(/<form method="post" action="\/api\/admin\/publish"[^>]*data-once>/);
     expect(html).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
-    expect(html).toContain('Sí, publicar ahora');
+    expect(html).toContain('Así lo van a ver tus clientas en unos minutos.');
     expect(html).not.toMatch(/\sstyle=|<style/);
-    expect(html.match(/<script/g)).toHaveLength(1);
-    const again = (await render(Confirm, '/admin/publicar/confirmar')).html;
-    expect(/value="([A-Za-z0-9_-]{22,})"/.exec(again)![1]).not.toBe(/value="([A-Za-z0-9_-]{22,})"/.exec(html)![1]); // un token nuevo por pantalla
-  });
-
-  it('sin cambios no hay formulario', async () => {
-    const { html } = await render(Confirm, '/admin/publicar/confirmar');
-    expect(html).not.toContain('<form');
-    expect(visible(html)).toContain('No hay nada para publicar');
+    expect(html.match(/<script/g)).toHaveLength(1); // solo admin.js
+    const again = (await render(Step1, '/admin/publicar')).html;
+    expect(/name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(again)![1]).not.toBe(/name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(html)![1]);
+    // "Ver cómo queda" sigue existiendo, pero opcional
+    expect(html).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-ghost">Ver cómo queda<\/a>/);
   });
 });
 
-describe('POST /api/admin/publish desde los pasos', () => {
+describe('rutas viejas del flujo de 3 pasos', () => {
+  it('mirar y confirmar redirigen a /admin/publicar (y sin sesión, al login)', async () => {
+    for (const [page, path] of [[Look, '/admin/publicar/mirar'], [Confirm, '/admin/publicar/confirmar']] as const) {
+      const r = await render(page, path);
+      expect([path, r.res.status, r.res.headers.get('Location')]).toEqual([path, 301, '/admin/publicar']);
+      const anon = await render(page, path, {});
+      expect(anon.res.headers.get('Location'), path).toBe('/api/auth/login');
+    }
+  });
+
+  it('ningún archivo del panel enlaza a los pasos viejos ni conserva PublishSteps', () => {
+    for (const f of ['src/components/PublishBanner.astro', 'src/components/PreviewBar.astro', 'src/components/AdminNote.astro', 'src/pages/admin/publicar/listo.astro', 'src/pages/admin/publicar/index.astro', 'src/pages/admin/index.astro']) {
+      const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+      expect(src, f).not.toMatch(/publicar\/(mirar|confirmar)|PublishSteps|desde=publicar/);
+    }
+    expect(existsSync(new URL('../src/components/PublishSteps.astro', import.meta.url))).toBe(false);
+  });
+});
+
+describe('modal "¿Publicamos los cambios?"', () => {
+  const modalOf = (html: string) => /<dialog[\s\S]*?<\/dialog>/.exec(html)?.[0] ?? '';
+
+  it('con cambios, el inicio, el inicio de textos y la vista previa traen el mismo <dialog> y el botón es un enlace a /admin/publicar (sin JS)', async () => {
+    await saveText(t.db, A, 'hero.subtitle', 'Algo nuevo');
+    await dirty();
+    for (const [page, path] of [[Home, '/admin'], [TextsHome, '/admin/textos'], [Preview, '/admin/vista-previa']] as const) {
+      const { html } = await render(page, path);
+      const m = modalOf(html);
+      expect(m, path).toMatch(/^<dialog class="pm-dialog" data-publish-dialog aria-labelledby="pm-title" aria-describedby="pm-when">/);
+      expect(m, path).toContain('¿Publicamos los cambios?');
+      expect(m, path).toContain('<li>Textos: Portada</li>');
+      expect(m, path).toContain('Así lo van a ver tus clientas en unos minutos.');
+      expect(m, path).toMatch(/<form method="post" action="\/api\/admin\/publish"[^>]*data-once>/);
+      expect(m, path).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
+      expect(m, path).toContain('>Sí, publicar</button>');
+      expect(m, path).toContain('data-publish-close>No, volver</button>');
+      expect(html.match(/<dialog/g), path).toHaveLength(1);
+      expect(html, path).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+      expect(html, path).toContain('<script src="/admin-publish.js" defer>');
+      expect(html, path).not.toMatch(/Revisar y publicar|Terminé, quiero|Sí, publicar ahora/);
+    }
+  });
+
+  it('sin cambios no hay modal ni botón de publicar', async () => {
+    for (const [page, path] of [[Home, '/admin'], [TextsHome, '/admin/textos'], [Preview, '/admin/vista-previa']] as const) {
+      const { html } = await render(page, path);
+      expect(html, path).not.toContain('<dialog');
+      expect(html, path).not.toContain('data-publish-open');
+    }
+  });
+
+  it('el título de un taller con HTML se escapa dentro del modal', async () => {
+    await addEvent('t-9', '<img src=x onerror=alert(1)>');
+    await audit('event_update', 'event', 't-9');
+    await dirty();
+    const m = modalOf((await render(TextsHome, '/admin/textos')).html);
+    expect(m).not.toContain('<img src=x');
+    expect(m).toContain('&lt;img src=x');
+  });
+
+  // El script corre contra un <dialog> falso: abre con el botón, enfoca "No, volver", cierra con el botón y devuelve el foco.
+  it('public/admin-publish.js abre con showModal, cierra y devuelve el foco; sin showModal no toca nada', () => {
+    const run = (hasModal: boolean) => {
+      const listeners: Record<string, ((e: any) => void)[]> = {};
+      const calls: string[] = [];
+      const on = (o: Record<string, ((e: any) => void)[]>) => (type: string, fn: (e: any) => void) => { (o[type] ??= []).push(fn); };
+      const closeBtn = { addEventListener: on(listeners), focus: () => calls.push('focus-volver') };
+      const dl: Record<string, ((e: any) => void)[]> = {};
+      const dialog: any = { open: false, addEventListener: on(dl), querySelector: (s: string) => (s.includes('data-publish-close') ? closeBtn : null), close() { this.open = false; calls.push('close'); dl.close?.forEach((f) => f({})); } };
+      if (hasModal) dialog.showModal = () => { dialog.open = true; calls.push('showModal'); };
+      const ol: Record<string, ((e: any) => void)[]> = {};
+      const opener: any = { addEventListener: on(ol), focus: () => calls.push('focus-opener') };
+      const doc: any = { querySelector: () => dialog, querySelectorAll: () => [opener], contains: () => true };
+      vm.runInContext(readFileSync(new URL('../public/admin-publish.js', import.meta.url), 'utf8'), vm.createContext({ document: doc }));
+      return { calls, click: () => { const e = { preventDefault: () => calls.push('prevent'), currentTarget: opener }; ol.click?.forEach((f) => f(e)); }, closeBtn: listeners, ol };
+    };
+    const ok = run(true);
+    ok.click();
+    expect(ok.calls).toEqual(['prevent', 'showModal', 'focus-volver']);
+    ok.closeBtn.click!.forEach((f) => f({}));
+    expect(ok.calls.slice(-2)).toEqual(['close', 'focus-opener']);
+    expect(Object.keys(run(false).ol)).toEqual([]); // sin <dialog> nativo el botón sigue siendo un enlace común
+  });
+});
+
+describe('POST /api/admin/publish desde la confirmación', () => {
   beforeEach(() => { vi.stubEnv('DEPLOY_HOOK_URL', HOOK); });
 
   it('publica una vez, promueve los textos y va a la pantalla de resultado; el mismo token no vuelve a publicar', async () => {
@@ -270,7 +323,7 @@ describe('pantalla de resultado', () => {
     expect(wait).toContain('Ya publicaste hace un momento');
     expect(wait).toContain('Esperá un par de minutos');
     expect((await render(Done, '/admin/publicar/listo?r=espera')).html).toContain('role="alert"');
-    expect((await render(Done, '/admin/publicar/listo?r=fallo')).html).toContain('Probar de nuevo');
+    expect((await render(Done, '/admin/publicar/listo?r=fallo')).html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Probar de nuevo<\/a>/);
   });
 
   it('la clave sale de una lista: valores raros o texto inventado en la URL no se muestran y van al inicio', async () => {

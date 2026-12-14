@@ -1,17 +1,18 @@
 ---
 import type { SiteState } from '../lib/publish';
-// `flow`: se llegó desde los 3 pasos de "Publicar": el "← Volver" regresa al paso 2 en vez de al inicio.
-interface Props { state: SiteState; flow?: boolean }
-const { state, flow = false } = Astro.props;
+import PublishModal from './PublishModal.astro';
+interface Props { state: SiteState }
+const { state } = Astro.props;
 ---
 <div class="pv-bar" role="region" aria-label="Ver cómo queda">
   <p class="pv-msg"><strong>{state.dirty ? 'Estás viendo cómo queda. Todavía no se ve en la página.' : 'Así se ve la página ahora. No hay nada para publicar.'}</strong></p>
   <div class="pv-actions">
-    <a href={flow ? '/admin/publicar/mirar' : '/admin'} class="btn btn-ghost">← Volver</a>
-    {state.dirty && <a href="/admin/publicar/confirmar" class="btn btn-primary">Sí, publicar</a>}
+    <a href="/admin" class="btn btn-ghost">← Volver</a>
+    {state.dirty && <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>}
   </div>
-  {state.dirty && <p class="pv-sub">Así lo ven tus clientas. Si está bien, tocá "Sí, publicar".</p>}
+  {state.dirty && <p class="pv-sub">Así lo ven tus clientas. Si está bien, tocá "Publicar en la página".</p>}
 </div>
+<PublishModal dirty={state.dirty} />
 <style is:global>
   /* Ver cómo queda: hoja externa (la CSP no admite estilos inline). Sin palabras sueltas que Tailwind tome por clases.
      La barra va en el flujo de la página (en pantallas chicas o con letra grande no tapa nada) y solo queda fija arriba

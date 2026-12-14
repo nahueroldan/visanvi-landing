@@ -523,7 +523,9 @@ describe('páginas de /admin/textos', () => {
     expect(html).toContain('Como estaba');
     expect(html).toContain('Texto 3 de 5');
     expect(html).not.toContain('hero-highlight'); // la palabra en verde se cambia con el título
-    expect(html).not.toContain('<form method="post" action="/api/admin/textos"');
+    expect(html).not.toContain('<form method="post" action="/api/admin/textos" class="paper'); // el formulario por texto vive en su pantalla
+    expect(html).toContain('data-editor'); // el editor en línea y su barra de guardar
+    expect(html).toContain('Editar con formulario');
     expect(html).toContain('href="/admin/vista-previa#hero-title"');
     expect(html).not.toContain('whatsapp.messages');
     expect(html).not.toMatch(/\sstyle=|<style/);

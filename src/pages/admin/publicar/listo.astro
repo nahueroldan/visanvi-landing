@@ -20,7 +20,7 @@ const retry = r.key === 'espera' || r.key === 'fallo';
   </div>
   <div class="adm-actions">
     {screen.ok && <a href="/" class="btn btn-primary" target="_blank" rel="noopener noreferrer" aria-label="Ver la página (se abre en otra ventana)">Ver la página</a>}
-    {retry && <a href="/admin/publicar/confirmar" class="btn btn-primary">Probar de nuevo</a>}
+    {retry && <a href="/admin/publicar" class="btn btn-primary">Probar de nuevo</a>}
     <a href="/admin" class:list={['btn', screen.ok || retry ? 'btn-ghost' : 'btn-primary']}>Volver al inicio</a>
   </div>
 </AdminLayout>

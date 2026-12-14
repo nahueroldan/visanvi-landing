@@ -81,6 +81,9 @@ export const parseFieldSlug = (section: SectionId, slug: unknown): TextField | n
 /** La pantalla que edita este texto (la frase destacada se edita en la del título). */
 export const screenOf = (field: TextField): TextField => (field.key === HIGHLIGHT_KEY ? (getField('hero.title') as TextField) : field);
 
+/** Un texto del editor en línea de una sección: valor guardado (`base`), valor en pantalla (`value`, el escrito si hubo error) y su versión. */
+export interface EditorField { field: TextField; base: string; value: string; rev: number; error?: string; sent: boolean }
+
 /** Ayuda en lenguaje simple y un ejemplo (el texto de siempre, tal cual figura en la página). */
 export function textHelp(field: TextField): { help: string; example: string } {
   const base = field.kind === 'line' ? 'Una frase corta, en una sola línea.' : 'Podés escribir una o dos oraciones.';

@@ -208,12 +208,12 @@ describe('la pantalla de un texto', () => {
     expect(html).toContain('&lt;img src=x');
   });
 
-  it('avisos de resultado con "Seguir con el siguiente texto", "Ver cómo queda" y "Terminé, quiero publicar"', async () => {
+  it('avisos de resultado con "Seguir con el siguiente texto", "Ver cómo queda" y "Publicar en la página"', async () => {
     const { html } = await page('portada', 'hero-eyebrow', { query: '?ok=guardado' });
     expect(html).toContain('Listo, guardaste el texto');
     expect(html).toMatch(/<a href="\/admin\/textos\/portada\/hero-title" class="btn btn-ghost">Seguir con el siguiente texto<\/a>/);
     expect(html).toContain('<a href="/admin/vista-previa#hero-title" class="btn btn-ghost">Ver cómo queda</a>');
-    expect(html).toContain('<a href="/admin/publicar" class="btn btn-primary">Terminé, quiero publicar</a>');
+    expect(html).toContain('<a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>');
     // el último texto de la sección vuelve a la lista
     const last = await page('portada', 'hero-secondarycta', { query: '?ok=guardado' });
     expect(last.html).toContain('Volver a la lista');

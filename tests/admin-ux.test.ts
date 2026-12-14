@@ -29,10 +29,8 @@ import MediaIndex from '../src/pages/admin/galeria/index.astro';
 import NewMedia from '../src/pages/admin/galeria/nueva.astro';
 import Home from '../src/pages/admin/index.astro';
 import CloseAll from '../src/pages/admin/sesiones/cerrar-todas.astro';
-import PublishConfirm from '../src/pages/admin/publicar/confirmar.astro';
 import PublishStep1 from '../src/pages/admin/publicar/index.astro';
 import PublishDone from '../src/pages/admin/publicar/listo.astro';
-import PublishLook from '../src/pages/admin/publicar/mirar.astro';
 import TextField from '../src/pages/admin/textos/[seccion]/[campo].astro';
 import TextSection from '../src/pages/admin/textos/[seccion].astro';
 import TextsIndex from '../src/pages/admin/textos/index.astro';
@@ -99,8 +97,6 @@ async function screens(): Promise<Record<string, { html: string; back: string | 
   for (const s of SECTIONS) await add(`textos/${s.id}`, TextSection, `/admin/textos/${s.id}`, '/admin/textos', { seccion: s.id });
   for (const s of SECTIONS) for (const f of screensOf(s.id)) await add(`textos/${s.id}/${fieldSlug(f)}`, TextField, `/admin/textos/${s.id}/${fieldSlug(f)}`, `/admin/textos/${s.id}`, { seccion: s.id, campo: fieldSlug(f) });
   await add('publicar/1', PublishStep1, '/admin/publicar', '/admin');
-  await add('publicar/2', PublishLook, '/admin/publicar/mirar', '/admin/publicar');
-  await add('publicar/3', PublishConfirm, '/admin/publicar/confirmar', '/admin/publicar/mirar');
   for (const k of ['ok', 'nada', 'espera', 'sin_hook', 'fallo', 'repetido']) await add(`publicar/listo ${k}`, PublishDone, `/admin/publicar/listo?r=${k}`, null);
   await add('eventos', EventsIndex, '/admin/eventos', '/admin');
   await add('eventos/nuevo', NewEvent, '/admin/eventos/nuevo', '/admin/eventos');
@@ -244,7 +240,7 @@ describe('vocabulario sin jerga', () => {
 });
 
 describe('inicio por tareas', () => {
-  it('con cambios: saludo sin correo, "¿Qué querés hacer hoy?", los cuatro botones, la tarjeta con lo cambiado y UN solo "Revisar y publicar"', async () => {
+  it('con cambios: saludo sin correo, "¿Qué querés hacer hoy?", los cuatro botones, la tarjeta con lo cambiado y UN solo "Publicar en la página"', async () => {
     await seed();
     const { html } = await render(Home, '/admin');
     expect(html).toContain('<h1>Hola</h1>');
@@ -261,7 +257,7 @@ describe('inicio por tareas', () => {
     expect(card).toContain('<li>Portada</li>');
     expect(card).toContain('<li>Clientes</li>');
     expect(card).toContain('También puede haber cambios en talleres o fotos.');
-    expect(html.match(/Revisar y publicar/g)).toHaveLength(1);
+    expect(html.match(/Publicar en la página/g)).toHaveLength(1);
     expect(html).not.toContain('Todo está al día');
     expect(html).not.toContain('Limpieza automática');
     expect(html).not.toContain('Sesiones');
@@ -277,7 +273,7 @@ describe('inicio por tareas', () => {
   it('sin cambios: "Todo está al día" y ningún botón de publicar', async () => {
     const { html } = await render(Home, '/admin');
     expect(html).toContain('Todo está al día. Lo que ves en la página es lo último que guardaste.');
-    expect(html).not.toContain('Revisar y publicar');
+    expect(html).not.toContain('Publicar en la página');
     expect(html).not.toContain('Hiciste cambios');
   });
 
@@ -359,9 +355,7 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
     expect(h1('textos')).toBe('Cambiar un texto');
     expect(h1('textos/portada')).toBe('Cambiar textos: Portada');
     expect(h1('textos/portada/hero-title')).toBe('Texto 2 de 5');
-    expect(h1('publicar/1')).toBe('Esto cambiaste');
-    expect(h1('publicar/2')).toBe('Mirá cómo queda');
-    expect(h1('publicar/3')).toBe('Sí, publicar');
+    expect(h1('publicar/1')).toBe('¿Publicamos los cambios?');
     expect(h1('eventos')).toBe('Talleres y ferias');
     expect(h1('eventos/nuevo')).toBe('Agregar un taller o feria');
     expect(h1('eventos/editar')).toBe('Cambiar un taller o feria');
@@ -373,15 +367,15 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
     for (const [name, { html }] of Object.entries(all)) expect(withoutPreview(html).match(/<h1/g), name).toHaveLength(1); // el h1 de la tarjeta está oculto (aria-hidden e inert)
   });
 
-  it('"Ver cómo queda" tiene su propio Volver al inicio y ofrece "Sí, publicar" y "Así lo ven tus clientas"', async () => {
+  it('"Ver cómo queda" tiene su propio Volver al inicio y ofrece "Publicar en la página" y "Así lo ven tus clientas"', async () => {
     const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
     const html = await c.renderToString(PreviewBar as never, { props: { state: { dirty: true, lastPublish: null, lastChange: null } } });
     expect(html).toMatch(/<a href="\/admin" class="btn btn-ghost">← Volver<\/a>/);
-    expect(html).toMatch(/<a href="\/admin\/publicar\/confirmar" class="btn btn-primary">Sí, publicar<\/a>/);
+    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
     expect(html).toContain('Así lo ven tus clientas.');
     expectClean('barra de ver cómo queda', html);
     const clean = await c.renderToString(PreviewBar as never, { props: { state: { dirty: false, lastPublish: null, lastChange: null } } });
-    expect(clean).not.toContain('Sí, publicar');
+    expect(clean).not.toContain('Publicar en la página');
     expectClean('barra sin cambios', clean);
   });
 });
@@ -464,12 +458,12 @@ describe('confirmaciones sin JavaScript', () => {
     expect(note).toContain('role="status"');
     expect(note).toContain('Seguir con otro texto');
     expect(note).toContain('Ver cómo queda');
-    expect(note).toContain('Terminé, quiero publicar');
+    expect(note).toContain('Publicar en la página');
     expect(note).toContain('href="/admin/publicar"');
     expect(note).not.toContain('>Panel<');
     const ev = (await render(EventsIndex, '/admin/eventos?ok=guardado')).html;
     expect(ev).toContain('Agregar otro');
-    expect(ev).toContain('Terminé, quiero publicar');
+    expect(ev).toContain('Publicar en la página');
     const photo = (await render(MediaIndex, '/admin/galeria?ok=guardado')).html;
     expect(photo).toContain('Subir otra foto o video');
     expect(readFileSync(new URL('../public/admin.js', import.meta.url), 'utf8')).not.toMatch(/setTimeout\([^)]*(remove|hidden|display)/);
@@ -503,7 +497,7 @@ describe('CSS del panel: lectura y toque', () => {
   });
 
   it('h1 y h2 del panel van en la letra sans (Nunito), nunca en la de adorno (Kaushan Script)', () => {
-    expect(rule('.adm-main :is(h1, h2, h3):where(:not(.adm-live-body *))')).toContain('font-family: var(--font-sans)');
+    expect(rule('.adm-main :is(h1, h2, h3):where(:not(.adm-live-body *, .adm-ed-stage *))')).toContain('font-family: var(--font-sans)');
     expect(css).not.toContain('--font-display');
     expect(bar).not.toMatch(/\.pv-(msg|bar)[^}]*font-display/);
   });
@@ -535,8 +529,8 @@ describe('CSS del panel: lectura y toque', () => {
       const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
       expect(scripts.filter((s) => !/\ssrc=/.test(s)), name).toEqual([]);
       expect(scripts, name).toContain('<script src="/admin.js" defer>');
-      // Solo scripts del panel (archivos propios): el de la tarjeta en vivo es /admin-live.js
-      for (const s of scripts) expect(s, name).toMatch(/^<script src="\/(admin|admin-live)\.js" defer>$|^<script type="module" src=/);
+      // Solo scripts del panel (archivos propios): la tarjeta en vivo, el editor en línea y el modal de publicar
+      for (const s of scripts) expect(s, name).toMatch(/^<script src="\/(admin|admin-live|admin-editor|admin-publish)\.js" defer>$|^<script type="module" src=/);
     }
   });
 });

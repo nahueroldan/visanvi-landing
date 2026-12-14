@@ -1,40 +1,7 @@
 ---
-import { randomBytes } from 'node:crypto';
-import PublishSteps from '../../../components/PublishSteps.astro';
-import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { getDb } from '../../../lib/db';
-import { getSiteState } from '../../../lib/publish';
-import { serverEnv } from '../../../lib/server-env';
-
 export const prerender = false;
 
-// Publicar, paso 3 de 3: el botón que publica de verdad. Lleva un token de un solo uso (un doble toque no publica dos veces).
+// Antes era un paso de "Publicar en 3 pasos". Ahora todo está en /admin/publicar: los enlaces viejos (favoritos, mensajes) llevan ahí.
 if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
-Astro.response.headers.set('Cache-Control', 'no-store');
-
-const db = await getDb('rw', serverEnv());
-if (!db) Astro.response.status = 503;
-const state = db ? await getSiteState(db) : null;
-const token = randomBytes(18).toString('base64url');
+return Astro.redirect('/admin/publicar', 301);
 ---
-<AdminLayout title="Publicar: sí, publicar" current="publicar" back="/admin/publicar/mirar">
-  <PublishSteps step={3} />
-  <h1>Sí, publicar</h1>
-  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
-  {state && !state.dirty && (
-    <>
-      <p class="adm-ok">No hay nada para publicar. Todo está al día.</p>
-      <div class="adm-actions"><a href="/admin" class="btn btn-primary">Volver al inicio</a></div>
-    </>
-  )}
-  {state?.dirty && (
-    <>
-      <p class="adm-lead">Al tocar el botón, tus cambios se van a ver en la página en unos minutos. Después de publicar, hay que esperar un par de minutos para volver a hacerlo.</p>
-      <form method="post" action="/api/admin/publish" class="adm-actions" data-once>
-        <input type="hidden" name="form_token" value={token} />
-        <button type="submit" class="btn btn-primary">Sí, publicar ahora</button>
-      </form>
-      <div class="adm-actions"><a href="/admin/publicar/mirar" class="btn btn-ghost">← Todavía no, volver a mirar</a></div>
-    </>
-  )}
-</AdminLayout>

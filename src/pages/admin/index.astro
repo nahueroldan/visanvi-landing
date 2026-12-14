@@ -1,4 +1,5 @@
 ---
+import PublishModal from '../../components/PublishModal.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { PUBLISH_MESSAGES } from '../../lib/admin-http';
 import { getDb } from '../../lib/db';
@@ -55,7 +56,7 @@ const name = user.name?.trim() ?? '';
       <h2 id="olvido">{pendingDaysText(days)}</h2>
       <p>No te olvides: lo que guardaste todavía no se ve en la página.</p>
       <div class="adm-actions">
-        <a href="/admin/publicar" class="btn btn-primary">Ir a publicar</a>
+        <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Ir a publicar</a>
       </div>
     </section>
   )}
@@ -70,10 +71,11 @@ const name = user.name?.trim() ?? '';
       )}
       <p>{changedSections.length > 0 ? 'También puede haber cambios en talleres o fotos.' : 'Hay cambios en talleres o fotos.'}</p>
       <div class="adm-actions">
-        <a href="/admin/publicar" class="btn btn-primary">Revisar y publicar</a>
+        <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>
       </div>
     </section>
   )}
+  {state?.dirty && <PublishModal dirty />}
   {state && !state.dirty && <p class="adm-ok">Todo está al día. Lo que ves en la página es lo último que guardaste.</p>}
   {state && <p class="adm-meta">{state.lastPublish ? `Última vez que se publicó: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>}
 

@@ -264,12 +264,12 @@ describe('textos, mensajes y errores amigables', () => {
     const msg = async (k: string) => (await render(IndexPage as never, `/admin/eventos?ok=${k}`)).html;
     const draft = await msg('creado_borrador');
     expect(draft).toContain('Todavía no se muestra en la página');
-    expect(draft).not.toContain('Terminé, quiero publicar');
+    expect(draft).not.toContain('Publicar en la página');
     expect(draft).toContain('Agregar otro');
     for (const k of ['creado_publicado', 'guardado', 'estado']) {
       const html = await msg(k);
       expect(html, k).toContain('falta publicar.');
-      expect(html, k).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Terminé, quiero publicar<\/a>/);
+      expect(html, k).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
       expect(html, k).toContain('Agregar otro');
       expect(html, k).not.toContain('>Panel<');
     }
@@ -283,8 +283,8 @@ describe('textos, mensajes y errores amigables', () => {
     expect(html).toContain('Mostrar en la página');
     expect(html).not.toMatch(/>Publicar<\/button>/);
     expect(html).toContain('Hiciste cambios que todavía no se ven');
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Revisar y publicar<\/a>/);
-    expect(html).not.toContain('action="/api/admin/publish"'); // publicar es la pantalla de 3 pasos
+    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
     expect((await render(IndexPage as never, '/admin/eventos')).html).not.toContain('Hiciste cambios que todavía no se ven');
   });

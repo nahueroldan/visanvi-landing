@@ -68,8 +68,8 @@ describe('/admin/vista-previa: contenido', () => {
     expect(html).toContain('Hay textos que todavía no se ven en la página en esta parte');
     expect(html).toContain('Estás viendo cómo queda. Todavía no se ve en la página.');
     expect(html).toMatch(/<a href="\/admin"[^>]*>← Volver<\/a>/);
-    expect(html).toMatch(/<a href="\/admin\/publicar\/confirmar" class="btn btn-primary">Sí, publicar<\/a>/);
-    expect(html).not.toContain('action="/api/admin/publish"'); // la publicación es el paso 3, no un botón suelto
+    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    expect(html.match(/<dialog/g)).toHaveLength(1); // la publicación pasa por el modal de confirmación
     expect(html).toContain('Así lo ven tus clientas.');
   });
 
@@ -97,13 +97,14 @@ describe('/admin/vista-previa: contenido', () => {
     const { html } = await render();
     expect(html).toContain('Taller en borrador');
     expect(html).toContain('Taller ya publicado');
-    expect(html).not.toContain('Papelera');
+    expect(html.replace(/<dialog[\s\S]*?<\/dialog>/, '')).not.toContain('Papelera'); // el modal de publicar sí lista lo que se sacó
+    const page = html.replace(/<dialog[\s\S]*?<\/dialog>/, '');
     // El borrador sale dos veces (destacado de la portada y lista) y la foto una; el publicado ninguna
     expect(html.match(/chip pv-draft/g)).toHaveLength(3);
-    const draftCard = html.slice(html.indexOf('Taller en borrador') - 900, html.indexOf('Taller en borrador'));
+    const draftCard = page.slice(page.indexOf('Taller en borrador') - 900, page.indexOf('Taller en borrador'));
     expect(draftCard).toContain('pv-draft');
-    const pubIdx = html.indexOf('Taller ya publicado');
-    expect(html.slice(pubIdx - 900, pubIdx)).not.toContain('pv-draft');
+    const pubIdx = page.indexOf('Taller ya publicado');
+    expect(page.slice(pubIdx - 900, pubIdx)).not.toContain('pv-draft');
     expect(html).toContain('foto-borrador.webp');
     expect(html).toContain('foto-publicada.webp');
   });
@@ -157,7 +158,7 @@ describe('/admin/vista-previa: respeta la CSP del panel', () => {
     expect(html).not.toMatch(/<style[\s>]/);
     const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
     expect(scripts.length).toBeGreaterThan(0);
-    for (const s of scripts) expect(s, s).toMatch(/\ssrc="\/(admin|admin-preview)\.js"/); // solo archivos propios
+    for (const s of scripts) expect(s, s).toMatch(/\ssrc="\/(admin|admin-preview|admin-publish)\.js"/); // solo archivos propios
     expect(scripts.some((s) => s.includes('/admin-preview.js'))).toBe(true);
     expect(html).not.toContain('application/ld+json');
     expect(html).not.toMatch(/rel="canonical"/);

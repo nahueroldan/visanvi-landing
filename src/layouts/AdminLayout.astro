@@ -36,9 +36,9 @@ const help = helpLink(serverEnv(), title);
   .adm-nav a:hover { background: var(--color-sage-soft); }
   .adm-nav a[aria-current='page'] { background: var(--color-forest); color: var(--color-cream); }
   .adm-main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; font-size: 1.25rem; line-height: 1.55; overflow-wrap: anywhere; }
-  .adm-main :is(h1, h2, h3):where(:not(.adm-live-body *)) { font-family: var(--font-sans); font-weight: 800; line-height: 1.2; color: var(--color-forest); }
-  .adm-main h1:where(:not(.adm-live-body *)) { font-size: 2rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
-  .adm-main h2:where(:not(.adm-live-body *)) { font-size: 1.5rem; margin-top: 2.5rem; }
+  .adm-main :is(h1, h2, h3):where(:not(.adm-live-body *, .adm-ed-stage *)) { font-family: var(--font-sans); font-weight: 800; line-height: 1.2; color: var(--color-forest); }
+  .adm-main h1:where(:not(.adm-live-body *, .adm-ed-stage *)) { font-size: 2rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
+  .adm-main h2:where(:not(.adm-live-body *, .adm-ed-stage *)) { font-size: 1.5rem; margin-top: 2.5rem; }
   .adm-lead { color: var(--color-ink); margin-top: 0.75rem; overflow-wrap: anywhere; }
   .adm-actions { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem; }
   .adm-actions form { display: contents; }

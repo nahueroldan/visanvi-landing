@@ -135,14 +135,14 @@ describe('B1: formulario corto de talleres y ferias', () => {
     expect(await getEvent(t.db, id!)).toMatchObject({ status: 'published' });
   });
 
-  it('el aviso de después de guardar es grande y ofrece "Agregar otro", "Ver cómo queda" y "Terminé, quiero publicar"', async () => {
+  it('el aviso de después de guardar es grande y ofrece "Agregar otro", "Ver cómo queda" y "Publicar en la página"', async () => {
     const { default: Events } = await import('../src/pages/admin/eventos/index.astro');
     const { html } = await render(Events, '/admin/eventos?ok=creado_publicado');
     const note = /<div class="adm-note adm-note--big"[\s\S]*?<\/div>\s*<\/div>/.exec(html)![0];
     expect(note).toContain('role="status"');
     expect(note).toContain('>Agregar otro</a>');
     expect(note).toContain('>Ver cómo queda</a>');
-    expect(note).toContain('>Terminé, quiero publicar</a>');
+    expect(note).toContain('>Publicar en la página</a>');
     expect(readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8')).toMatch(/\.adm-note--big \{[^}]*font-size: 1\.5rem/);
   });
 });
@@ -435,8 +435,8 @@ describe('B4: olvidos y errores comunes', () => {
     expect(card).toContain('<h2 id="olvido">Tenés cambios sin publicar desde hace 3 días</h2>');
     expect(card).toContain('href="/admin/publicar"');
     expectClean('olvido', card);
-    // sigue estando la tarjeta de siempre, con un solo "Revisar y publicar"
-    expect(html.match(/Revisar y publicar/g)).toHaveLength(1);
+    // sigue estando la tarjeta de siempre, con un solo "Publicar en la página"
+    expect(html.match(/Publicar en la página/g)).toHaveLength(1);
   });
 
   it('el borde: 24 horas o menos no avisa; 25 horas dice "1 día"; sin cambios o ya publicado no avisa', async () => {

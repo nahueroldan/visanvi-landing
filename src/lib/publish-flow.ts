@@ -1,7 +1,9 @@
-// Pantalla "Publicar" en 3 pasos: qué cambió desde la última vez que se publicó y los textos de cada resultado.
+// Publicar (modal de confirmación y página `/admin/publicar`): qué cambió desde la última vez que se publicó y los textos de cada resultado.
 // La publicación en sí es `publish()` (publish.ts); acá no se duplica nada de esa lógica.
 import { createHash } from 'node:crypto';
 import type { Db } from './db';
+import { draftSections, SECTIONS } from './editable-texts';
+import { loadTexts } from './texts-repo';
 
 export interface PendingItem { title: string; what: 'nuevo' | 'cambiado' | 'sacado' }
 export interface PendingChanges {
@@ -54,7 +56,7 @@ export async function pendingChanges(db: Db): Promise<PendingChanges> {
 
 export const WHAT_LABEL: Record<PendingItem['what'], string> = { nuevo: 'nuevo', cambiado: 'cambiado', sacado: 'lo sacaste de la página' };
 
-/** Token de un solo uso del paso 3: apretar dos veces "Sí, publicar" (o recargar el envío) no publica dos veces. */
+/** Token de un solo uso de "Sí, publicar": apretar dos veces "Sí, publicar" (o recargar el envío) no publica dos veces. */
 export async function claimPublishToken(db: Db, token: string): Promise<boolean> {
   const hash = createHash('sha256').update(`publish:${token}`).digest('hex');
   const r = await db.query('INSERT INTO form_tokens (token_hash) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1', [hash]);
@@ -73,3 +75,17 @@ export const PUBLISH_SCREENS: Record<string, PublishScreen> = {
 };
 export const parsePublishScreen = (v: unknown): { key: string; screen: PublishScreen } | null =>
   typeof v === 'string' && Object.hasOwn(PUBLISH_SCREENS, v) ? { key: v, screen: PUBLISH_SCREENS[v]! } : null;
+
+export interface PendingSummary extends PendingChanges {
+  /** Nombre amigable de las secciones de textos con cambios sin publicar. */
+  sections: string[];
+  /** Hay cambios, pero el registro no dice cuáles (talleres, ferias o fotos): se usa el aviso genérico. */
+  other: boolean;
+}
+
+/** Todo lo que cambió desde la última publicación, listo para el modal y la página de publicar. */
+export async function pendingSummary(db: Db): Promise<PendingSummary> {
+  const sections = draftSections(await loadTexts(db).then((m) => m.values())).map((id) => SECTIONS.find((s) => s.id === id)?.title).filter((t): t is string => !!t);
+  const p = await pendingChanges(db);
+  return { ...p, sections, other: p.events.length + p.media.length === 0 };
+}

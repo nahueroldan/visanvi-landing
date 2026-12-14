@@ -4,13 +4,14 @@ import { getEntry } from 'astro:content';
 import AdminNote from '../../../components/AdminNote.astro';
 import LivePreviewCard from '../../../components/LivePreviewCard.astro';
 import PublishBanner from '../../../components/PublishBanner.astro';
+import SectionEditor from '../../../components/SectionEditor.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { TEXT_MESSAGES } from '../../../lib/admin-http';
 import { getDb } from '../../../lib/db';
-import type { TextRow } from '../../../lib/editable-texts';
+import type { EditorField, TextRow } from '../../../lib/editable-texts';
 import { applyTextOverrides, effectiveRows } from '../../../lib/editable-texts';
 import { alignHighlight } from '../../../lib/texts-repo';
-import { effectiveList, effectiveText, fieldSlug, LISTS, parseSection, screensOf, SECTIONS, statusOf } from '../../../lib/editable-texts';
+import { draftSections, effectiveList, effectiveText, fieldsOf, fieldSlug, LISTS, parseSection, screensOf, SECTIONS, statusOf } from '../../../lib/editable-texts';
 import { hideMocks, isPendingText, visibleFaq, visibleItems } from '../../../lib/visibility';
 import { takeFlash } from '../../../lib/flash';
 import { errorPage } from '../../../lib/http';
@@ -49,21 +50,35 @@ const pairBroken = section.id === 'portada' && !alignHighlight(effectiveText('he
 const again = { href: '/admin/textos', label: 'Seguir con otro texto' };
 const token = randomBytes(18).toString('base64url');
 // Mensajes y preguntas: la tarjeta con la parte de la página como está hoy (no se actualiza al escribir)
-const entry = listSpec ? await getEntry('site', 'es') : undefined;
+const entry = await getEntry('site', 'es');
 const site = entry ? applyTextOverrides(entry.data, effectiveRows(rows.values(), 'draft'), (m) => console.warn(m)) : undefined;
+// Editor en línea: todas las secciones de textos sueltos (clientes y preguntas siguen con sus listas)
+const editor = !listSpec && !!site;
+const editorFields: EditorField[] = editor ? fieldsOf(section.id).map((field) => {
+  const base = effectiveText(field.key, rows.get(field.key), 'draft');
+  return { field, base, value: sent[field.key] ?? base, rev: rows.get(field.key)?.rev ?? 0, error: errors[field.key], sent: field.key in sent };
+}) : [];
 const hide = hideMocks(serverEnv());
+const changedTitles = rows.size ? draftSections(rows.values()).map((id) => SECTIONS.find((x) => x.id === id)?.title).filter((t): t is string => !!t) : [];
 const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuestas' } as const;
 ---
 <AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos">
   <h1>Cambiar textos: {section.title}</h1>
   <p class="adm-lead">{section.intro}</p>
-  <div class="adm-actions"><a href={`/admin/vista-previa#${section.anchor}`} class="btn btn-ghost">Ver cómo queda</a></div>
+  <div class="adm-actions">
+    <a href={`/admin/vista-previa#${section.anchor}`} class="btn btn-ghost">Ver cómo queda</a>
+    {editor && <a href="#formulario" class="btn btn-ghost">Editar con formulario</a>}
+  </div>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {message && <AdminNote message={message} again={again} />}
-  {state && <PublishBanner state={state} headingId="publicar-textos" />}
+  {state && <PublishBanner state={state} headingId="publicar-textos" sections={changedTitles} />}
   {pairBroken && <p class="adm-note adm-note--warn" role="alert">El título principal y la palabra en verde no coinciden: la palabra tiene que estar escrita igual dentro del título. Mientras no lo arregles, esos dos textos no se publican.</p>}
 
-  <h2 class="adm-first">Elegí qué texto querés cambiar</h2>
+  {editor && site && <SectionEditor section={section} site={site} fields={editorFields} token={token} />}
+  {editor && <script is:inline src="/admin-editor.js" defer></script>}
+
+  <h2 class="adm-first" id={editor ? 'formulario' : undefined}>{editor ? 'Editar con formulario' : 'Elegí qué texto querés cambiar'}</h2>
+  {editor && <p class="adm-lead">Si preferís, cambiá cada texto con un formulario, de a uno.</p>}
   <ol class="adm-list adm-texts">
     {screens.map((field, n) => {
       const changed = changedKeys(field.key).some((k) => statusOf(rows.get(k)) === 'cambiado');

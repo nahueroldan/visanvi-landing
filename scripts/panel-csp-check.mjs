@@ -56,7 +56,7 @@ export function checkPanelBuild({ manifest, chunks, sources, previewSources = {}
 const walk = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)])) : []);
 
 /** Fuentes del panel que se revisan: todas las pantallas de src/pages/admin, el layout y los componentes del panel. */
-export const PANEL_COMPONENTS = ['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard', 'LivePreviewCard', 'AdminNote'];
+export const PANEL_COMPONENTS = ['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard', 'LivePreviewCard', 'AdminNote', 'SectionEditor', 'PublishModal', 'PendingList'];
 export function panelSourceFiles(rootDir) {
   return [
     ...walk(join(rootDir, 'src/pages/admin')),

@@ -1,7 +1,9 @@
 ---
+import AdminNote from '../../../components/AdminNote.astro';
 import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getDb } from '../../../lib/db';
+import { TEXT_MESSAGES } from '../../../lib/admin-http';
 import { draftSections, SECTIONS } from '../../../lib/editable-texts';
 import { getSiteState } from '../../../lib/publish';
 import { serverEnv } from '../../../lib/server-env';
@@ -18,12 +20,17 @@ if (!db) Astro.response.status = 503;
 const rows = db ? await loadTexts(db) : null;
 const state = db ? await getSiteState(db) : null;
 const changed = new Set(rows ? draftSections(rows.values()) : []);
+const changedTitles = SECTIONS.filter((s) => changed.has(s.id)).map((s) => s.title);
+// Después de guardar varios textos se vuelve acá: aviso grande (no desaparece solo) y el cartel de lo que falta publicar
+const okKey = Astro.url.searchParams.get('ok') ?? '';
+const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
 ---
 <AdminLayout title="Cambiar un texto" current="textos" back="/admin">
   <h1>Cambiar un texto</h1>
   <p class="adm-lead">Elegí la parte de la página que querés cambiar. Lo que guardes no se ve en la página hasta que publiques.</p>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
-  {state && <PublishBanner state={state} headingId="publicar-textos" />}
+  {message && <AdminNote message={message} />}
+  {state && <PublishBanner state={state} headingId="publicar-textos" sections={changedTitles} />}
   <ul class="adm-list">
     {SECTIONS.map((s) => (
       <li class="paper adm-card">
