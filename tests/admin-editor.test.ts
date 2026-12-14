@@ -231,7 +231,7 @@ describe('POST /api/admin/textos con modo guardar-seccion', () => {
 
   it('pedidos mal armados son 400 y no escriben', async () => {
     const base = await form('portada', { 'hero.cta': 'Hola' });
-    for (const bad of [{ ...base, seccion: 'otra' }, { ...base, form_token: 'corto' }, { ...base, 'rev.hero.cta': 'x' }, { modo: 'guardar-seccion', seccion: 'portada', form_token: tok() }, { ...base, 'v.marca.nombre': 'x', 'rev.marca.nombre': '0' }]) {
+    for (const bad of <Record<string, string>[]>[{ ...base, seccion: 'otra' }, { ...base, form_token: 'corto' }, { ...base, 'rev.hero.cta': 'x' }, { modo: 'guardar-seccion', seccion: 'portada', form_token: tok() }, { ...base, 'v.marca.nombre': 'x', 'rev.marca.nombre': '0' }]) {
       expect((await post(bad)).res.status, JSON.stringify(Object.keys(bad))).toBe(400);
     }
     expect(await t.db.query('SELECT 1 FROM site_texts')).toEqual([]);
