@@ -24,9 +24,9 @@ const { title, current = 'panel' } = Astro.props;
   .adm-nav a:hover { background: var(--color-sage-soft); }
   .adm-nav a[aria-current='page'] { background: var(--color-forest); color: var(--color-cream); }
   .adm-main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
-  .adm-main h1 { font-size: 2.25rem; margin-top: 0.5rem; }
+  .adm-main h1 { font-size: 2.25rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
   .adm-main h2 { font-size: 1.5rem; margin-top: 2.5rem; }
-  .adm-lead { color: var(--color-muted); margin-top: 0.75rem; }
+  .adm-lead { color: var(--color-muted); margin-top: 0.75rem; overflow-wrap: anywhere; }
   .adm-actions { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.5rem; }
   .adm-actions form { display: contents; }
   .adm-actions .btn { width: 100%; }
@@ -38,11 +38,13 @@ const { title, current = 'panel' } = Astro.props;
   .adm-note { margin-top: 1.25rem; padding: 0.75rem 1rem; border-radius: 16px; background: var(--color-sage-soft); color: var(--color-forest); font-weight: 700; }
   .adm-note--warn { background: #f8dfe3; color: #7a1f30; }
   .adm-banner { margin-top: 1.5rem; padding: 1rem 1.25rem; }
+  .adm-banner h2 { margin-top: 0; }
   .adm-banner p { margin: 0; }
-  .adm-banner .adm-actions { margin-top: 0.75rem; }
+  .adm-banner .adm-actions { margin-top: 1rem; }
   .adm-list { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: 1rem; }
+  .adm-list > li { min-width: 0; }
   .adm-card { padding: 1rem 1.25rem; }
-  .adm-card h3 { font-size: 1.25rem; color: var(--color-forest); }
+  .adm-card h3 { font-size: 1.25rem; color: var(--color-forest); overflow-wrap: anywhere; }
   .adm-meta { margin: 0.5rem 0 0; color: var(--color-muted); }
   .adm-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
   .adm-card .adm-actions { margin-top: 0.75rem; }

@@ -41,7 +41,7 @@ const a11y = (f: EventField, hint = false) => ({
     <div class="adm-field">
       <label for="f-date">{labels.date}</label>
       <input type="date" {...a11y('date', true)} value={values.date} required />
-      <p class="adm-hint" id="h-date">Formato año-mes-día.</p>
+      <p class="adm-hint" id="h-date">Elegí el día con el calendario.</p>
       {errors.date && <p class="adm-error" id="e-date">{errors.date}</p>}
     </div>
     <div class="adm-field">
