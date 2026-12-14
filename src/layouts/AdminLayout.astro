@@ -64,7 +64,7 @@ const dirty = !!bar?.state?.dirty;
   .adm-tools .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
   .adm-dot { display: inline-block; width: 0.875rem; height: 0.875rem; margin-left: 0.5rem; border-radius: 9999px; background: #fff; border-width: 3px; border-style: solid; border-color: #f4b6c0; flex: none; }
   /* Pantalla muy baja o muy angosta (celular de costado, letra al 200 %): un encabezado fijo taparía media pantalla */
-  @media (max-height: 34rem), (max-width: 16rem) { .adm-bar--tools { position: static; } .adm-bar--tools .adm-nav { flex-wrap: wrap; } .adm-tools { flex-direction: column; } }
+  @media (max-height: 34rem), (max-width: 16rem) { .adm-bar--tools { position: static; } .adm-bar--tools .adm-nav { flex-wrap: wrap; } .adm-tools { flex-direction: column; } .adm-bar-title { flex: 1 1 100%; text-align: left; } }
   html:has(.adm-bar--tools) { scroll-padding-top: 9rem; }
   .adm-main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; font-size: 1.25rem; line-height: 1.55; overflow-wrap: anywhere; }
   .adm-main :is(h1, h2, h3):where(:not(.adm-ed-stage *)) { font-family: var(--font-sans); font-weight: 800; line-height: 1.2; color: var(--color-forest); }
