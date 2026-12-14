@@ -15,7 +15,9 @@ export async function fetchPublishedTexts(opts: { env: Env; db?: Db | null }): P
   try {
     return await db.query<OverlayRow>('SELECT key, value FROM v_public_texts ORDER BY key');
   } catch (e) {
-    if ((e as { code?: unknown }).code === '42P01') throw new Error('Falta la migración 004_site_texts: corré `npm run db:migrate` antes de construir el sitio.');
+    const code = (e as { code?: unknown }).code;
+    if (code === '42501') throw new Error('El rol de solo lectura (DATABASE_URL_RO) no tiene permiso sobre v_public_texts: corré `GRANT SELECT ON v_public_texts TO <rol>;` (docs/operacion.md).');
+    if (code === '42P01') throw new Error('Falta la migración 004_site_texts: corré `npm run db:migrate` antes de construir el sitio.');
     throw e;
   }
 }

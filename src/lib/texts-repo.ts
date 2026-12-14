@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from './db';
 import {
-  defaultText, effectiveList, effectiveText, getField, LISTS, toItem, validateField, validateItemFields,
+  effectiveList, effectiveText, getField, LISTS, toItem, validateField, validateItemFields,
   type ListId, type ListItem, type TextRow,
 } from './editable-texts';
 
@@ -52,40 +52,54 @@ export async function saveText(db: Db, actor: string, key: string, raw: unknown)
     value = key === 'hero.title' ? aligned.title : aligned.highlight;
     if (effectiveText(key, rows.get(key), 'draft') === value) return { ok: true, changed: false };
   }
+  // En el par título/frase, la escritura solo vale si la otra clave no cambió desde que se leyó (control de rev): dos guardados
+  // simultáneos no pueden dejar un par incoherente. Además, publicar revisa el par en la misma sentencia que promueve.
+  const other = key === 'hero.title' ? 'hero.highlight' : key === 'hero.highlight' ? 'hero.title' : null;
   const hit = await db.query(
     `WITH hit AS (
-       INSERT INTO site_texts (key, draft, has_draft, updated_by) VALUES ($1, to_jsonb($2::text), true, $3)
+       INSERT INTO site_texts (key, draft, has_draft, updated_by)
+       SELECT $1, to_jsonb($2::text), true, $3
+       WHERE $5::text IS NULL OR COALESCE((SELECT rev FROM site_texts WHERE key = $5), 0) = $6::int
        ON CONFLICT (key) DO UPDATE SET draft = EXCLUDED.draft, has_draft = true, rev = site_texts.rev + 1, updated_at = now(), updated_by = EXCLUDED.updated_by
        RETURNING key
      ), ${trail('$3', `'text_update'`, '$4')}`,
-    [key, value, actor, JSON.stringify({ from: effectiveText(key, rows.get(key), 'draft'), to: value })],
+    [key, value, actor, JSON.stringify({ from: effectiveText(key, rows.get(key), 'draft'), to: value }), other, other ? (rows.get(other)?.rev ?? 0) : 0],
   );
-  return { ok: true, changed: hit.length > 0 };
+  if (hit.length === 0) return { ok: false, error: 'Otra persona cambió el título o la frase destacada mientras editabas. Recargá la página y probá de nuevo.' };
+  return { ok: true, changed: true };
 }
 
-/** "Volver al texto original": el borrador pasa a ser el texto de es.json. false si ya estaba así. */
+/** El título y la frase destacada se restablecen y se deshacen juntos: cada uno solo tiene sentido con el otro. */
+const PAIR_KEYS = ['hero.title', 'hero.highlight'];
+const keysOf = (key: string) => (PAIR_KEYS.includes(key) ? PAIR_KEYS : [key]);
+
+/** Contenido que había antes del cambio (borrador si lo hay, si no lo publicado): queda en la auditoría para poder recuperarlo. */
+const OLD = `old AS (SELECT key, CASE WHEN has_draft THEN draft ELSE published END AS v FROM site_texts WHERE key = ANY($1::text[]))`;
+const BEFORE = `(SELECT v FROM old o WHERE o.key = hit.key)`;
+
+/** "Volver al texto original": el borrador pasa a ser el texto de es.json (título y frase, juntos). false si ya estaba así. */
 export async function resetText(db: Db, actor: string, key: string): Promise<boolean> {
   if (!getField(key)) return false;
   const rows = await db.query(
-    `WITH hit AS (
+    `WITH ${OLD}, hit AS (
        UPDATE site_texts SET draft = NULL, has_draft = (published IS NOT NULL), rev = rev + 1, updated_at = now(), updated_by = $2
-       WHERE key = $1 AND ((has_draft AND draft IS NOT NULL) OR (NOT has_draft AND published IS NOT NULL))
+       WHERE key = ANY($1::text[]) AND ((has_draft AND draft IS NOT NULL) OR (NOT has_draft AND published IS NOT NULL))
        RETURNING key
-     ), ${trail('$2', `'text_reset'`, `jsonb_build_object('original', $3::text)`)}`,
-    [key, actor, defaultText(key)],
+     ), ${trail('$2', `'text_reset'`, `jsonb_build_object('before', ${BEFORE})`)}`,
+    [keysOf(key), actor],
   );
   return rows.length > 0;
 }
 
-/** Deshace el cambio sin publicar y vuelve a lo que está publicado. */
+/** Deshace el cambio sin publicar y vuelve a lo que está publicado (título y frase, juntos). */
 export async function discardText(db: Db, actor: string, key: string): Promise<boolean> {
   if (!getField(key) && key !== LISTS.clients.key && key !== LISTS.faq.key) return false;
   const rows = await db.query(
-    `WITH hit AS (
+    `WITH ${OLD}, hit AS (
        UPDATE site_texts SET draft = NULL, has_draft = false, rev = rev + 1, updated_at = now(), updated_by = $2
-       WHERE key = $1 AND has_draft RETURNING key
-     ), ${trail('$2', `'text_discard'`, 'NULL')}`,
-    [key, actor],
+       WHERE key = ANY($1::text[]) AND has_draft RETURNING key
+     ), ${trail('$2', `'text_discard'`, `jsonb_build_object('before', ${BEFORE})`)}`,
+    [keysOf(key), actor],
   );
   return rows.length > 0;
 }
@@ -168,11 +182,11 @@ export async function editList(db: Db, actor: string, id: ListId, op: ListOp): P
     }
     case 'reset': {
       const hit = await db.query(
-        `WITH hit AS (
+        `WITH ${OLD}, hit AS (
            UPDATE site_texts SET draft = NULL, has_draft = (published IS NOT NULL), rev = rev + 1, updated_at = now(), updated_by = $2
-           WHERE key = $1 AND rev = $3 AND ((has_draft AND draft IS NOT NULL) OR (NOT has_draft AND published IS NOT NULL)) RETURNING key
-         ), ${trail('$2', `'text_reset'`, `jsonb_build_object('list', $4::text)`)}`,
-        [spec.key, actor, rev, id],
+           WHERE key = ANY($1::text[]) AND rev = $3 AND ((has_draft AND draft IS NOT NULL) OR (NOT has_draft AND published IS NOT NULL)) RETURNING key
+         ), ${trail('$2', `'text_reset'`, `jsonb_build_object('list', $4::text, 'before', ${BEFORE})`)}`,
+        [[spec.key], actor, rev, id],
       );
       return hit.length > 0 ? { ok: true } : { ok: false, reason: 'unchanged' };
     }
@@ -180,7 +194,9 @@ export async function editList(db: Db, actor: string, id: ListId, op: ListOp): P
   if (tokenHash !== null && (await tokenUsed(db, tokenHash))) return { ok: false, reason: 'duplicate' };
   // Se guarda con la forma completa de cada ítem (incluye hidden y mock)
   const stored = items.map((it) => ({ ...it }));
-  const hit = await db.query(
+  // La respuesta dice cuántas filas escribió y si ESTA sentencia reclamó el token: distingue "ya se había enviado" (el token era de
+  // otro envío, no se toca) de "alguien editó la lista a la vez" (el token es nuestro y se libera para reintentar).
+  const res = await db.query<{ hit: number | string; claimed: number | string }>(
     `WITH claim AS (
        INSERT INTO form_tokens (token_hash) SELECT $6::text WHERE $6::text IS NOT NULL ON CONFLICT DO NOTHING RETURNING 1
      ), hit AS (
@@ -188,12 +204,16 @@ export async function editList(db: Db, actor: string, id: ListId, op: ListOp): P
        ON CONFLICT (key) DO UPDATE SET draft = EXCLUDED.draft, has_draft = true, rev = site_texts.rev + 1, updated_at = now(), updated_by = EXCLUDED.updated_by
          WHERE site_texts.rev = $5
        RETURNING key
-     ), ${trail('$3', '$4', '$7')}`,
+     ), a AS (INSERT INTO audit_log (actor, action, entity, entity_id, detail) SELECT $3, $4, 'site_text', key, $7::jsonb FROM hit),
+     s AS (UPDATE site_state SET dirty = true, last_change_at = now() WHERE id = 1 AND EXISTS (SELECT 1 FROM hit))
+     SELECT (SELECT count(*) FROM hit) AS hit, (SELECT count(*) FROM claim) AS claimed`,
     [spec.key, JSON.stringify(stored), actor, action, rev, tokenHash, JSON.stringify(detail)],
   );
-  if (hit.length > 0) return { ok: true };
-  // Sin fila: alguien editó la lista a la vez. Se libera el token para poder reintentar con el mismo formulario.
-  if (tokenHash !== null) await db.query('DELETE FROM form_tokens WHERE token_hash = $1', [tokenHash]);
+  if (Number(res[0]?.hit) > 0) return { ok: true };
+  if (tokenHash !== null) {
+    if (Number(res[0]?.claimed) === 0) return { ok: false, reason: 'duplicate' }; // otro envío con el mismo token ganó
+    await db.query('DELETE FROM form_tokens WHERE token_hash = $1', [tokenHash]);
+  }
   return { ok: false, reason: 'conflict' };
 }
 

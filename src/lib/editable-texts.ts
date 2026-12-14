@@ -95,11 +95,14 @@ export const parseItemId = (v: unknown): string | null => (typeof v === 'string'
 // ---------------------------------------------------------------------------
 // Validación de texto plano
 // ---------------------------------------------------------------------------
-// Controles C0 (menos \n), DEL, C1, marcas bidireccionales, BOM, separadores de línea/párrafo y sustitutos sueltos.
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069\uFEFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-// Algo que parece una etiqueta HTML o un comentario: `<b`, `</p`, `<!--`, `<?`
-const HTML_LIKE = /<\s*[a-zA-Z/!?]/;
+// Rechazados: controles C0 (menos \n), DEL, C1, guion blando (U+00AD), marca de letra árabe (U+061C), espacios y marcas de ancho
+// cero y de dirección (U+200B-200F, U+2028-202E, U+2060-2064, U+2066-2069, U+FEFF), caracteres de etiqueta (U+E0000-E007F) y
+// sustitutos sueltos. Todos permiten disfrazar o esconder texto. El único permitido de ese grupo es el U+200D (unión de cero
+// ancho) ENTRE dos emojis (familias, profesiones: 👩‍🌾); suelto, o junto a una letra, se rechaza.
+const CONTROL = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u061C\u200B-\u200F\u2028-\u202E\u2060-\u2064\uFEFF\u2066-\u2069\u{E0000}-\u{E007F}]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
+const EMOJI_ZWJ = /(?<=\p{Extended_Pictographic}\uFE0F?)\u200D(?=\p{Extended_Pictographic})/gu;
+// Algo que parece una etiqueta HTML o un comentario: `<b`, `</p`, `<!--`, `<?`. "a < b" no lo es.
+const HTML_LIKE = /<\/?[a-zA-Z!?]/;
 
 export type TextResult = { ok: true; value: string } | { ok: false; error: string };
 
@@ -111,7 +114,7 @@ export function validateText(raw: unknown, kind: TextKind, max: number): TextRes
   else v = v.replace(/\n{3,}/g, '\n\n');
   if (v === '') return { ok: false, error: 'No puede quedar vacío. Si querés el texto de siempre, usá "Volver al texto original".' };
   if ([...v].length > max) return { ok: false, error: `Es demasiado largo: máximo ${max} caracteres (ahora tiene ${[...v].length}).` };
-  if (CONTROL.test(v)) return { ok: false, error: 'Tiene un carácter que no se puede usar. Probá copiarlo como texto sin formato.' };
+  if (CONTROL.test(v.replace(EMOJI_ZWJ, ''))) return { ok: false, error: 'Tiene un carácter que no se puede usar. Probá copiarlo como texto sin formato.' };
   if (HTML_LIKE.test(v)) return { ok: false, error: 'No uses etiquetas ni código (como <b>): escribí solo texto.' };
   return { ok: true, value: v };
 }
