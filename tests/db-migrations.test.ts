@@ -12,13 +12,13 @@ const md = (id: string, status: string) =>
   t.db.query(`INSERT INTO media (id, type, category, src, alt_es, status) VALUES ($1, 'image', 'macetas', 'https://b.example/' || $1 || '.webp', 'Maceta pintada', $2)`, [id, status]);
 
 describe('migraciones', () => {
-  it('001_init, 002_form_tokens y 003_media_unique_urls corren completas y crean todas las tablas y vistas', async () => {
-    expect(t.applied).toEqual(['001_init.sql', '002_form_tokens.sql', '003_media_unique_urls.sql']);
+  it('001_init a 004_site_texts corren completas y crean todas las tablas y vistas', async () => {
+    expect(t.applied).toEqual(['001_init.sql', '002_form_tokens.sql', '003_media_unique_urls.sql', '004_site_texts.sql']);
     const names = (await t.db.query<{ n: string }>(`SELECT table_name AS n FROM information_schema.tables WHERE table_schema = 'public'`)).map((r) => r.n);
-    for (const n of ['events', 'media', 'sessions', 'rate_limits', 'site_state', 'audit_log', 'v_public_events', 'v_public_media', 'schema_migrations', 'form_tokens']) {
+    for (const n of ['events', 'media', 'sessions', 'rate_limits', 'site_state', 'audit_log', 'v_public_events', 'v_public_media', 'schema_migrations', 'form_tokens', 'site_texts', 'v_public_texts']) {
       expect(names).toContain(n);
     }
-    expect(await t.db.query('SELECT version FROM schema_migrations')).toEqual([{ version: '001_init.sql' }, { version: '002_form_tokens.sql' }, { version: '003_media_unique_urls.sql' }]);
+    expect(await t.db.query('SELECT version FROM schema_migrations')).toEqual([{ version: '001_init.sql' }, { version: '002_form_tokens.sql' }, { version: '003_media_unique_urls.sql' }, { version: '004_site_texts.sql' }]);
     expect(await t.db.query('SELECT dirty FROM site_state')).toEqual([{ dirty: false }]);
   });
 

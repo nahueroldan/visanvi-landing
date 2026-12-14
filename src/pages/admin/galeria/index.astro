@@ -31,7 +31,7 @@ const name = (m: MediaRow) => m.caption ?? m.alt_es;
   <p class="eyebrow">Panel</p>
   <h1>Galería</h1>
   {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
-  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>.</>}</p>}
+  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>. <a href="/admin/vista-previa">Ver cómo queda</a>.</>}</p>}
   {state && <PublishBanner state={state} headingId="publicar-galeria" />}
   <div class="adm-actions">
     {canUpload

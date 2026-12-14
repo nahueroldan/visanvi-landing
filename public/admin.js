@@ -6,3 +6,12 @@ document.querySelectorAll('form[data-once]').forEach(function (form) {
     if (button) setTimeout(function () { button.disabled = true; }, 0);
   });
 });
+
+// Contador de caracteres en vivo (sin JS el formulario muestra el largo al cargar y el navegador respeta maxlength).
+document.querySelectorAll('[data-count]').forEach(function (field) {
+  var out = field.closest('form').querySelector('[data-counter]');
+  if (!out) return;
+  var max = field.getAttribute('maxlength');
+  function update() { out.textContent = Array.from(field.value).length + ' de ' + max + ' caracteres.'; }
+  field.addEventListener('input', update);
+});

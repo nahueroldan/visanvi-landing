@@ -8,6 +8,9 @@ export const SERVER_DIR = '.vercel/output/functions/_render.func/.vercel/output/
 
 /** Los únicos scripts que Astro puede dejar inline son los del sitio público. */
 const PUBLIC_INLINE_SCRIPT = /(^|[\\/])src[\\/](components[\\/](Gallery|PublicScripts)\.astro|pages[\\/]es[\\/])/;
+/** Plantillas de la home que también usa la vista previa del panel: sus `style=` solo pueden existir apagados en modo preview. */
+const PREVIEW_SHARED = ['HomePage', 'EventCard', 'GalleryGrid', 'Leaf', 'ExtLink'];
+const GUARDED_STYLE = /^style=\{(preview \? undefined|sty\()/;
 const isPanelRoute = (route) => /^\/(admin|api)(\/|$)/.test(route);
 
 export function parseManifest(entrySource) {
@@ -17,10 +20,10 @@ export function parseManifest(entrySource) {
 }
 
 /**
- * @param {{ manifest: any, chunks: Record<string, string>, sources: Record<string, string> }} input
+ * @param {{ manifest: any, chunks: Record<string, string>, sources: Record<string, string>, previewSources?: Record<string, string> }} input
  * @returns {string[]} errores
  */
-export function checkPanelBuild({ manifest, chunks, sources }) {
+export function checkPanelBuild({ manifest, chunks, sources, previewSources = {} }) {
   const errors = [];
   for (const r of manifest.routes ?? []) {
     const route = r.routeData?.route ?? '';
@@ -42,6 +45,11 @@ export function checkPanelBuild({ manifest, chunks, sources }) {
     if (/\sstyle=/.test(src)) errors.push(`${file}: atributo style=`);
     for (const m of src.matchAll(/<style\b[^>]*>/g)) if (!/\bis:global\b/.test(m[0]) || /\bis:inline\b/.test(m[0])) errors.push(`${file}: <style> que no es is:global`);
   }
+  // Plantillas compartidas con la home pública: todo `style=` tiene que ir apagado en la vista previa; sin <style> ni scripts inline propios.
+  for (const [file, src] of Object.entries(previewSources)) {
+    for (const m of src.matchAll(/\sstyle=(?:\{[^}]*\}|"[^"]*"|'[^']*')/g)) if (!GUARDED_STYLE.test(m[0].trim())) errors.push(`${file}: style= que la vista previa no apaga (${m[0].trim().slice(0, 40)})`);
+    if (/<style[\s>]/.test(src)) errors.push(`${file}: <style> en una plantilla compartida con la vista previa`);
+  }
   return errors;
 }
 
@@ -56,8 +64,11 @@ export function loadPanelBuild(rootDir) {
   const panelSources = [
     ...walk(join(rootDir, 'src/pages/admin')),
     join(rootDir, 'src/layouts/AdminLayout.astro'),
-    ...['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary'].map((n) => join(rootDir, `src/components/${n}.astro`)),
+    ...['EventForm', 'MediaForm', 'PublishBanner', 'CronSummary', 'PreviewBar', 'TextFieldCard'].map((n) => join(rootDir, `src/components/${n}.astro`)),
   ].filter((f) => f.endsWith('.astro') && existsSync(f));
   const sources = Object.fromEntries(panelSources.map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]));
-  return { manifest, chunks, sources };
+  const previewSources = Object.fromEntries(
+    [...PREVIEW_SHARED.map((n) => join(rootDir, `src/components/${n}.astro`)), join(rootDir, 'src/layouts/Layout.astro')].filter((f) => existsSync(f)).map((f) => [f.slice(rootDir.length + 1), readFileSync(f, 'utf8')]),
+  );
+  return { manifest, chunks, sources, previewSources };
 }

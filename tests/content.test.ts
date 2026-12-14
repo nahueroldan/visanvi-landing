@@ -71,7 +71,7 @@ describe('contenido del sitio (solo español)', () => {
   });
 
   it('los enlaces de sección del menú apuntan a ids que existen en la home', () => {
-    const src = read('src/pages/es/index.astro');
+    const src = read('src/pages/es/index.astro') + read('src/components/HomePage.astro');
     const ids = new Set([...src.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1]));
     const targets = [
       ...[...src.matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]),

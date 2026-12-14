@@ -9,7 +9,7 @@ export const prerender = false;
 // Publicar cambios (botón del panel). El middleware ya exigió sesión, Origin y rate limit de mutaciones.
 // Formulario clásico: 303 al panel con el resultado. Con `Accept: application/json` responde JSON y el estado HTTP real.
 export const POST: APIRoute = adminPost(async ({ request, db, email }) => {
-  const result = await publish(db, { hookUrl: serverEnv().DEPLOY_HOOK_URL, actor: email, onlyIfDirty: true });
+  const result = await publish(db, { hookUrl: serverEnv().DEPLOY_HOOK_URL, actor: email, onlyIfDirty: true, promoteTexts: true });
   const outcome = PUBLISH_OUTCOMES[result.status];
   if ((request.headers.get('accept') ?? '').includes('application/json')) {
     const headers: Record<string, string> = result.status === 'cooldown' ? { 'Retry-After': String(result.retryAfterSeconds) } : {};

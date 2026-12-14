@@ -1,0 +1,143 @@
+---
+import { randomBytes } from 'node:crypto';
+import PublishBanner from '../../../components/PublishBanner.astro';
+import TextFieldCard from '../../../components/TextFieldCard.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { TEXT_MESSAGES } from '../../../lib/admin-http';
+import { getDb } from '../../../lib/db';
+import type { TextRow } from '../../../lib/editable-texts';
+import { alignHighlight } from '../../../lib/texts-repo';
+import { effectiveList, effectiveText, fieldsOf, LISTS, parseSection, SECTIONS, statusOf } from '../../../lib/editable-texts';
+import { takeFlash } from '../../../lib/flash';
+import { errorPage } from '../../../lib/http';
+import { getSiteState } from '../../../lib/publish';
+import { serverEnv } from '../../../lib/server-env';
+import { loadTexts } from '../../../lib/texts-repo';
+
+export const prerender = false;
+
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+// La sección sale de una lista blanca: cualquier otra cosa (`%2f`, `..`, mayúsculas) es un 404 sin tocar la base
+const section = parseSection(Astro.params.seccion);
+if (!section) return errorPage(404, 'No encontramos esa sección', 'La dirección es incorrecta.', { href: '/admin/textos', label: 'Volver a textos' });
+const db = await getDb('rw', serverEnv());
+if (!db) Astro.response.status = 503;
+const rows: Map<string, TextRow> = db ? await loadTexts(db) : new Map();
+const state = db ? await getSiteState(db) : null;
+const flash = takeFlash(Astro.cookies, Astro.url, section.id);
+if (flash) Astro.response.status = 422;
+const errors: Record<string, string> = flash?.errors ?? {};
+const sent: Record<string, string> = (flash?.values as Record<string, string> | undefined) ?? {};
+const okKey = Astro.url.searchParams.get('ok') ?? '';
+const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
+const fields = fieldsOf(section.id);
+const listSpec = section.id === 'clientes' ? LISTS.clients : section.id === 'preguntas' ? LISTS.faq : null;
+const listRow = listSpec ? rows.get(listSpec.key) : undefined;
+const items = listSpec ? effectiveList(listSpec.id, listRow, 'draft') : [];
+const listStatus = statusOf(listRow);
+// Título y frase destacada incoherentes (solo pasa si dos personas los cambiaron a la vez): publicar los dejaría en borrador
+const pairBroken = section.id === 'portada' && !alignHighlight(effectiveText('hero.title', rows.get('hero.title'), 'draft'), effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft'));
+const token = randomBytes(18).toString('base64url');
+const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuestas' } as const;
+---
+<AdminLayout title={section.title} current="textos">
+  <p class="eyebrow"><a href="/admin/textos">Textos</a></p>
+  <h1>{section.title}</h1>
+  <p class="adm-lead">{section.intro}</p>
+  <div class="adm-actions"><a href="/admin/vista-previa" class="btn btn-ghost">Ver cómo queda</a></div>
+  {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
+  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>.</>}</p>}
+  {state && <PublishBanner state={state} headingId="publicar-textos" />}
+  {pairBroken && <p class="adm-note adm-note--warn" role="alert">El título principal y la frase destacada no coinciden: la frase tiene que estar escrita dentro del título. Mientras no lo arregles, esos dos textos no se publican.</p>}
+
+  {fields.map((field) => (
+    <TextFieldCard field={field} row={rows.get(field.key)} value={sent[field.key] ?? effectiveText(field.key, rows.get(field.key), 'draft')} error={errors[field.key]} />
+  ))}
+
+  {listSpec && (
+    <section aria-labelledby="lista">
+      <h2 id="lista">{LIST_TITLE[listSpec.id]}</h2>
+      {listSpec.id === 'faq' && <p class="adm-lead">Las respuestas que empiezan con [Editar] todavía no se publican: cuando las revises, sacá esa marca.</p>}
+      {listStatus === 'cambiado' && <p class="adm-note" role="status">Esta lista tiene cambios sin publicar.</p>}
+      <div class="adm-actions">
+        <details class="adm-hint">
+          <summary>Volver a la lista original</summary>
+          <p>Se pierden los cambios que hiciste en esta lista (agregados, ediciones, orden y ocultos). Quedan guardados en el registro por si hay que recuperarlos.</p>
+          <form method="post" action="/api/admin/textos/items" class="adm-actions"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="accion" value="original" /><button type="submit" class="btn btn-rosa">Sí, volver a la lista original</button></form>
+        </details>
+        {listStatus === 'cambiado' && <form method="post" action="/api/admin/textos/items"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="accion" value="descartar" /><button type="submit" class="btn btn-ghost">Deshacer los cambios sin publicar</button></form>}
+      </div>
+      {items.length === 0 && <p class="adm-lead">No hay nada en la lista todavía.</p>}
+      <ul class="adm-list">
+        {items.map((it, n) => {
+          const who = String(it[listSpec.fields[0]!.name]).slice(0, 40);
+          return (
+          <li class="paper adm-card" id={`i-${it.id}`}>
+            <div class="adm-chips">
+              <span class="chip">{n + 1} de {items.length}</span>
+              {it.hidden && <span class="chip chip-mock">Oculto</span>}
+              {it.mock && <span class="chip chip-mock">Ejemplo</span>}
+            </div>
+            <form method="post" action="/api/admin/textos/items" class="adm-form">
+              <input type="hidden" name="lista" value={listSpec.id} />
+              <input type="hidden" name="id" value={it.id} />
+              {listSpec.fields.map((fl) => {
+                const k = `${it.id}.${fl.name}`;
+                const fid = `f-${it.id}-${fl.name}`;
+                return (
+                  <div class="adm-field">
+                    <label for={fid}>{fl.label}</label>
+                    {fl.kind === 'line'
+                      ? <input type="text" id={fid} name={fl.name} value={sent[k] ?? String(it[fl.name])} required maxlength={fl.max} autocomplete="off" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined} />
+                      : <textarea id={fid} name={fl.name} required maxlength={fl.max} rows="4" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined}>{sent[k] ?? String(it[fl.name])}</textarea>}
+                    <p class="adm-hint">Hasta {fl.max} caracteres. Solo texto.</p>
+                    {errors[k] && <p class="adm-error" id={`e-${fid}`} role="alert">{errors[k]}</p>}
+                  </div>
+                );
+              })}
+              <div class="adm-actions"><button type="submit" name="accion" value="guardar" class="btn btn-primary" aria-label={`Guardar borrador de: ${who}`}>Guardar borrador</button></div>
+            </form>
+            <div class="adm-actions">
+              {n > 0 && <form method="post" action="/api/admin/textos/items"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="id" value={it.id} /><button type="submit" name="accion" value="subir" class="btn btn-ghost" aria-label={`Subir un lugar: ${who}`}>Subir</button></form>}
+              {n < items.length - 1 && <form method="post" action="/api/admin/textos/items"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="id" value={it.id} /><button type="submit" name="accion" value="bajar" class="btn btn-ghost" aria-label={`Bajar un lugar: ${who}`}>Bajar</button></form>}
+              <form method="post" action="/api/admin/textos/items"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="id" value={it.id} /><button type="submit" name="accion" value={it.hidden ? 'mostrar' : 'ocultar'} class="btn btn-ghost" aria-label={`${it.hidden ? 'Volver a mostrar' : 'Ocultar'}: ${who}`}>{it.hidden ? 'Volver a mostrar' : 'Ocultar'}</button></form>
+            </div>
+            <details class="adm-hint">
+              <summary aria-label={`Borrar: ${who}`}>Borrar</summary>
+              <p>Se borra de la lista. Si te arrepentís, el desarrollador puede recuperarlo.</p>
+              <form method="post" action="/api/admin/textos/items" class="adm-actions"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="id" value={it.id} /><button type="submit" name="accion" value="borrar" class="btn btn-rosa" aria-label={`Sí, borrar: ${who}`}>Sí, borrar</button></form>
+            </details>
+          </li>
+          );
+        })}
+      </ul>
+
+      {items.length < listSpec.maxItems ? (
+        <form method="post" action="/api/admin/textos/items" class="paper adm-card adm-form" id="nuevo" data-once>
+          <h3>Agregar {listSpec.id === 'faq' ? 'una pregunta' : 'un mensaje'}</h3>
+          <input type="hidden" name="lista" value={listSpec.id} />
+          <input type="hidden" name="accion" value="agregar" />
+          <input type="hidden" name="form_token" value={token} />
+          {listSpec.fields.map((fl) => {
+            const k = `nuevo.${fl.name}`;
+            const fid = `f-nuevo-${fl.name}`;
+            return (
+              <div class="adm-field">
+                <label for={fid}>{fl.label}</label>
+                {fl.kind === 'line'
+                  ? <input type="text" id={fid} name={fl.name} value={sent[k] ?? ''} required maxlength={fl.max} autocomplete="off" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined} />
+                  : <textarea id={fid} name={fl.name} required maxlength={fl.max} rows="4" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined}>{sent[k] ?? ''}</textarea>}
+                <p class="adm-hint">Hasta {fl.max} caracteres. Solo texto.</p>
+                {errors[k] && <p class="adm-error" id={`e-${fid}`} role="alert">{errors[k]}</p>}
+              </div>
+            );
+          })}
+          <div class="adm-actions"><button type="submit" class="btn btn-primary">Agregar como borrador</button></div>
+        </form>
+      ) : <p class="adm-note">Llegaste al máximo de {listSpec.maxItems}. Borrá alguno para poder agregar más.</p>}
+    </section>
+  )}
+  <p class="adm-meta">Otras secciones: {SECTIONS.filter((s) => s.id !== section.id).map((s, i) => <>{i > 0 && ' · '}<a href={`/admin/textos/${s.id}`}>{s.title}</a></>)}</p>
+</AdminLayout>

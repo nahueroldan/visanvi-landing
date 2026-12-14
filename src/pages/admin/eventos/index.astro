@@ -28,7 +28,7 @@ const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.dat
   <p class="eyebrow">Panel</p>
   <h1>Eventos</h1>
   {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
-  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>.</>}</p>}
+  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>. <a href="/admin/vista-previa">Ver cómo queda</a>.</>}</p>}
   {state && <PublishBanner state={state} headingId="publicar-eventos" />}
   <div class="adm-actions">
     <a href="/admin/eventos/nuevo" class="btn btn-primary">Nuevo evento</a>

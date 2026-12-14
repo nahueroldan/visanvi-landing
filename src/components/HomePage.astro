@@ -1,0 +1,261 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import Leaf from './Leaf.astro';
+import EventCard from './EventCard.astro';
+import Gallery from './Gallery.astro';
+import GalleryGrid from './GalleryGrid.astro';
+import ExtLink from './ExtLink.astro';
+import type { SectionId } from '../lib/editable-texts';
+import type { EventData, GalleryItemData, SiteData } from '../lib/schemas';
+import { fillTemplate, waLink } from '../lib/whatsapp';
+
+// Plantilla de la home. La usan la página estática (src/pages/es/index.astro) y la vista previa del panel
+// (src/pages/admin/vista-previa.astro). Recibe los datos ya filtrados (eventos vigentes, sin ejemplos en producción...).
+// `preview`: el panel la muestra sin scripts ni atributos style (su CSP no los admite) y con etiquetas "Borrador".
+// El HTML público no cambia: todo lo de la vista previa es condicional.
+interface Props {
+  site: SiteData;
+  events: EventData[];
+  gallery: GalleryItemData[];
+  testimonials: SiteData['clients']['items'];
+  faq: SiteData['faq']['items'];
+  preview?: { draftSections: SectionId[]; draftEvents: string[]; draftMedia: string[] } | false;
+}
+const { site: c, events, gallery, testimonials, faq } = Astro.props;
+const previewInfo = Astro.props.preview || undefined;
+const preview = !!previewInfo;
+const draftEvents = previewInfo?.draftEvents ?? [];
+const draftMedia = previewInfo?.draftMedia ?? [];
+const has = (s: SectionId) => previewInfo?.draftSections.includes(s) ?? false;
+// Retraso de la animación de entrada: en la vista previa viaja en data-i (preview.css) en vez de un style inline
+const sty = (i: number) => (preview ? undefined : `--i:${i}`);
+const di = (i: number) => (preview ? i : undefined);
+const msg = c.whatsapp.messages;
+const phone = c.contact.whatsapp[0].phone;
+// Destacado del hero: solo eventos reales (los de ejemplo no). Se renderizan todos y se muestra el primero vigente.
+const heroEvents = events.filter((e) => !e.mock);
+// Solo la primera aparición del fragmento lleva la pincelada, sin perder texto
+const hi = c.hero.title.indexOf(c.hero.highlight);
+const titleBefore = c.hero.title.slice(0, hi);
+const titleAfter = c.hero.title.slice(hi + c.hero.highlight.length);
+// Las secciones sin contenido real se ocultan junto con su enlace del menú
+const menuLinks = [
+  { id: 'hacemos', label: c.nav.what },
+  { id: 'talleres', label: c.nav.events },
+  { id: 'galeria', label: c.nav.gallery },
+  { id: 'clientes', label: c.nav.clients, show: testimonials.length > 0 },
+  { id: 'encargar', label: c.nav.order },
+  { id: 'faq', label: c.nav.faq, show: faq.length > 0 },
+].filter((l) => l.show !== false);
+---
+<Layout title={c.meta.title} description={c.meta.description} schema={!preview} noindex={preview} panel={preview}>
+  <slot name="preview-bar" />
+  <header class="site-header fixed inset-x-3 top-3 z-40 mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full px-3 py-2 sm:inset-x-4 sm:top-4 sm:px-4">
+    <a href="/es/" class="flex min-h-12 min-w-12 items-center gap-2" aria-label={c.a11y.home}>
+      <img src="/logo.webp" alt="" width="44" height="44" class="size-11 shrink-0 rounded-full" />
+      <span class={preview ? 'truncate text-xl text-forest max-[22.5rem]:hidden pv-display' : 'truncate text-xl text-forest max-[22.5rem]:hidden'} style={preview ? undefined : 'font-family: var(--font-display);'}>{c.brand.name}</span>
+    </a>
+    <nav class="hidden items-center gap-1 xl:flex" aria-label={c.a11y.nav}>
+      {menuLinks.filter((l) => l.id !== 'clientes').map((l) => <a class="nav-link" href={`#${l.id}`}>{l.label}</a>)}
+    </nav>
+    <div class="flex shrink-0 items-center gap-2">
+      <ExtLink href={waLink(phone, msg.header)} class="btn btn-primary !px-3 sm:!px-5" label={`${c.nav.contact}: ${c.hero.cta}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="hidden sm:inline">{c.nav.contact}</span></ExtLink>
+      <details class="menu xl:hidden" data-menu>
+        <summary class="icon-btn cursor-pointer" aria-label={c.a11y.menu}>
+          <Icon aria-hidden="true" name="ph:list" class="menu-open" /><Icon aria-hidden="true" name="ph:x" class="menu-close" />
+        </summary>
+        <nav class="menu-panel paper absolute inset-x-0 top-full mt-2 grid gap-0 p-2" aria-label={c.a11y.nav}>
+          {menuLinks.map((l) => <a href={`#${l.id}`} class="flex min-h-12 items-center rounded-2xl px-4 font-bold text-forest hover:bg-sage-soft">{l.label}</a>)}
+          <a href="#contacto" class="flex min-h-12 items-center rounded-2xl px-4 font-bold text-forest hover:bg-sage-soft">{c.nav.contact}</a>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="relative overflow-hidden" aria-labelledby="hero-title">
+      <Leaf class="-left-10 top-24 w-32 leaf-sway sm:-left-4" />
+      <Leaf variant="b" class="-right-6 top-20 w-28 -scale-x-100 leaf-sway leaf-sway-2 sm:right-0" />
+      <div class="relative mx-auto max-w-6xl px-4 pb-12 pt-24 sm:pt-32">
+      <div class="relative grid items-center gap-6 sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+        <div class="text-center lg:text-left">{has('portada') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+          <p class="eyebrow hero-in" style={sty(0)} data-i={di(0)}>{c.hero.eyebrow}</p>
+          <h1 id="hero-title" class="hero-in mt-4 text-[2.6rem] leading-[1.12] sm:text-6xl" style={sty(1)} data-i={di(1)}>{titleBefore}<span class="brush">{c.hero.highlight}</span>{titleAfter}</h1>
+          <p class="hero-in mx-auto mt-6 max-w-xl text-lg text-muted lg:mx-0" style={sty(2)} data-i={di(2)}>{c.hero.subtitle}</p>
+          <div class="hero-in mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start" style={sty(3)} data-i={di(3)}>
+            <ExtLink href={waLink(phone, msg.hero)} class="btn btn-primary"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.hero.cta}</ExtLink>
+            <a href="#talleres" class="btn btn-ghost">{c.hero.secondaryCta}</a>
+          </div>
+          <p class="hand hero-in mt-5 flex items-center justify-center gap-2 text-2xl lg:justify-start" style={sty(4)} data-i={di(4)}><Icon name="ph:map-pin" aria-hidden="true" class="text-rosa-deep" />{c.hero.note}</p>
+        </div>
+        <div class="hero-in relative mx-auto w-full max-w-[11rem] sm:max-w-sm" style={sty(3)} data-i={di(3)}>
+          <div class="logo-frame arch grid aspect-[4/5] place-items-center overflow-hidden">
+            <img src="/logo.webp" alt={c.hero.logoAlt} width="302" height="302" class="w-[88%] rounded-full" fetchpriority="high" />
+          </div>
+          <p class="hand absolute -right-2 top-6 max-w-[9rem] rotate-6 rounded-2xl bg-sage-soft px-3 py-2 text-center shadow-sm sm:-right-8">{c.brand.tagline} ♡</p>
+        </div>
+      </div>
+
+      <div class="relative mt-8 sm:mt-14" data-hero-next hidden={heroEvents.length === 0}>
+        {heroEvents.map((e, i) => (
+          <div data-hero-card data-date={e.date} hidden={i > 0}>
+            <EventCard event={e} site={c} phone={phone} level="h2" featured label={c.hero.nextLabel[e.type]} preview={preview} draft={draftEvents.includes(e.id)} />
+          </div>
+        ))}
+      </div>
+      <div class="relative mt-8 sm:mt-14" data-hero-waitlist hidden={heroEvents.length > 0}>
+        <div class="paper mx-auto flex max-w-2xl flex-col items-center gap-4 p-6 text-center sm:flex-row sm:text-left">
+          <p class="flex-1 text-lg text-muted">{c.hero.waitlistText}</p>
+          <ExtLink href={waLink(phone, msg.waitlistHero)} class="btn btn-ghost w-full sm:w-auto"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.hero.waitlistCta}</ExtLink>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <section id="hacemos" class="relative mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="hacemos-title">
+      <div class="reveal text-center">{has('que-hacemos') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+        <p class="eyebrow">{c.what.eyebrow}</p>
+        <h2 id="hacemos-title" class="section-title mt-3"><span class="brush">{c.what.heading}</span></h2>
+        <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.what.intro}</p>
+      </div>
+      <ul class="stagger mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {c.what.items.map((it, i) => (
+          <li class="paper lift flex flex-col items-center p-6 text-center" style={sty(i)} data-i={di(i)}>
+            <span class="icon-circle !size-16 !text-3xl" aria-hidden="true"><Icon name={it.icon} /></span>
+            <h3 class="mt-5 text-xl">{it.title}</h3>
+            <p class="mt-2 text-muted">{it.text}</p>
+            {it.note && <p class="hand mt-3 -rotate-2 text-xl text-rosa-deep">{it.note}</p>}
+            <p class="mt-auto w-full pt-5"><ExtLink href={waLink(phone, msg[it.line])} class="btn btn-ghost w-full" label={`${fillTemplate(c.what.consult, { line: it.lineName })} por WhatsApp`}><Icon name="ph:whatsapp-logo" aria-hidden="true" />{fillTemplate(c.what.consult, { line: it.lineName })}</ExtLink></p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="talleres" class="relative bg-sage-soft/70 py-16 sm:py-24" aria-labelledby="talleres-title">
+      <div class="mx-auto max-w-6xl px-4">
+        <div class="reveal text-center">{has('talleres') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+          <p class="eyebrow">{c.events.eyebrow}</p>
+          <h2 id="talleres-title" class="section-title mt-3"><span class="brush brush-pink">{c.events.heading}</span></h2>
+          <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.events.intro}</p>
+        </div>
+        <div class="mt-12 grid gap-6" data-events-list>
+          {events.map((e) => <div class="reveal" data-event-item data-date={e.date}><EventCard event={e} site={c} phone={phone} preview={preview} draft={draftEvents.includes(e.id)} /></div>)}
+        </div>
+        <div class="paper mx-auto mt-12 max-w-xl p-6 text-center" data-events-empty hidden={events.length > 0}>
+          <p class="text-lg">{c.events.empty}</p>
+          <p class="mt-5"><ExtLink href={waLink(phone, msg.waitlistEvents)} class="btn btn-primary w-full sm:w-auto"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.events.waitlistCta}</ExtLink></p>
+        </div>
+        {events.some((e) => e.mock) && <p class="mt-6 text-center text-sm font-bold text-muted">{c.events.mockNote}</p>}
+      </div>
+    </section>
+
+    <section id="galeria" class="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="galeria-title">
+      <div class="reveal text-center">{has('galeria') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+        <p class="eyebrow">{c.gallery.eyebrow}</p>
+        <h2 id="galeria-title" class="section-title mt-3"><span class="brush">{c.gallery.heading}</span></h2>
+        {gallery.length > 0 && <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.gallery.intro}</p>}
+        {gallery.some((g) => g.mock) && <p class="hand mx-auto mt-4 max-w-xl -rotate-1 rounded-2xl bg-sage-soft px-4 py-2 text-xl">{c.gallery.mockNote}</p>}
+      </div>
+      {gallery.length > 0 ? (
+        <div class="mt-10">{preview ? <GalleryGrid items={gallery} site={c} preview draftIds={draftMedia} /> : <Gallery items={gallery} site={c} />}</div>
+      ) : (
+        <div class="paper mx-auto mt-10 max-w-xl p-8 text-center">
+          <p class="hand text-2xl">{c.gallery.empty}</p>
+          <p class="mt-5"><ExtLink href={c.contact.instagram.url} class="btn btn-ghost w-full sm:w-auto" label={`${c.gallery.emptyCta}: ${c.contact.instagram.handle}`}><Icon name="ph:instagram-logo" aria-hidden="true" />{c.contact.instagram.handle}</ExtLink></p>
+        </div>
+      )}
+    </section>
+
+    {testimonials.length > 0 && (
+    <section id="clientes" class="relative overflow-hidden bg-sage-soft/70 py-16 sm:py-24" aria-labelledby="clientes-title">
+      <Leaf variant="b" class="-left-4 bottom-4 w-28 rotate-180 opacity-40" />
+      <div class="relative mx-auto max-w-6xl px-4">
+        <div class="reveal text-center">{has('clientes') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+          <p class="eyebrow">{c.clients.eyebrow}</p>
+          <h2 id="clientes-title" class="section-title mt-3"><span class="brush brush-pink">{c.clients.heading}</span></h2>
+          <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.clients.intro}</p>
+        </div>
+        <ul class="stagger mt-12 grid gap-5 md:grid-cols-3">
+          {testimonials.map((t, i) => (
+            <li class="paper flex flex-col p-6" style={sty(i)} data-i={di(i)}>
+              <Icon name="ph:quotes" aria-hidden="true" class="text-4xl text-rosa-deep" />
+              <blockquote class="mt-2 flex-1 text-lg">“{t.quote}”</blockquote>
+              <p class="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1"><span class="hand text-2xl">{t.name}</span><span class="text-sm font-bold text-muted">{t.detail}</span>{t.mock && <span class="chip chip-mock">{c.clients.mockBadge}</span>}</p>
+            </li>
+          ))}
+        </ul>
+        {testimonials.some((t) => t.mock) && <p class="mt-6 text-center text-sm font-bold text-muted">{c.clients.mockNote}</p>}
+      </div>
+    </section>
+    )}
+
+    <section id="encargar" class="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="encargar-title">
+      <div class="reveal text-center">{has('como-encargar') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+        <p class="eyebrow">{c.order.eyebrow}</p>
+        <h2 id="encargar-title" class="section-title mt-3"><span class="brush">{c.order.heading}</span></h2>
+        <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.order.intro}</p>
+      </div>
+      <ol class="stagger mt-12 grid gap-10 lg:grid-cols-3 lg:gap-6">
+        {c.order.steps.map((s, i) => (
+          <li class="step relative flex flex-col items-center text-center" style={sty(i)} data-i={di(i)}>
+            <span class="icon-circle relative" aria-hidden="true"><Icon name={s.icon} /></span>
+            <p class="hand mt-2 text-xl text-rosa-deep" aria-hidden="true">{i + 1}</p>
+            <h3 class="text-xl">{s.title}</h3>
+            <p class="mt-2 max-w-xs text-muted">{s.text}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="reveal mt-12 text-center"><ExtLink href={waLink(phone, msg.order)} class="btn btn-rosa"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.order.cta}</ExtLink></p>
+    </section>
+
+    {faq.length > 0 && (
+    <section id="faq" class="mx-auto max-w-3xl px-4 py-16 sm:py-24" aria-labelledby="faq-title">
+      <div class="reveal text-center">{has('preguntas') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+        <p class="eyebrow">{c.faq.eyebrow}</p>
+        <h2 id="faq-title" class="section-title mt-3"><span class="brush">{c.faq.heading}</span></h2>
+      </div>
+      <div class="mt-10 grid gap-3">
+        {faq.map((f) => (
+          <details class="group paper reveal px-5 py-1">
+            <summary class="flex min-h-14 cursor-pointer items-center justify-between gap-4 font-extrabold text-forest">
+              {f.q}<span class="icon-circle !size-9 !text-lg transition-transform duration-300 group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true"><Icon name="ph:plus" /></span>
+            </summary>
+            <p class="pb-4 text-muted">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+    )}
+
+    <section id="contacto" class="relative overflow-hidden px-4 pb-20 pt-8 sm:pb-28" aria-labelledby="contacto-title">
+      <Leaf class="-right-8 bottom-0 w-36 -scale-x-100" />
+      <div class="paper reveal relative mx-auto max-w-3xl px-5 py-8 text-center sm:p-12">{has('contacto') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
+        <p class="eyebrow">{c.contact.eyebrow}</p>
+        <h2 id="contacto-title" class="section-title mt-3"><span class="brush brush-pink">{c.contact.heading}</span></h2>
+        <p class="mx-auto mt-5 max-w-xl text-lg text-muted">{c.contact.text}</p>
+        <ul class="mt-8 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))]">
+          {c.contact.whatsapp.map((w) => (
+            <li>
+              <ExtLink href={waLink(w.phone, msg.contact)} class="btn btn-primary w-full" label={`${w.label}: ${w.display}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="whitespace-nowrap tabular-nums">{w.display}</span></ExtLink>
+              <p class="hand mt-1 text-xl" aria-hidden="true">{w.label}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="mt-6"><ExtLink href={c.contact.instagram.url} class="btn btn-ghost w-full sm:w-auto" label={`${c.contact.instagram.label}: ${c.contact.instagram.handle}`}><Icon name="ph:instagram-logo" aria-hidden="true" />{c.contact.instagram.handle}</ExtLink></p>
+        <p class="hand mt-6 flex flex-wrap items-center justify-center gap-x-2 text-2xl"><Icon name="ph:map-pin" aria-hidden="true" class="shrink-0 text-rosa-deep" /><span class="min-w-0">{c.contact.note}</span></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line bg-sage-soft/60 px-4 py-8 text-center text-sm font-semibold text-muted">
+    <p>© {new Date().getFullYear()} {c.brand.copyrightHolder}. {c.footer.rights}</p>
+    <p class="mt-1">
+      <a href="/es/privacidad/" class="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-forest">{c.footer.privacy}</a>
+      <span aria-hidden="true"> · </span>
+      <ExtLink href={c.contact.instagram.url} class="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-forest">{c.contact.instagram.handle}</ExtLink>
+    </p>
+    <p class="hand mt-1 text-xl">{c.footer.madeWith}</p>
+  </footer>
+  {preview && <script slot="scripts" is:inline src="/admin-preview.js" defer></script>}
+</Layout>

@@ -1,0 +1,38 @@
+---
+import PublishBanner from '../../../components/PublishBanner.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getDb } from '../../../lib/db';
+import { draftSections, SECTIONS } from '../../../lib/editable-texts';
+import { getSiteState } from '../../../lib/publish';
+import { serverEnv } from '../../../lib/server-env';
+import { loadTexts } from '../../../lib/texts-repo';
+
+export const prerender = false;
+
+// El middleware ya exigió sesión; esto es una segunda barrera.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const db = await getDb('rw', serverEnv());
+if (!db) Astro.response.status = 503;
+const rows = db ? await loadTexts(db) : null;
+const state = db ? await getSiteState(db) : null;
+const changed = new Set(rows ? draftSections(rows.values()) : []);
+---
+<AdminLayout title="Textos" current="textos">
+  <p class="eyebrow">Panel</p>
+  <h1>Textos del sitio</h1>
+  <p class="adm-lead">Elegí una sección para cambiar sus textos. Lo que guardás queda como borrador hasta que apretás Publicar cambios.</p>
+  {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
+  {state && <PublishBanner state={state} headingId="publicar-textos" />}
+  <ul class="adm-list">
+    {SECTIONS.map((s) => (
+      <li class="paper adm-card">
+        <h2>{s.title}</h2>
+        <p class="adm-meta">{s.intro}</p>
+        {changed.has(s.id) && <div class="adm-chips"><span class="chip chip-mock">Con cambios sin publicar</span></div>}
+        <div class="adm-actions"><a href={`/admin/textos/${s.id}`} class="btn btn-primary" aria-label={`Editar los textos de ${s.title}`}>Editar</a></div>
+      </li>
+    ))}
+  </ul>
+</AdminLayout>

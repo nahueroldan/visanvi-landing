@@ -23,6 +23,8 @@ export default defineConfig({
   site,
   // Estático por defecto; solo /admin/** y /api/** llevan `prerender = false`.
   adapter: vercel(),
+  // Nunca estilos inline: la CSP del panel (style-src 'self') no los admite y una hoja chica podría inlinarse sola.
+  build: { inlineStylesheets: 'never' },
   integrations: [
     icon(),
     // "/" es solo un redirect a /es/

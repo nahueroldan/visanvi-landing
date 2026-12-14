@@ -5,8 +5,8 @@ import { capitalize, formatEventDate } from '../lib/events';
 import { fillTemplate, waLink } from '../lib/whatsapp';
 import ExtLink from './ExtLink.astro';
 
-interface Props { event: EventData; site: SiteData; phone: string; level?: 'h2' | 'h3'; featured?: boolean; label?: string }
-const { event: e, site: c, phone, level = 'h3', featured = false, label } = Astro.props;
+interface Props { event: EventData; site: SiteData; phone: string; level?: 'h2' | 'h3'; featured?: boolean; label?: string; /** Vista previa: sin atributos style (CSP del panel) y con etiqueta si es un borrador */ preview?: boolean; draft?: boolean }
+const { event: e, site: c, phone, level = 'h3', featured = false, label, preview = false, draft = false } = Astro.props;
 const Heading = level;
 const dateLong = capitalize(formatEventDate(e.date));
 const message = e.whatsappMessage ?? fillTemplate(c.whatsapp.messages.event, { title: e.title, date: formatEventDate(e.date) });
@@ -24,8 +24,9 @@ const info = [
         {label && <span class="hand -rotate-2 text-2xl">{label}</span>}
         <span class="chip">{c.events.typeLabels[e.type]}</span>
         {e.mock && <span class="chip chip-mock">{c.events.mockBadge}</span>}
+        {draft && <span class="chip pv-draft">Borrador</span>}
       </p>
-      <Heading class="mt-3 text-3xl sm:text-4xl" style="font-family: var(--font-display); font-weight: 400;">{e.title}</Heading>
+      <Heading class={preview ? 'mt-3 text-3xl sm:text-4xl pv-display' : 'mt-3 text-3xl sm:text-4xl'} style={preview ? undefined : 'font-family: var(--font-display); font-weight: 400;'}>{e.title}</Heading>
       {e.subtitle && <p class="hand mt-1 text-2xl sm:text-3xl text-leaf-deep">{e.subtitle}</p>}
       {e.description && <p class="mt-4 text-muted">{e.description}</p>}
     </div>
