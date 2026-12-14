@@ -1,0 +1,7 @@
+---
+// Texto editable dentro de un botón o enlace con ícono. Solo en la tarjeta "Así se va a ver" del panel (`live`) envuelve el
+// texto en un <span data-live-key>; en el sitio público no agrega nada (el HTML queda igual).
+interface Props { live: boolean; k: string }
+const { live, k } = Astro.props;
+---
+{live ? <span data-live-key={k}><slot /></span> : <slot />}
