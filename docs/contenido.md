@@ -48,6 +48,15 @@ Array de objetos con `id` único (un id repetido falla la validación):
 
 **Destacado del inicio.** Es el primer evento vigente que no sea `mock`. La etiqueta depende del `type` ("Próximo taller" o "Próxima feria", en `site.hero.nextLabel`).
 
+## Textos que se cambian desde el panel
+
+Algunos textos de `es.json` se pueden cambiar sin tocar código desde `/admin/textos` (portada, "Qué hacemos", talleres y ferias, galería, clientes con sus testimonios, "Cómo encargar", preguntas frecuentes y contacto). La lista exacta, con sus límites de largo, está en `src/lib/editable-texts.ts`; el valor que figura en `es.json` es el "texto original" al que se vuelve con "Volver al texto original".
+
+- Lo editado en el panel queda como borrador hasta apretar Publicar cambios, y al construir se superpone a `es.json`. Cambiar el original en `es.json` no se nota mientras haya un texto publicado desde el panel para esa clave.
+- No se editan desde el panel: marca, teléfonos, enlaces, `whatsapp.messages`, SEO, privacidad y navegación; siguen en `es.json`.
+- Un testimonio editado en el panel deja de ser "ejemplo" y se muestra en producción; los originales de ejemplo y las respuestas con `[Editar]` siguen sin mostrarse en producción hasta que se reemplacen o se saque la marca.
+- Para agregar un campo editable: sumarlo a `TEXT_FIELDS` (con etiqueta, tipo y largo máximo). Un test comprueba que el valor original cumple su propio límite.
+
 ## Textos de arranque de WhatsApp
 
 Cada botón de WhatsApp tiene su propio texto de arranque, distinto de los demás, para poder medir de dónde llega cada consulta (ver `docs/medicion.md`). Están todos juntos en `whatsapp.messages` de `es.json`: `header`, `hero`, `macetas`, `kokedamas`, `arreglos`, `souvenirs`, `order`, `contact`, `event` (lleva `{title}` y `{date}`), `waitlistHero` y `waitlistEvents`. El esquema exige que sean distintos entre sí y de 140 caracteres como máximo; si no, el build falla. Si cambiás un texto, actualizá la tabla de `docs/medicion.md`.

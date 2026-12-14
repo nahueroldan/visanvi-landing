@@ -84,6 +84,20 @@ La papelera no alcanza: un archivo en la papelera deja de aparecer en el sitio p
 
 Una foto o video no se puede recuperar después de esto. Las copias que ya tenga el navegador de alguien o un buscador no se pueden borrar desde acá.
 
+## 5 bis. Textos del sitio y vista previa
+
+- **Dónde:** `/admin/textos` (por sección). Lo que se guarda es un borrador; sale al sitio al apretar **Publicar cambios**. Cada campo tiene **Volver al texto original** y **Deshacer el cambio sin publicar**.
+- **Ver cómo queda antes de publicar:** `/admin/vista-previa` (link "Ver cómo queda" en el panel, en cada sección de textos y tras guardar un evento o una foto). Muestra la home con los borradores, marcados "Borrador", y tiene su propio botón "Publicar cambios". Es solo para administradoras: sin sesión redirige al login.
+- **Orden al desplegar esta versión:** aplicar la migración antes (`npm run db:migrate`). Sin la migración 004 el build falla con el mensaje "Falta la migración 004_site_texts". Si el rol de solo lectura se llama `visanvi_ro` la migración le da acceso a la vista nueva; si se creó con otro nombre: `GRANT SELECT ON v_public_texts TO <rol>;`.
+- **Restaurar un texto a mano (Neon → SQL Editor):**
+  - Ver qué cambió y quién: `SELECT at, actor, action, entity_id, detail FROM audit_log WHERE entity = 'site_text' ORDER BY id DESC LIMIT 50;` (`detail.from` y `detail.to` traen el texto anterior y el nuevo).
+  - Volver un texto al original en el sitio: `UPDATE site_texts SET published = NULL, draft = NULL, has_draft = false WHERE key = 'hero.title';` y después `UPDATE site_state SET dirty = true, last_change_at = now();` y Publicar cambios.
+  - Volver TODOS los textos al original: `UPDATE site_texts SET published = NULL, draft = NULL, has_draft = false;` (mismo paso de publicar).
+  - Poner un texto anterior: `UPDATE site_texts SET published = to_jsonb('texto'::text), draft = NULL, has_draft = false WHERE key = '...';`
+  - Recuperar un testimonio o pregunta borrado: está en `audit_log` con `action = 'text_item_remove'` (`detail.item`). Se vuelve a cargar desde `/admin/textos` (Agregar).
+- **Si un texto "no sale":** el build ignora, con un aviso en el log (`[textos] ...`), un valor que no cumple las reglas o que rompe el esquema del sitio, y deja el original. Buscá `[textos]` en el log del build.
+- **Los mensajes de WhatsApp** (`whatsapp.messages`) y todo lo que no figura en `src/lib/editable-texts.ts` no se editan desde el panel.
+
 ## 6. Restaurar la base (Neon)
 
 Sirve si se borró o se estropeó información. Neon guarda un historial que permite volver a un instante anterior; cuánto atrás depende del plan de Neon (revisalo en la consola antes de necesitarlo).
@@ -135,6 +149,7 @@ Las pruebas automáticas (`npm test`) no necesitan nada de esto: usan una base e
 
 - Todo el sitio: `Strict-Transport-Security` (1 año, sin subdominios), `X-Content-Type-Options: nosniff` y una `Permissions-Policy` sin cámara, micrófono ni ubicación. Están en `vercel.json`.
 - Sitio público: `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` y una CSP mínima (`frame-ancestors 'none'`).
+- Vista previa (`/admin/vista-previa`): misma CSP estricta que el resto del panel (no hay excepción). Si el navegador avisa de un bloqueo ahí, es un `style=` o un script inline nuevo en `HomePage`, `EventCard` o `GalleryGrid`: `npm run smoke` lo detecta.
 - Panel y API: las pone `src/lib/security-headers.ts` en cada respuesta (`vercel.json` repite solo las que no se contradicen). Incluye una CSP estricta: scripts y estilos solo propios, sin `unsafe-inline` (salvo estilos en `npm run dev`, ver sección 9), y conexiones solo a nuestro dominio y a `https://vercel.com` (la subida a Blob). `Referrer-Policy: same-origin`: no pasar a `no-referrer`, porque los formularios dejarían de mandar `Origin` y el panel los rechazaría.
 - Si algo del panel deja de funcionar tras un cambio, abrí la consola del navegador: una violación de CSP dice qué directiva y qué dirección bloqueó. Se ajusta en `src/lib/security-headers.ts` (hay tests que fijan el formato).
 - Para mirarlas en producción: `curl -sI https://<dominio>/` y `curl -sI https://<dominio>/admin`.
