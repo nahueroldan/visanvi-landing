@@ -151,7 +151,7 @@ Antes de dar el sitio por publicado:
 - [ ] **Blob:** un store **por entorno** (producción separado de pruebas), público, y su token en la variable.
 - [ ] **Deploy hook** creado para `main` y su dirección en `DEPLOY_HOOK_URL`.
 - [ ] **Cron:** `CRON_SECRET` cargada; Vercel → Settings → Cron Jobs lista `/api/cron/daily`. Probar una corrida a mano y ver el resultado en `/admin`.
-- [ ] **Contenido real:** reemplazar los ejemplos (`mock`) de fotos, videos y testimonios y los textos `[Editar]` (ver [contenido.md](contenido.md)). `SITE_STRICT=1 npm run smoke` falla si queda alguno.
+- [ ] **Contenido real:** cargar fotos, videos y testimonios reales y revisar los textos `[Editar]` (ver [contenido.md](contenido.md)). En producción (`VERCEL_ENV=production`) o con `HIDE_MOCKS=1` el sitio público ya no muestra los ejemplos (`mock`) ni las respuestas `[Editar]`: las secciones vacías se ocultan o muestran un estado vacío (galería con enlace a Instagram, agenda con "Avisame del próximo taller"). En preview y desarrollo se siguen viendo. `SITE_STRICT=1 npm run smoke` falla si el HTML de un build que no los oculta los contiene.
 - [ ] **Prueba de punta a punta** con una administradora real: entrar, crear un evento en borrador, publicarlo, subir una foto desde el celular, publicar, ver el cambio en el sitio, borrarlos y restaurarlos, y **Cerrar las sesiones de todas**.
 - [ ] **Cabeceras** (sección 10) y consola del navegador sin violaciones de CSP en cada página del panel, con sesión iniciada.
 - [ ] Probar una subida real de foto y de video en producción: la CSP y el store solo se pueden comprobar ahí.
