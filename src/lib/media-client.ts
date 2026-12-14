@@ -34,7 +34,7 @@ export const ACCEPT = [...IMAGE_INPUT_MIMES, ...VIDEO_MIMES].join(',');
 
 /** El iPhone graba .mov (QuickTime) por defecto: se explica cómo conseguir un mp4. */
 export const MOV_MESSAGE =
-  'Este video es .mov (el formato que graba el iPhone) y no se puede subir. Mandalo como mp4: en el iPhone, Ajustes > Cámara > Formatos > "Más compatible" y grabalo de nuevo; o abrí el video, tocá Compartir y elegí "Más compatible" (o "Compatible") antes de enviarlo. También sirve exportarlo como mp4 desde la computadora.';
+  'Este video es del tipo que graba el iPhone y no se puede subir así. En el iPhone: Ajustes > Cámara > Formatos > "Más compatible" y grabalo de nuevo. O abrí el video, tocá Compartir y elegí "Más compatible" (o "Compatible") antes de enviarlo.';
 
 export type Classified = { ok: true; kind: 'image' | 'video'; mime: string } | { ok: false; message: string };
 
@@ -42,21 +42,21 @@ export function classifyFile(file: { type: string; name: string; size: number })
   const mime = detectMime(file);
   if ((IMAGE_INPUT_MIMES as readonly string[]).includes(mime)) return { ok: true, kind: 'image', mime };
   if ((VIDEO_MIMES as readonly string[]).includes(mime)) return { ok: true, kind: 'video', mime };
-  if (mime === 'image/heic' || mime === 'image/heif') return { ok: false, message: 'Las fotos HEIC no se pueden subir. Exportala como JPG o elegí la opción "Más compatible" en los ajustes de la cámara.' };
+  if (mime === 'image/heic' || mime === 'image/heif') return { ok: false, message: 'Esta foto no se puede subir así. Elegí la opción "Más compatible" en los ajustes de la cámara y sacala de nuevo.' };
   if (mime === 'video/quicktime') return { ok: false, message: MOV_MESSAGE };
-  return { ok: false, message: 'Ese tipo de archivo no se puede subir. Elegí una foto (JPG, PNG o WebP) o un video (mp4 o webm).' };
+  return { ok: false, message: 'Ese archivo no se puede subir. Elegí una foto o un video de tu celular.' };
 }
 
 /** Límites del video que se pueden revisar antes de decodificarlo (tamaño) y con sus metadatos (duración). */
 export function checkVideoSize(size: number): string | null {
-  return size > MAX_VIDEO_BYTES ? 'El video pesa más de 30 MB. Exportalo con menos calidad o recortalo e intentá de nuevo.' : null;
+  return size > MAX_VIDEO_BYTES ? 'El video es muy pesado. Elegí uno más corto o recortalo e intentá de nuevo.' : null;
 }
 export function checkVideoDuration(seconds: number): string | null {
   if (!Number.isFinite(seconds) || seconds <= 0) return VIDEO_UNREADABLE;
   return seconds > MAX_VIDEO_SECONDS ? 'El video dura más de 45 segundos. Recortalo e intentá de nuevo.' : null;
 }
-export const VIDEO_UNREADABLE = 'No pudimos leer este video: probá exportarlo como mp4.';
-export const IMAGE_UNREADABLE = 'No pudimos leer esta foto. Probá con otra o exportala como JPG.';
+export const VIDEO_UNREADABLE = 'No pudimos leer este video. Probá con otro.';
+export const IMAGE_UNREADABLE = 'No pudimos leer esta foto. Probá con otra.';
 
 export interface OutputFormat { mime: 'image/webp' | 'image/jpeg'; quality: number; ext: 'webp' | 'jpg' }
 export const WEBP_OUTPUT: OutputFormat = { mime: 'image/webp', quality: WEBP_QUALITY, ext: 'webp' };
@@ -122,15 +122,15 @@ export class UploadError extends Error {
 }
 
 export const UPLOAD_RATE_LIMITED = 'Subiste muchos archivos esta hora: esperá un rato o probá con menos; cada foto cuenta doble.';
-export const UPLOAD_SESSION_EXPIRED = 'Tu sesión venció. Volvé a entrar y subí el archivo de nuevo.';
-export const UPLOAD_REJECTED = 'El servidor no aceptó este archivo (tipo o tamaño fuera de lo permitido). Probá con otro.';
+export const UPLOAD_SESSION_EXPIRED = 'Tu sesión se cerró. Entrá de nuevo y subí el archivo otra vez.';
+export const UPLOAD_REJECTED = 'No pudimos aceptar este archivo. Probá con otro.';
 
 /** Mensaje según el estado del pedido de token: 429 no es un error de red. */
 export function uploadErrorMessage(status: number | null): string {
   if (status === 429) return UPLOAD_RATE_LIMITED;
   if (status === 401) return UPLOAD_SESSION_EXPIRED;
   if (status === 400 || status === 422) return UPLOAD_REJECTED;
-  if (status === 503) return 'La subida no está configurada. Avisale al desarrollador.';
+  if (status === 503) return 'Todavía no se pueden subir fotos. Avisale a quien te armó la página.';
   return UPLOAD_FAILED;
 }
 

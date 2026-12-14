@@ -1,4 +1,5 @@
 ---
+import AdminNote from '../../../components/AdminNote.astro';
 import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { EVENT_MESSAGES } from '../../../lib/admin-http';
@@ -21,56 +22,63 @@ const trash = db ? await listEvents(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(EVENT_MESSAGES, okKey) ? EVENT_MESSAGES[okKey] : null;
+const again = { href: '/admin/eventos/nuevo', label: 'Agregar otro taller o feria' };
 const TYPE = { taller: 'Taller', feria: 'Feria' } as const;
 const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.date))}, ${e.start_time}${e.end_time ? ` a ${e.end_time}` : ''} hs`;
 ---
-<AdminLayout title="Eventos" current="eventos">
-  <p class="eyebrow">Panel</p>
-  <h1>Eventos</h1>
-  {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
-  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>. <a href="/admin/vista-previa">Ver cómo queda</a>.</>}</p>}
+<AdminLayout title="Talleres y ferias" current="eventos" back="/admin">
+  <h1>Talleres y ferias</h1>
+  <p class="adm-lead">Acá ves lo que ya cargaste. Podés cambiarlo, mostrarlo o sacarlo de la página.</p>
+  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
+  {message && <AdminNote message={message} again={again} />}
   {state && <PublishBanner state={state} headingId="publicar-eventos" />}
   <div class="adm-actions">
-    <a href="/admin/eventos/nuevo" class="btn btn-primary">Nuevo evento</a>
+    <a href="/admin/eventos/nuevo" class="btn btn-primary">Agregar un taller o feria</a>
   </div>
 
-  <h2 id="activos">Eventos</h2>
-  {events.length === 0 ? <p class="adm-lead">Todavía no hay eventos.</p> : (
+  <h2 id="activos">Lo que ya cargué</h2>
+  {events.length === 0 ? <p class="adm-lead">Todavía no cargaste ningún taller ni feria.</p> : (
     <ul class="adm-list" aria-labelledby="activos">
       {events.map((e) => (
         <li class="paper adm-card">
           <h3>{e.title}</h3>
           <div class="adm-chips">
             <span class="chip">{TYPE[e.type]}</span>
-            <span class="chip">{e.status === 'published' ? 'Publicado' : 'Borrador'}</span>
+            <span class="chip">{e.status === 'published' ? 'Se muestra en la página' : 'Todavía no se muestra'}</span>
           </div>
           <p class="adm-meta">{when(e)} · {e.place}</p>
           <div class="adm-actions">
-            <a href={`/admin/eventos/${e.id}`} class="btn btn-ghost" aria-label={`Editar ${e.title}`}>Editar</a>
+            <a href={`/admin/eventos/${e.id}`} class="btn btn-ghost" aria-label={`Cambiar: ${e.title}`}>Cambiar</a>
             <form method="post" action={`/api/admin/eventos/${e.id}/estado`}>
               <input type="hidden" name="status" value={e.status === 'published' ? 'draft' : 'published'} />
-              <button type="submit" class="btn btn-ghost" aria-label={`${e.status === 'published' ? 'Pasar a borrador' : 'Marcar como publicado'}: ${e.title}`}>{e.status === 'published' ? 'Pasar a borrador' : 'Marcar como publicado'}</button>
+              <button type="submit" class="btn btn-ghost" aria-label={`${e.status === 'published' ? 'No mostrar por ahora' : 'Mostrar en la página'}: ${e.title}`}>{e.status === 'published' ? 'No mostrar por ahora' : 'Mostrar en la página'}</button>
             </form>
-            <form method="post" action={`/api/admin/eventos/${e.id}/borrar`}>
-              <button type="submit" class="btn btn-rosa" aria-label={`Mover a la papelera: ${e.title}`}>A la papelera</button>
-            </form>
+          </div>
+          <div class="adm-danger">
+            <details class="adm-confirm">
+              <summary aria-label={`Sacar de la página: ${e.title}`}>Sacar de la página</summary>
+              <p>¿Seguro que querés sacar este taller o feria de la página? Se puede recuperar durante 30 días.</p>
+              <form method="post" action={`/api/admin/eventos/${e.id}/borrar`} class="adm-actions">
+                <button type="submit" class="btn btn-rosa" aria-label={`Sí, sacar de la página: ${e.title}`}>Sí, sacar de la página</button>
+              </form>
+            </details>
           </div>
         </li>
       ))}
     </ul>
   )}
 
-  <h2 id="papelera">Papelera</h2>
-  <p class="adm-lead">Los eventos borrados se eliminan para siempre a los 30 días.</p>
-  {trash.length === 0 ? <p class="adm-lead">La papelera está vacía.</p> : (
-    <ul class="adm-list" aria-labelledby="papelera">
+  <h2 id="sacados">Lo que sacaste de la página</h2>
+  <p class="adm-lead">Se puede recuperar durante 30 días. Después se borra para siempre.</p>
+  {trash.length === 0 ? <p class="adm-lead">No sacaste nada.</p> : (
+    <ul class="adm-list" aria-labelledby="sacados">
       {trash.map((e) => (
         <li class="paper adm-card">
           <h3>{e.title}</h3>
-          <p class="adm-meta">{when(e)} · {e.place}{e.deleted_on ? ` · borrado el ${e.deleted_on}` : ''}</p>
+          <p class="adm-meta">{when(e)} · {e.place}{e.deleted_on ? ` · lo sacaste el ${e.deleted_on}` : ''}</p>
           <div class="adm-actions">
             <form method="post" action={`/api/admin/eventos/${e.id}/restaurar`}>
-              <button type="submit" class="btn btn-primary" aria-label={`Restaurar ${e.title}`}>Restaurar</button>
+              <button type="submit" class="btn btn-primary" aria-label={`Recuperar: ${e.title}`}>Recuperar</button>
             </form>
           </div>
         </li>

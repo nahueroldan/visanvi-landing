@@ -144,7 +144,7 @@ describe('listas: testimonios y preguntas', () => {
     expect(await editList(t.db, A, 'faq', { op: 'add', fields: { q: '¿Aceptan tarjeta?', a: 'Sí' }, token: tk })).toEqual({ ok: false, reason: 'duplicate' });
     expect(await draftList('faq.items')).toHaveLength(defaultList('faq').length + 1);
     const bad = await editList(t.db, A, 'faq', { op: 'add', fields: { q: '', a: '<b>x</b>' }, token: token() });
-    expect(bad).toMatchObject({ ok: false, reason: 'invalid', errors: { q: expect.any(String), a: expect.stringContaining('etiquetas') } });
+    expect(bad).toMatchObject({ ok: false, reason: 'invalid', errors: { q: expect.any(String), a: expect.stringContaining('sin códigos') } });
   });
 
   it('editar: cambia solo ese ítem, saca la marca de ejemplo y no reescribe si no cambió nada', async () => {
@@ -517,9 +517,11 @@ describe('páginas de /admin/textos', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(html).toContain('Título principal de la portada');
     expect(html).toMatch(/<form method="post" action="\/api\/admin\/textos"[^>]*id="t-hero-subtitle"/);
-    expect(html).toContain('Cambiado, sin publicar');
+    expect(html).toContain('Todavía no se ve en la página');
     expect(html).toContain('Subtítulo nuevo');
-    expect(html).toContain('Volver al texto original');
+    expect(html).toContain('Dejar el texto de siempre');
+    expect(html).toContain('Descartar lo que cambié');
+    expect(html).toContain('Te quedan 285 letras.');
     expect(html).toContain('Ver cómo queda');
     expect(html).toContain('href="/admin/vista-previa"');
     expect(html).toMatch(/maxlength="300"/);
@@ -534,7 +536,7 @@ describe('páginas de /admin/textos', () => {
     const res = await c.renderToResponse(SectionPage as never, { request: new Request(`${ORIGIN}/admin/textos/portada`, { headers: { cookie: `__Host-flash=${cookie.value}` } }), locals: { user }, params: { seccion: 'portada' } });
     const html = await res.text();
     expect(res.status).toBe(422);
-    expect(html).toContain('No uses etiquetas');
+    expect(html).toContain('Escribí solo texto, sin códigos raros');
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain('&lt;b&gt;&quot;hola&quot;&lt;/b&gt;');
     expect(html).not.toContain('<b>"hola"');
@@ -544,11 +546,12 @@ describe('páginas de /admin/textos', () => {
     const c = await render(SectionPage as never, '/admin/textos/clientes', { seccion: 'clientes' });
     expect(c.html).toContain('Mensajes de clientes');
     expect(c.html).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
-    expect(c.html).toContain('Ejemplo');
+    expect(c.html).toContain('De muestra');
     expect(c.html).toContain('Agregar un mensaje');
     const f = await render(SectionPage as never, '/admin/textos/preguntas', { seccion: 'preguntas' });
     expect(f.html).toContain('Preguntas y respuestas');
     expect(f.html).toContain('[Editar]');
+    expect(f.html).toContain('Falta revisar');
     for (const a of ['subir', 'bajar', 'ocultar', 'borrar']) expect(f.html).toContain(`value="${a}"`);
   });
 
@@ -556,6 +559,6 @@ describe('páginas de /admin/textos', () => {
     await saveText(t.db, A, 'contact.heading', 'Charlemos');
     const { html } = await render(TextosIndex as never, '/admin/textos', {});
     for (const s of ['Portada', 'Qué hacemos', 'Cómo encargar', 'Preguntas frecuentes', 'Contacto']) expect(html).toContain(s);
-    expect(html).toContain('Con cambios sin publicar');
+    expect(html).toContain('Hay cambios que todavía no se ven');
   });
 });

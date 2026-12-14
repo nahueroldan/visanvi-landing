@@ -19,19 +19,18 @@ const rows = db ? await loadTexts(db) : null;
 const state = db ? await getSiteState(db) : null;
 const changed = new Set(rows ? draftSections(rows.values()) : []);
 ---
-<AdminLayout title="Textos" current="textos">
-  <p class="eyebrow">Panel</p>
-  <h1>Textos del sitio</h1>
-  <p class="adm-lead">Elegí una sección para cambiar sus textos. Lo que guardás queda como borrador hasta que apretás Publicar cambios.</p>
-  {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
+<AdminLayout title="Cambiar un texto" current="textos" back="/admin">
+  <h1>Cambiar un texto</h1>
+  <p class="adm-lead">Elegí la parte de la página que querés cambiar. Lo que guardes no se ve en la página hasta que publiques.</p>
+  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {state && <PublishBanner state={state} headingId="publicar-textos" />}
   <ul class="adm-list">
     {SECTIONS.map((s) => (
       <li class="paper adm-card">
         <h2>{s.title}</h2>
         <p class="adm-meta">{s.intro}</p>
-        {changed.has(s.id) && <div class="adm-chips"><span class="chip chip-mock">Con cambios sin publicar</span></div>}
-        <div class="adm-actions"><a href={`/admin/textos/${s.id}`} class="btn btn-primary" aria-label={`Editar los textos de ${s.title}`}>Editar</a></div>
+        {changed.has(s.id) && <div class="adm-chips"><span class="chip chip-mock">Hay cambios que todavía no se ven</span></div>}
+        <div class="adm-actions"><a href={`/admin/textos/${s.id}`} class="btn btn-primary" aria-label={`Cambiar los textos de ${s.title}`}>Cambiar</a></div>
       </li>
     ))}
   </ul>

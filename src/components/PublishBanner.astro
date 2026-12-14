@@ -6,20 +6,21 @@ const { state, headingId = 'publicar' } = Astro.props;
 <section class="paper adm-banner" aria-labelledby={headingId}>
   {state.dirty ? (
     <>
-      <h2 id={headingId}>Hay cambios sin publicar</h2>
-      <p class="adm-meta">Lo que guardaste todavía no está en el sitio. Sale al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana. Los borradores nunca aparecen. Los textos del sitio salen solo al apretar Publicar cambios.</p>
+      <h2 id={headingId}>Hiciste cambios que todavía no se ven</h2>
+      <p class="adm-meta">Lo que guardaste todavía no está en la página. Se ve cuando apretás el botón de abajo o, a más tardar, en la actualización automática de las 3 de la mañana. Los textos salen solo cuando apretás el botón.</p>
       <div class="adm-actions">
         <a href="/admin/vista-previa" class="btn btn-ghost">Ver cómo queda</a>
         <form method="post" action="/api/admin/publish" data-once>
-          <button type="submit" class="btn btn-primary">Publicar cambios</button>
+          <button type="submit" class="btn btn-primary">Publicar en la página</button>
         </form>
       </div>
+      <p class="adm-meta">Así lo ven tus clientas.</p>
     </>
   ) : (
     <>
-      <h2 id={headingId}>Todo está publicado</h2>
-      <p class="adm-meta">No hay cambios guardados sin publicar.</p>
+      <h2 id={headingId}>Todo está al día</h2>
+      <p class="adm-meta">Lo que ves en la página es lo último que guardaste.</p>
     </>
   )}
-  <p class="adm-meta">{state.lastPublish ? `Último publicado: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>
+  <p class="adm-meta">{state.lastPublish ? `Última vez que se publicó: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>
 </section>

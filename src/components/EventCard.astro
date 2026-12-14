@@ -24,7 +24,7 @@ const info = [
         {label && <span class="hand -rotate-2 text-2xl">{label}</span>}
         <span class="chip">{c.events.typeLabels[e.type]}</span>
         {e.mock && <span class="chip chip-mock">{c.events.mockBadge}</span>}
-        {draft && <span class="chip pv-draft">Borrador</span>}
+        {draft && <span class="chip pv-draft">Todavía no se ve</span>}
       </p>
       <Heading class={preview ? 'mt-3 text-3xl sm:text-4xl pv-display' : 'mt-3 text-3xl sm:text-4xl'} style={preview ? undefined : 'font-family: var(--font-display); font-weight: 400;'}>{e.title}</Heading>
       {e.subtitle && <p class="hand mt-1 text-2xl sm:text-3xl text-leaf-deep">{e.subtitle}</p>}

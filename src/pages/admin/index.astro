@@ -1,12 +1,11 @@
 ---
-import PublishBanner from '../../components/PublishBanner.astro';
-import CronSummary from '../../components/CronSummary.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { PUBLISH_MESSAGES } from '../../lib/admin-http';
-import { getLastCronRun, summarizeCronRun } from '../../lib/cron-run';
 import { getDb } from '../../lib/db';
+import { draftSections, SECTIONS } from '../../lib/editable-texts';
 import { getSiteState } from '../../lib/publish';
 import { serverEnv } from '../../lib/server-env';
+import { loadTexts } from '../../lib/texts-repo';
 
 export const prerender = false;
 
@@ -17,38 +16,54 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
 const db = await getDb('rw', serverEnv());
 const state = db ? await getSiteState(db) : null;
-const cron = db ? await getLastCronRun(db) : null;
-const cronSummary = cron ? summarizeCronRun(cron, new Date()) : null;
+const texts = db ? await loadTexts(db) : null;
+// Qué textos tienen cambios sin publicar (para talleres, ferias y fotos solo se sabe si hay algo: `state.dirty`)
+const changedSections = texts ? draftSections(texts.values()).map((id) => SECTIONS.find((s) => s.id === id)?.title).filter((t): t is string => !!t) : [];
 const key = Astro.url.searchParams.get('p') ?? '';
 const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : null;
+// Solo se saluda por nombre si la sesión trae uno; el correo no se muestra.
+const name = user.name?.trim().split(/\s+/)[0] ?? '';
 ---
-<AdminLayout title="Panel" current="panel">
-  <p class="eyebrow">Panel</p>
-  <h1>Hola</h1>
-  <p class="adm-lead">Estás dentro del panel de administración como <strong class="adm-email">{user.email}</strong>.</p>
+<AdminLayout title="Inicio" current="panel">
+  <h1>{name ? `Hola, ${name}` : 'Hola'}</h1>
   {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
-  {state && <PublishBanner state={state} />}
-  <CronSummary summary={cronSummary} />
-  <div class="adm-actions">
-    <a href="/admin/eventos" class="btn btn-primary">Eventos</a>
-    <a href="/admin/galeria" class="btn btn-primary">Galería</a>
-    <a href="/admin/textos" class="btn btn-primary">Textos</a>
-    <a href="/admin/vista-previa" class="btn btn-ghost">Vista previa</a>
-    <form method="post" action="/api/auth/logout">
-      <button type="submit" class="btn btn-ghost">Salir</button>
+  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
+  {state?.dirty && (
+    <section class="adm-alert" aria-labelledby="pendiente">
+      <h2 id="pendiente">Hiciste cambios que todavía NO se ven en la página</h2>
+      {changedSections.length > 0 && (
+        <>
+          <p>Textos con cambios:</p>
+          <ul>{changedSections.map((t) => <li>{t}</li>)}</ul>
+        </>
+      )}
+      <p>{changedSections.length > 0 ? 'También puede haber cambios en talleres o fotos.' : 'Hay cambios en talleres o fotos.'}</p>
+      <div class="adm-actions">
+        <a href="/admin/vista-previa" class="btn btn-primary">Revisar y publicar</a>
+      </div>
+    </section>
+  )}
+  {state && !state.dirty && <p class="adm-ok">Todo está al día. Lo que ves en la página es lo último que guardaste.</p>}
+  {state && <p class="adm-meta">{state.lastPublish ? `Última vez que se publicó: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>}
+
+  <h2 class="adm-ask">¿Qué querés hacer hoy?</h2>
+  <ul class="adm-tasks">
+    <li><a href="/admin/textos" class="adm-task"><strong>Cambiar un texto</strong><span>Títulos, frases y botones</span></a></li>
+    <li><a href="/admin/galeria/nueva" class="adm-task"><strong>Subir una foto o video</strong><span>Desde tu celular</span></a></li>
+    <li><a href="/admin/eventos/nuevo" class="adm-task"><strong>Agregar un taller o feria</strong><span>Con día, hora y lugar</span></a></li>
+    <li><a href="/admin/vista-previa" class="adm-task"><strong>Ver cómo queda</strong><span>Así lo ven tus clientas</span></a></li>
+  </ul>
+
+  <h2>Ver lo que ya cargué</h2>
+  <ul class="adm-tasks">
+    <li><a href="/admin/eventos" class="adm-task adm-task--soft"><strong>Talleres y ferias</strong></a></li>
+    <li><a href="/admin/galeria" class="adm-task adm-task--soft"><strong>Fotos y videos</strong></a></li>
+  </ul>
+
+  <div class="adm-foot">
+    <a href="/admin/ajustes" class="adm-link">Más opciones</a>
+    <form method="post" action="/api/auth/logout" class="adm-actions">
+      <button type="submit" class="btn btn-ghost">Cerrar sesión</button>
     </form>
   </div>
-  <section class="adm-sessions" aria-labelledby="sesiones">
-    <h2 id="sesiones">Sesiones</h2>
-    <p class="adm-meta">Cerrar mis sesiones sale de tu cuenta en todos tus dispositivos: no afecta a las demás personas.</p>
-    <div class="adm-actions">
-      <form method="post" action="/api/admin/sessions/revoke-all">
-        <button type="submit" class="btn btn-ghost">Cerrar todas mis sesiones</button>
-      </form>
-    </div>
-    <p class="adm-meta">Si se perdió un celular o una computadora, cerrá las sesiones de todas las personas: cada una vuelve a entrar con Google.</p>
-    <div class="adm-actions">
-      <a href="/admin/sesiones/cerrar-todas" class="btn btn-ghost">Cerrar las sesiones de todas</a>
-    </div>
-  </section>
 </AdminLayout>

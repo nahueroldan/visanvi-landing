@@ -145,8 +145,8 @@ describe('validación del formulario', () => {
     expect(r).toMatchObject({ ok: true, value: { title: 'Taller', end_time: null, description: null, reserve_url: null, whatsapp_message: null, status: 'draft' } });
   });
   it('fin igual o anterior al inicio se rechaza; posterior se acepta', () => {
-    expect(errorsOf({ end_time: '09:59' }).end_time).toMatch(/posterior/);
-    expect(errorsOf({ end_time: '10:00' }).end_time).toMatch(/posterior/);
+    expect(errorsOf({ end_time: '09:59' }).end_time).toMatch(/después de la hora en que empieza/);
+    expect(errorsOf({ end_time: '10:00' }).end_time).toMatch(/después de la hora en que empieza/);
     expect(form({ end_time: '10:01' }).ok).toBe(true);
   });
   it('solo https en el link de reserva', () => {

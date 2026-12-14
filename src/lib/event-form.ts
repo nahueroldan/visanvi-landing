@@ -10,12 +10,12 @@ export type EventField = (typeof EVENT_FIELDS)[number];
 // Postgres rechaza el carácter NUL en text: se descarta antes de llegar a la base.
 const noNul = (v: string) => !v.includes('\u0000');
 const clean = (label: string, max: number) =>
-  z.string().trim().max(max, `${label}: máximo ${max} caracteres`).refine(noNul, `${label}: carácter no permitido`);
+  z.string().trim().max(max, `${label}: tiene demasiadas letras (máximo ${max}). Sacá un poco y listo`).refine(noNul, `${label}: carácter no permitido`);
 const required = (label: string, max: number) => clean(label, max).min(1, `${label}: obligatorio`);
 const optional = (label: string, max: number) => clean(label, max).transform((v) => (v === '' ? null : v));
 
 // Solo https, sin usuario ni contraseña, sin espacios, tabs ni comillas; se guarda la forma normalizada (`URL.href`).
-const httpsLink = optional('Link de reserva', EVENT_LIMITS.reserve_url)
+const httpsLink = optional('Link para reservar', EVENT_LIMITS.reserve_url)
   .refine((v) => {
     if (v === null) return true;
     if (/[\s"'`<>]/.test(v) || !v.startsWith('https://')) return false;
@@ -25,7 +25,7 @@ const httpsLink = optional('Link de reserva', EVENT_LIMITS.reserve_url)
     } catch {
       return false;
     }
-  }, 'Link de reserva: tiene que ser una dirección https:// sin espacios, comillas ni usuario')
+  }, 'Link para reservar: pegá la dirección completa, que empiece con https://, sin espacios')
   .transform((v) => (v === null ? null : new URL(v).href));
 
 export const YEAR_MIN = 2020;
@@ -33,25 +33,25 @@ export const YEAR_MAX = 2100;
 const eventDate = dbEventSchema.shape.date.refine((d) => {
   const y = Number(d.slice(0, 4));
   return y >= YEAR_MIN && y <= YEAR_MAX;
-}, `Fecha: el año tiene que estar entre ${YEAR_MIN} y ${YEAR_MAX}`);
+}, `Día: el año tiene que estar entre ${YEAR_MIN} y ${YEAR_MAX}`);
 
 const hhmm = dbEventSchema.shape.start_time;
 const endTime = z.string().trim().transform((v) => (v === '' ? null : v)).pipe(hhmm.nullable());
 
 export const eventFormSchema = z
   .object({
-    title: required('Título', EVENT_LIMITS.title),
-    type: z.enum(EVENT_TYPES, 'Tipo: elegí taller o feria'),
+    title: required('Nombre', EVENT_LIMITS.title),
+    type: z.enum(EVENT_TYPES, '¿Es taller o feria?: elegí una opción'),
     date: eventDate,
     start_time: hhmm,
     end_time: endTime,
     place: required('Lugar', EVENT_LIMITS.place),
-    description: optional('Descripción', EVENT_LIMITS.description),
+    description: optional('Contá de qué se trata', EVENT_LIMITS.description),
     reserve_url: httpsLink,
     whatsapp_message: optional('Mensaje de WhatsApp', EVENT_LIMITS.whatsapp_message),
-    status: z.enum(FORM_STATUSES, 'Estado: elegí borrador o publicado'),
+    status: z.enum(FORM_STATUSES, '¿Mostrar en la página?: elegí Sí o Todavía no'),
   })
-  .refine((e) => e.end_time === null || e.end_time > e.start_time, { message: 'La hora de fin tiene que ser posterior a la de inicio', path: ['end_time'] });
+  .refine((e) => e.end_time === null || e.end_time > e.start_time, { message: 'La hora en que termina tiene que ser después de la hora en que empieza', path: ['end_time'] });
 
 export type EventInput = z.infer<typeof eventFormSchema>;
 

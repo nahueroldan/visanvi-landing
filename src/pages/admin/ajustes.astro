@@ -1,0 +1,39 @@
+---
+import CronSummary from '../../components/CronSummary.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getLastCronRun, summarizeCronRun } from '../../lib/cron-run';
+import { getDb } from '../../lib/db';
+import { serverEnv } from '../../lib/server-env';
+
+export const prerender = false;
+
+// El middleware ya exigió sesión; esto es una segunda barrera.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const db = await getDb('rw', serverEnv());
+const cron = db ? await getLastCronRun(db) : null;
+const cronSummary = cron ? summarizeCronRun(cron, new Date()) : null;
+---
+<AdminLayout title="Más opciones" current="ajustes" back="/admin">
+  <h1>Más opciones</h1>
+  <p class="adm-lead">Esto es para quien mantiene la página. Si no sabés qué es, no hace falta que toques nada.</p>
+  <CronSummary summary={cronSummary} />
+  <section class="adm-sessions" aria-labelledby="sesiones">
+    <h2 id="sesiones">Sesiones</h2>
+    <p class="adm-meta">Cerrar mis sesiones te saca de tu cuenta en todos tus aparatos. No afecta a las demás personas.</p>
+    <div class="adm-actions">
+      <details class="adm-confirm">
+        <summary>Cerrar todas mis sesiones</summary>
+        <p>Si seguís, vas a salir de tu cuenta en el celular y en la computadora, y vas a tener que entrar de nuevo.</p>
+        <form method="post" action="/api/admin/sessions/revoke-all" class="adm-actions">
+          <button type="submit" class="btn btn-rosa">Sí, cerrar todas mis sesiones</button>
+        </form>
+      </details>
+    </div>
+    <p class="adm-meta">Si se perdió un celular o una computadora, cerrá las sesiones de todas las personas: cada una vuelve a entrar con Google.</p>
+    <div class="adm-actions">
+      <a href="/admin/sesiones/cerrar-todas" class="btn btn-ghost">Cerrar las sesiones de todas</a>
+    </div>
+  </section>
+</AdminLayout>

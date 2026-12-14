@@ -180,3 +180,16 @@ Las dueñas cambian los textos importantes desde `/admin/textos` y ven cómo que
 ## Lo que se necesita del dueño
 
 Vercel (Blob store e integración de Neon, deploy hook, plan), cliente OAuth de Google (redirect `https://<dominio>/api/auth/callback` y `http://localhost:4321/api/auth/callback`), y las variables `ADMIN_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DEPLOY_HOOK_URL`, `CRON_SECRET`, `RATE_LIMIT_SECRET`, `DATABASE_URL`, `DATABASE_URL_RO`, `BLOB_READ_WRITE_TOKEN`, `SITE_URL`, `SITE_TZ`.
+
+## UX para el celular (tanda 1)
+
+Las usuarias del panel son adultas mayores y lo usan casi siempre desde el celular. Esta tanda cambia copy, CSS y estructura de pantallas; no toca datos, publicación ni seguridad.
+
+- **Ayuda por WhatsApp:** `src/lib/admin-help.ts` arma el enlace con `ADMIN_HELP_WHATSAPP` (leída con `serverEnv()`, solo dígitos; sin ella, un texto). Lo muestran `AdminLayout` y las páginas de error (`errorPage`).
+- **Vocabulario:** se cambian etiquetas, botones, avisos y errores; los nombres internos (rutas, claves, estados `draft`/`published`/`deleted`) no cambian. Un test renderiza las pantallas con el Container API y falla si aparece una palabra técnica.
+- **Estructura:** el Inicio es por tareas y muestra una tarjeta con lo que todavía no se ve (secciones de textos desde `draftSections`; para talleres y fotos solo se sabe que hay cambios, porque `site_state.dirty` también lo activan los textos). Limpieza automática y sesiones pasaron a `/admin/ajustes`. Cada pantalla tiene "← Volver" (prop `back` de `AdminLayout`) y la barra solo trae "Inicio".
+- **Confirmaciones sin JavaScript:** `<details class="adm-confirm">` con frase clara y botón "Sí, ..." para sacar de la página, dejar el texto de siempre, descartar y borrar de listas. Los botones destructivos van en un bloque aparte (`.adm-danger`).
+- **Avisos:** no desaparecen solos; `AdminNote` ofrece los siguientes pasos como botones.
+- **Tipografía y toque:** texto base de 20 px, ayudas de 18 px, chips de 16 px, botones y enlaces de 56 px o más, una columna, títulos en la letra sans, colores con contraste 7:1 o más. El CSS vive en el `<style is:global>` de `AdminLayout`, sin estilos ni scripts inline (CSP sin cambios).
+- **Ver cómo queda:** la barra va en el flujo de la página y solo queda fija arriba en pantallas amplias y altas; el encabezado de la home deja de flotar en esta vista para no taparla.
+- **Decisiones:** el campo numérico de orden de fotos se mantiene (no hay Subir/Bajar para fotos y agregarlo sería lógica nueva), con la ayuda "mientras más chico el número, más arriba"; en la lista el número ya no se muestra. "Revisar y publicar" lleva a la vista previa existente; la pantalla de 3 pasos queda para la tanda 2.

@@ -10,46 +10,46 @@ export const FORM_STATUSES = ['draft', 'published'] as const;
 export const CATEGORY_LABELS: Record<(typeof GALLERY_CATEGORIES)[number], string> = { taller: 'Taller', macetas: 'Macetas', kokedamas: 'Kokedamas', ferias: 'Ferias' };
 
 const noNul = (v: string) => !v.includes('\u0000');
-const clean = (label: string, max: number) => z.string().trim().max(max, `${label}: máximo ${max} caracteres`).refine(noNul, `${label}: carácter no permitido`);
+const clean = (label: string, max: number) => z.string().trim().max(max, `${label}: tiene demasiadas letras (máximo ${max}). Sacá un poco y listo`).refine(noNul, `${label}: carácter no permitido`);
 
 // Texto alternativo: lo leen los lectores de pantalla. Obligatorio, entre 5 y 200 caracteres.
-const altText = clean('Descripción de la imagen', MEDIA_LIMITS.alt_es).min(5, 'Descripción de la imagen: escribí al menos 5 caracteres (qué se ve, para quien no puede verlo)');
+const altText = clean('Lo que se ve', MEDIA_LIMITS.alt_es).min(5, 'Contá qué se ve en la foto (al menos 5 letras), para que lo lean personas que no ven bien');
 const sortOrder = z
   .string()
   .trim()
   .transform((v) => (v === '' ? '0' : v))
-  .pipe(z.string().regex(/^\d{1,4}$/, `Orden: un número entero entre 0 y ${SORT_MAX}`))
+  .pipe(z.string().regex(/^\d{1,4}$/, `Lugar: un número entero entre 0 y ${SORT_MAX}`))
   .transform(Number);
 
 const editShape = {
   caption: clean('Título', MEDIA_LIMITS.caption).transform((v) => (v === '' ? null : v)),
   alt_es: altText,
-  category: z.enum(GALLERY_CATEGORIES, 'Categoría: elegí una de la lista'),
+  category: z.enum(GALLERY_CATEGORIES, '¿De qué es?: elegí una opción de la lista'),
   sort_order: sortOrder,
-  status: z.enum(FORM_STATUSES, 'Estado: elegí borrador o publicado'),
+  status: z.enum(FORM_STATUSES, '¿Mostrar en la página?: elegí Sí o Todavía no'),
 };
 export const mediaEditSchema = z.object(editShape);
 export type MediaEditInput = z.infer<typeof mediaEditSchema>;
 
 const url = (label: string) => clean(label, MEDIA_LIMITS.url).transform((v) => (v === '' ? null : v));
 const dimension = (label: string) =>
-  z.string().trim().regex(/^\d{1,5}$/, `${label}: no pudimos leer el tamaño del archivo, volvé a elegirlo`).transform(Number).refine((n) => n >= 1 && n <= MAX_DIMENSION, `${label}: tiene que estar entre 1 y ${MAX_DIMENSION} px`);
+  z.string().trim().regex(/^\d{1,5}$/, `${label}: no pudimos leer el tamaño del archivo, volvé a elegirlo`).transform(Number).refine((n) => n >= 1 && n <= MAX_DIMENSION, `${label}: el archivo es demasiado grande, elegí otro`);
 
 export const mediaCreateSchema = z
   .object({
     ...editShape,
-    type: z.enum(['image', 'video'], 'Tipo: elegí un archivo'),
-    src: url('Archivo').pipe(z.string('Subí una foto o un video antes de guardar')),
+    type: z.enum(['image', 'video'], 'Elegí una foto o un video'),
+    src: url('Archivo').pipe(z.string('Elegí una foto o un video antes de guardar')),
     thumb_src: url('Miniatura'),
     poster: url('Imagen de portada'),
     width: dimension('Ancho'),
     height: dimension('Alto'),
   })
   .superRefine((m, ctx) => {
-    if (m.type === 'image' && !m.thumb_src) ctx.addIssue({ code: 'custom', path: ['thumb_src'], message: 'Falta la miniatura de la foto: volvé a elegir el archivo' });
-    if (m.type === 'video' && !m.poster) ctx.addIssue({ code: 'custom', path: ['poster'], message: 'Falta la imagen de portada del video: volvé a elegir el archivo' });
-    if (m.type === 'image' && m.poster) ctx.addIssue({ code: 'custom', path: ['poster'], message: 'Una foto no lleva portada' });
-    if (m.type === 'video' && m.thumb_src) ctx.addIssue({ code: 'custom', path: ['thumb_src'], message: 'Un video no lleva miniatura aparte' });
+    if (m.type === 'image' && !m.thumb_src) ctx.addIssue({ code: 'custom', path: ['thumb_src'], message: 'Falta preparar la foto: volvé a elegir el archivo' });
+    if (m.type === 'video' && !m.poster) ctx.addIssue({ code: 'custom', path: ['poster'], message: 'Falta preparar el video: volvé a elegir el archivo' });
+    if (m.type === 'image' && m.poster) ctx.addIssue({ code: 'custom', path: ['poster'], message: 'Algo salió mal con la foto: volvé a elegir el archivo' });
+    if (m.type === 'video' && m.thumb_src) ctx.addIssue({ code: 'custom', path: ['thumb_src'], message: 'Algo salió mal con el video: volvé a elegir el archivo' });
   });
 export type MediaCreateInput = z.infer<typeof mediaCreateSchema>;
 
@@ -89,4 +89,4 @@ export const MEDIA_ID_RE = /^[a-z0-9-]{1,80}$/;
 export const parseMediaId = (v: unknown): string | null => (typeof v === 'string' && MEDIA_ID_RE.test(v) ? v : null);
 
 /** Link de vuelta de las páginas de error de la galería. */
-export const GALLERY_LINK = { href: '/admin/galeria', label: 'Volver a la galería' };
+export const GALLERY_LINK = { href: '/admin/galeria', label: '← Volver a Fotos y videos' };

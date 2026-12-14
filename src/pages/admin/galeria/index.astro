@@ -1,4 +1,5 @@
 ---
+import AdminNote from '../../../components/AdminNote.astro';
 import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { MEDIA_MESSAGES } from '../../../lib/admin-http';
@@ -24,23 +25,24 @@ const trash = db ? await listMedia(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(MEDIA_MESSAGES, okKey) ? MEDIA_MESSAGES[okKey] : null;
+const again = canUpload ? { href: '/admin/galeria/nueva', label: 'Subir otra foto o video' } : undefined;
 const thumb = (m: MediaRow) => m.thumb_src ?? m.poster ?? m.src;
 const name = (m: MediaRow) => m.caption ?? m.alt_es;
 ---
-<AdminLayout title="Galería" current="galeria">
-  <p class="eyebrow">Panel</p>
-  <h1>Galería</h1>
-  {!db && <p class="adm-note adm-note--warn" role="alert">La base de datos no está configurada.</p>}
-  {message && <p class="adm-note" role="status">{message.text}{message.panel && <><a href="/admin">Panel</a>. <a href="/admin/vista-previa">Ver cómo queda</a>.</>}</p>}
+<AdminLayout title="Fotos y videos" current="galeria" back="/admin">
+  <h1>Fotos y videos</h1>
+  <p class="adm-lead">Acá ves lo que ya subiste. Podés cambiarlo, mostrarlo o sacarlo de la página.</p>
+  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
+  {message && <AdminNote message={message} again={again} />}
   {state && <PublishBanner state={state} headingId="publicar-galeria" />}
   <div class="adm-actions">
     {canUpload
-      ? <a href="/admin/galeria/nueva" class="btn btn-primary">Subir foto o video</a>
-      : <p class="adm-note adm-note--warn" role="alert">Subida no configurada. Falta conectar el almacenamiento de archivos (BLOB_READ_WRITE_TOKEN): avisale al desarrollador. Lo que ya está subido se puede seguir editando.</p>}
+      ? <a href="/admin/galeria/nueva" class="btn btn-primary">Subir una foto o video</a>
+      : <p class="adm-note adm-note--warn" role="alert">Todavía no se pueden subir fotos: falta terminar una configuración. Avisale a quien te armó la página. Lo que ya está subido se puede seguir cambiando.</p>}
   </div>
 
-  <h2 id="activos">Fotos y videos</h2>
-  {items.length === 0 ? <p class="adm-lead">Todavía no hay fotos ni videos.</p> : (
+  <h2 id="activos">Lo que ya subí</h2>
+  {items.length === 0 ? <p class="adm-lead">Todavía no subiste fotos ni videos.</p> : (
     <ul class="adm-list" aria-labelledby="activos">
       {items.map((m) => (
         <li class="paper adm-card">
@@ -51,42 +53,47 @@ const name = (m: MediaRow) => m.caption ?? m.alt_es;
               <div class="adm-chips">
                 <span class="chip">{m.type === 'video' ? 'Video' : 'Foto'}</span>
                 <span class="chip">{CATEGORY_LABELS[m.category]}</span>
-                <span class="chip">{m.status === 'published' ? 'Publicado' : 'Borrador'}</span>
+                <span class="chip">{m.status === 'published' ? 'Se muestra en la página' : 'Todavía no se muestra'}</span>
               </div>
-              <p class="adm-meta">Orden {m.sort_order}</p>
             </div>
           </div>
           <div class="adm-actions">
-            <a href={`/admin/galeria/${m.id}`} class="btn btn-ghost" aria-label={`Editar ${name(m)}`}>Editar</a>
+            <a href={`/admin/galeria/${m.id}`} class="btn btn-ghost" aria-label={`Cambiar: ${name(m)}`}>Cambiar</a>
             <form method="post" action={`/api/admin/media/${m.id}/estado`}>
               <input type="hidden" name="status" value={m.status === 'published' ? 'draft' : 'published'} />
-              <button type="submit" class="btn btn-ghost" aria-label={`${m.status === 'published' ? 'Pasar a borrador' : 'Marcar como publicado'}: ${name(m)}`}>{m.status === 'published' ? 'Pasar a borrador' : 'Marcar como publicado'}</button>
+              <button type="submit" class="btn btn-ghost" aria-label={`${m.status === 'published' ? 'No mostrar por ahora' : 'Mostrar en la página'}: ${name(m)}`}>{m.status === 'published' ? 'No mostrar por ahora' : 'Mostrar en la página'}</button>
             </form>
-            <form method="post" action={`/api/admin/media/${m.id}/borrar`}>
-              <button type="submit" class="btn btn-rosa" aria-label={`Mover a la papelera: ${name(m)}`}>A la papelera</button>
-            </form>
+          </div>
+          <div class="adm-danger">
+            <details class="adm-confirm">
+              <summary aria-label={`Sacar de la página: ${name(m)}`}>Sacar de la página</summary>
+              <p>¿Seguro que querés sacar {m.type === 'video' ? 'este video' : 'esta foto'} de la página? Se puede recuperar durante 30 días.</p>
+              <form method="post" action={`/api/admin/media/${m.id}/borrar`} class="adm-actions">
+                <button type="submit" class="btn btn-rosa" aria-label={`Sí, sacar de la página: ${name(m)}`}>Sí, sacar de la página</button>
+              </form>
+            </details>
           </div>
         </li>
       ))}
     </ul>
   )}
 
-  <h2 id="papelera">Papelera</h2>
-  <p class="adm-lead">Lo que está en la papelera se borra para siempre a los 30 días, junto con sus archivos.</p>
-  {trash.length === 0 ? <p class="adm-lead">La papelera está vacía.</p> : (
-    <ul class="adm-list" aria-labelledby="papelera">
+  <h2 id="sacados">Lo que sacaste de la página</h2>
+  <p class="adm-lead">Se puede recuperar durante 30 días. Después se borra para siempre.</p>
+  {trash.length === 0 ? <p class="adm-lead">No sacaste nada.</p> : (
+    <ul class="adm-list" aria-labelledby="sacados">
       {trash.map((m) => (
         <li class="paper adm-card">
           <div class="adm-media">
             <img class="adm-thumb" src={thumb(m)} alt={m.caption ? m.alt_es : ''} width="96" height="120" loading="lazy" decoding="async" />
             <div class="adm-media-body">
               <h3>{name(m)}</h3>
-              <p class="adm-meta">{m.type === 'video' ? 'Video' : 'Foto'}{m.deleted_on ? ` · borrado el ${m.deleted_on}` : ''}</p>
+              <p class="adm-meta">{m.type === 'video' ? 'Video' : 'Foto'}{m.deleted_on ? ` · lo sacaste el ${m.deleted_on}` : ''}</p>
             </div>
           </div>
           <div class="adm-actions">
             <form method="post" action={`/api/admin/media/${m.id}/restaurar`}>
-              <button type="submit" class="btn btn-primary" aria-label={`Restaurar ${name(m)}`}>Restaurar</button>
+              <button type="submit" class="btn btn-primary" aria-label={`Recuperar: ${name(m)}`}>Recuperar</button>
             </form>
           </div>
         </li>

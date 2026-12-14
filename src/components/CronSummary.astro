@@ -20,6 +20,6 @@ const { summary } = Astro.props;
       {summary.notes.length > 0 && <ul class="adm-cron">{summary.notes.map((p) => <li>{p}</li>)}</ul>}
     </>
   ) : (
-    <p class="adm-meta">Todavía no corrió. Corre todos los días a las 3 de la mañana (hora de Argentina): borra lo que lleva más de 30 días en la papelera, los archivos sueltos y las sesiones vencidas, y actualiza el sitio.</p>
+    <p class="adm-meta">Todavía no corrió. Corre todos los días a las 3 de la mañana (hora de Argentina): borra lo que sacaste de la página hace más de 30 días, los archivos sueltos y las sesiones vencidas, y actualiza la página.</p>
   )}
 </section>

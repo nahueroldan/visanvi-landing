@@ -58,18 +58,18 @@ export async function verifyFile(store: BlobStore, field: FileField, rawUrl: str
   if (info.size <= 0 || info.size > rule.maxBytes) return fail(field, 'too_large', `${label} pesa más de ${maxLabel(rule.maxBytes)}${kind === 'video' ? '. Exportalo con menos calidad o recortalo.' : '.'}`);
 
   const declared = info.contentType.split(';')[0]!.trim().toLowerCase();
-  if (!rule.mimes.includes(declared)) return fail(field, 'bad_type', `${label}: el formato (${declared || 'desconocido'}) no está permitido.`);
+  if (!rule.mimes.includes(declared)) return fail(field, 'bad_type', `${label}: ese formato no está permitido. Elegí una foto o un video de tu celular.`);
   // El tipo declarado tiene que ser el que corresponde a la extensión de la ruta (un .jpg no puede ser image/webp).
-  if (declared !== parseMediaPathname(parsed.pathname)?.mime) return fail(field, 'mismatch', `${label}: el tipo (${declared}) no coincide con la extensión del archivo.`);
+  if (declared !== parseMediaPathname(parsed.pathname)?.mime) return fail(field, 'mismatch', `${label}: el archivo no es lo que parece. Elegí otro.`);
 
   const bytes = await store.readStart(info.url);
   // Un fallo de lectura (aun tras reintentos) puede ser transitorio: NO prueba que el archivo sea malo.
   if (!bytes || bytes.length === 0) return fail(field, 'unreadable', `${label}: no pudimos leer el archivo subido en este momento. Probá guardar de nuevo en un minuto.`);
   const real = sniffMedia(bytes);
   if (!real || real.mime !== declared) {
-    return fail(field, 'mismatch', `${label}: el contenido no coincide con el tipo de archivo (${declared}). Solo se aceptan fotos y videos reales.`);
+    return fail(field, 'mismatch', `${label}: el archivo no es lo que parece. Solo se aceptan fotos y videos.`);
   }
-  if ((real.width ?? 0) > MAX_DIMENSION || (real.height ?? 0) > MAX_DIMENSION) return fail(field, 'too_big_dimensions', `${label}: las dimensiones son demasiado grandes.`);
+  if ((real.width ?? 0) > MAX_DIMENSION || (real.height ?? 0) > MAX_DIMENSION) return fail(field, 'too_big_dimensions', `${label}: es demasiado grande. Elegí otro.`);
   return { ok: true, file: { field, url: parsed.href, size: info.size, mime: real.mime, width: real.width, height: real.height } };
 }
 
