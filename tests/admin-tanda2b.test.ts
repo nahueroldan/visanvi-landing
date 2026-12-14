@@ -135,15 +135,18 @@ describe('B1: formulario corto de talleres y ferias', () => {
     expect(await getEvent(t.db, id!)).toMatchObject({ status: 'published' });
   });
 
-  it('el aviso de después de guardar es grande y ofrece "Agregar otro", "Ver cómo queda" y "Publicar en la página"', async () => {
+  it('el aviso de después de guardar es compacto, se puede cerrar y ofrece solo "Agregar otro" (publicar está en la barra de arriba)', async () => {
     const { default: Events } = await import('../src/pages/admin/eventos/index.astro');
     const { html } = await render(Events, '/admin/eventos?ok=creado_publicado');
-    const note = /<div class="adm-note adm-note--big"[\s\S]*?<\/div>\s*<\/div>/.exec(html)![0];
+    const note = /<div class="adm-note adm-note--compact"[\s\S]*?<\/div>\s*<\/div>/.exec(html)![0];
     expect(note).toContain('role="status"');
     expect(note).toContain('>Agregar otro</a>');
-    expect(note).toContain('>Ver cómo queda</a>');
-    expect(note).toContain('>Publicar en la página</a>');
-    expect(readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8')).toMatch(/\.adm-note--big \{[^}]*font-size: 1\.5rem/);
+    expect(note).toContain('data-dismiss');
+    expect(note).not.toContain('>Ver cómo queda</a>');
+    expect(note).not.toContain('Publicar en la página');
+    const layout = readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8');
+    expect(layout).toMatch(/\.adm-note-close \{[^}]*min-height: 56px/);
+    expect(layout).not.toContain('adm-note--big');
   });
 });
 
@@ -174,10 +177,10 @@ describe('B2: subir desde el celular', () => {
     expect(emptyMediaValues()).toMatchObject({ status: 'published', category: 'macetas' });
   });
 
-  it('la descripción se explica y trae un ejemplo según la categoría (se cambia al elegir otra)', async () => {
+  it('el cuadro de qué se ve no trae explicación: solo un ejemplo corto que sigue a la categoría elegida', async () => {
     const { html } = await render(NewMedia, '/admin/galeria/nueva');
     expect(html).toContain('<label for="f-alt_es">Contá qué se ve en la foto</label>');
-    expect(visible(html)).toContain('Es para que lo lean personas que no ven bien');
+    expect(visible(html)).not.toContain('Es para que lo lean personas que no ven bien');
     expect(html).toContain(`placeholder="Ej.: ${ALT_EXAMPLES.macetas}"`);
     expect(ALT_EXAMPLES.macetas).toBe('maceta pintada a mano con flores rosas');
     for (const c of ['taller', 'macetas', 'kokedamas', 'ferias'] as const) expect(html).toContain(`data-example="Ej.: ${ALT_EXAMPLES[c]}"`);

@@ -18,6 +18,5 @@ const token = randomBytes(18).toString('base64url');
 ---
 <AdminLayout title="Agregar un taller o feria" current="eventos" back="/admin/eventos">
   <h1>Agregar un taller o feria</h1>
-  <p class="adm-lead">Con estos cinco datos alcanza: nombre, si es taller o feria, día, hora y lugar. Si querés sumar algo más, tocá "Agregar más datos".</p>
   <EventForm token={token} action="/api/admin/eventos" values={flash?.values ?? emptyValues()} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" cancelHref="/admin/eventos" />
 </AdminLayout>

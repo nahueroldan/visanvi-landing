@@ -27,9 +27,8 @@ const token = randomBytes(18).toString('base64url');
   <h1>Subir una foto o video</h1>
   {canUpload ? (
     <>
-      <p class="adm-lead">Son tres pasos: elegís la foto, contás qué se ve y guardás.</p>
       <noscript>
-        <p class="adm-note adm-note--warn" role="alert">Para subir fotos y videos hace falta tener activado JavaScript en el navegador: las fotos se achican antes de subirlas. Lo demás del panel funciona sin eso.</p>
+        <p class="adm-note adm-note--warn" role="alert">Para subir fotos y videos necesitás tener activado JavaScript.</p>
       </noscript>
       <MediaForm create token={token} action="/api/admin/media" values={flash?.values ?? emptyMediaValues()} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" movHelp={movHelp} cancelHref="/admin/galeria" />
     </>

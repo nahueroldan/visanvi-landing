@@ -34,6 +34,5 @@ const NO_ERRORS = {};
       ? <video controls preload="none" poster={media.poster ?? undefined} src={media.src} width={media.width ?? undefined} height={media.height ?? undefined} aria-label={media.alt_es}></video>
       : <img src={media.thumb_src ?? media.src} alt={media.alt_es} width={media.width ?? undefined} height={media.height ?? undefined} />}
   </div>
-  <p class="adm-hint">Para poner otra foto o video, subí uno nuevo y sacá este de la página.</p>
   <MediaForm action={`/api/admin/media/${id}/editar`} values={flash?.values ?? stored} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" cancelHref="/admin/galeria" />
 </AdminLayout>
