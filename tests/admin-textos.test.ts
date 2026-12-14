@@ -18,7 +18,6 @@ vi.mock('@neondatabase/serverless', () => ({ neon: () => { h.connections++; thro
 
 import { POST as saveEndpoint } from '../src/pages/api/admin/textos/index';
 import { POST as itemsEndpoint } from '../src/pages/api/admin/textos/items';
-import FieldPage from '../src/pages/admin/textos/[seccion]/[campo].astro';
 import SectionPage from '../src/pages/admin/textos/[seccion].astro';
 import TextosIndex from '../src/pages/admin/textos/index.astro';
 
@@ -417,36 +416,32 @@ async function post(handler: (c: never) => Response | Promise<Response>, path: s
 }
 
 describe('endpoint de textos sueltos', () => {
-  it('guardar redirige 303 a la sección con el aviso y deja un borrador', async () => {
-    const { res } = await post(saveEndpoint, '/api/admin/textos', { key: 'hero.subtitle', accion: 'guardar', value: 'Hola desde el panel' });
+  const sectionForm = (o: Record<string, string> = {}) => ({ modo: 'guardar-seccion', seccion: 'portada', form_token: randomBytes(18).toString('base64url'), 'v.hero.subtitle': 'Hola desde el panel', 'rev.hero.subtitle': '0', ...o });
+
+  it('guardar varios redirige 303 a la sección con el aviso y deja un borrador', async () => {
+    const { res } = await post(saveEndpoint, '/api/admin/textos', sectionForm());
     expect(res.status).toBe(303);
-    expect(res.headers.get('Location')).toBe('/admin/textos/portada/hero-subtitle?ok=guardado');
+    expect(res.headers.get('Location')).toBe('/admin/textos/portada?ok=seccion');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect((await row('hero.subtitle'))!.draft).toBe('Hola desde el panel');
   });
 
   it('error de validación: no escribe y deja el mensaje en la cookie de un solo uso', async () => {
-    const { res, jar } = await post(saveEndpoint, '/api/admin/textos', { key: 'hero.subtitle', accion: 'guardar', value: '<b>x</b>' });
-    expect(res.headers.get('Location')).toBe('/admin/textos/portada/hero-subtitle');
+    const { res, jar } = await post(saveEndpoint, '/api/admin/textos', sectionForm({ 'v.hero.subtitle': '<b>x</b>' }));
+    expect(res.headers.get('Location')).toBe('/admin/textos/portada');
     expect(jar.sets[0]).toMatchObject({ name: '__Host-flash', options: { httpOnly: true } });
     expect(await row('hero.subtitle')).toBeUndefined();
   });
 
-  it('original y descartar', async () => {
-    await saveText(t.db, A, 'what.heading', 'Otro');
-    let r = await post(saveEndpoint, '/api/admin/textos', { key: 'what.heading', accion: 'original', value: '' });
-    expect(r.res.headers.get('Location')).toBe('/admin/textos/que-hacemos/what-heading?ok=original');
-    r = await post(saveEndpoint, '/api/admin/textos', { key: 'what.heading', accion: 'descartar' });
-    expect(r.res.headers.get('Location')).toContain('ok=sin_cambios');
-  });
-
-  it('claves fuera de la lista blanca, acciones raras y cuerpos inválidos son 400; sin usuario 401', async () => {
+  it('claves fuera de la lista blanca, el guardado de un solo texto retirado y cuerpos inválidos son 400; sin usuario 401', async () => {
     for (const key of ['brand.name', 'whatsapp.messages.hero', '../admin', 'hero.title%2f', 'hero.__proto__', '']) {
-      expect((await post(saveEndpoint, '/api/admin/textos', { key, accion: 'guardar', value: 'x' })).res.status, key).toBe(400);
+      expect((await post(saveEndpoint, '/api/admin/textos', sectionForm({ 'v.hero.subtitle': 'x', [`v.${key}`]: 'x', [`rev.${key}`]: '0' }))).res.status, key).toBe(400);
     }
-    expect((await post(saveEndpoint, '/api/admin/textos', { key: 'hero.title', accion: 'borrar', value: 'x' })).res.status).toBe(400);
+    for (const accion of ['guardar', 'siguiente', 'original', 'descartar', 'borrar']) {
+      expect((await post(saveEndpoint, '/api/admin/textos', { key: 'hero.title', accion, value: 'x' })).res.status, accion).toBe(400);
+    }
     expect((await post(saveEndpoint, '/api/admin/textos', null)).res.status).toBe(400);
-    expect((await post(saveEndpoint, '/api/admin/textos', { key: 'hero.subtitle', accion: 'guardar', value: 'x' }, {})).res.status).toBe(401);
+    expect((await post(saveEndpoint, '/api/admin/textos', sectionForm(), {})).res.status).toBe(401);
     expect((await t.db.query('SELECT 1 FROM site_texts'))).toEqual([]);
   });
 });
@@ -511,36 +506,29 @@ describe('páginas de /admin/textos', () => {
     for (const seccion of ['../admin', '%2f', 'PORTADA', 'nope']) expect((await render(SectionPage as never, '/admin/textos/x', { seccion })).res.status, seccion).toBe(404);
   });
 
-  it('la sección es una lista de textos con su valor actual resumido y si cambió', async () => {
+  it('la sección es el editor en línea con el valor actual y sin lista de textos ni formulario por texto', async () => {
     await saveText(t.db, A, 'hero.subtitle', 'Subtítulo nuevo');
     const { res, html } = await render(SectionPage as never, '/admin/textos/portada', { seccion: 'portada' });
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
-    expect(html).toContain('Título principal de la portada');
-    expect(html).toContain('href="/admin/textos/portada/hero-subtitle"');
-    expect(html).toContain('Subtítulo nuevo');
-    expect(html).toContain('Cambiado, todavía no se ve');
-    expect(html).toContain('Como estaba');
-    expect(html).toContain('Texto 3 de 5');
-    expect(html).not.toContain('hero-highlight'); // la palabra en verde se cambia con el título
-    expect(html).not.toContain('<form method="post" action="/api/admin/textos" class="paper'); // el formulario por texto vive en su pantalla
     expect(html).toContain('data-editor'); // el editor en línea y su barra de guardar
-    expect(html).toContain('Editar con formulario');
+    expect(html).toMatch(/data-key="hero\.subtitle"[^>]*data-base="Subtítulo nuevo"/);
+    for (const w of ['Editar con formulario', 'Cambiar este texto', 'Cambiado, todavía no se ve', 'Texto 3 de 5', 'hero-subtitle"', 'href="/admin/textos/portada/']) expect(html, w).not.toContain(w);
+    expect(html).not.toContain('<form method="post" action="/api/admin/textos" class="paper');
     expect(html).toContain('href="/admin/vista-previa#hero-title"');
     expect(html).not.toContain('whatsapp.messages');
     expect(html).not.toMatch(/\sstyle=|<style/);
   });
 
-  it('muestra el error del campo con aria-invalid y conserva lo escrito (escapado)', async () => {
-    const { jar } = await post(saveEndpoint, '/api/admin/textos', { key: 'hero.subtitle', accion: 'guardar', value: '<b>"hola"</b>' });
+  it('muestra el error del texto en el editor y conserva lo escrito (escapado)', async () => {
+    const { jar } = await post(saveEndpoint, '/api/admin/textos', { modo: 'guardar-seccion', seccion: 'portada', form_token: randomBytes(18).toString('base64url'), 'v.hero.subtitle': '<b>"hola"</b>', 'rev.hero.subtitle': '0' });
     const cookie = jar.sets[0]!;
     const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
-    const res = await c.renderToResponse(FieldPage as never, { request: new Request(`${ORIGIN}/admin/textos/portada/hero-subtitle`, { headers: { cookie: `__Host-flash=${cookie.value}` } }), locals: { user }, params: { seccion: 'portada', campo: 'hero-subtitle' } });
+    const res = await c.renderToResponse(SectionPage as never, { request: new Request(`${ORIGIN}/admin/textos/portada`, { headers: { cookie: `__Host-flash=${cookie.value}` } }), locals: { user }, params: { seccion: 'portada' } });
     const html = await res.text();
     expect(res.status).toBe(422);
     expect(html).toContain('Escribí solo texto, sin códigos raros');
-    expect(html).toContain('aria-invalid="true"');
-    expect(html).toContain('&lt;b&gt;&quot;hola&quot;&lt;/b&gt;');
+    expect(html).toContain('data-value="<b>&quot;hola&quot;</b>"'); // dentro de un atributo: la comilla escapada no deja salir de él y el script lo lee como texto
     expect(html).not.toContain('<b>"hola"');
   });
 
@@ -555,6 +543,23 @@ describe('páginas de /admin/textos', () => {
     expect(f.html).toContain('[Editar]');
     expect(f.html).toContain('Falta revisar');
     for (const a of ['subir', 'bajar', 'ocultar', 'borrar']) expect(f.html).toContain(`value="${a}"`);
+  });
+
+  it('las listas (clientes y preguntas) no traen textos de ayuda, pero sí etiquetas, contador de letras y errores asociados', async () => {
+    for (const [id, who] of [['clientes', 'mensaje'], ['preguntas', 'pregunta']] as const) {
+      const { html } = await render(SectionPage as never, `/admin/textos/${id}`, { seccion: id });
+      const text = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      for (const w of ['Escribí solo texto', 'Hasta ', 'Si te arrepentiste', 'Las respuestas marcadas con', 'Esta lista tiene cambios', 'Si te arrepentís, avisale']) expect(text, `${id}: ${w}`).not.toContain(w);
+      expect(html, id).toMatch(/<p class="adm-hint" id="c-f-nuevo-\w+">(Te quedan|Llegaste)/); // contador
+      expect(html, id).toMatch(/aria-describedby="c-f-nuevo-\w+"[^>]*data-count="c-f-nuevo-\w+"/);
+      expect(text, id).toContain(`¿Seguro que querés borrar ${who === 'mensaje' ? 'este mensaje' : 'esta pregunta'}?`); // la confirmación destructiva queda, corta
+    }
+    // una validación sigue asociada al campo (alta con texto vacío)
+    const bad = await post(itemsEndpoint, '/api/admin/textos/items', { lista: 'clients', accion: 'agregar', form_token: randomBytes(18).toString('base64url'), quote: '', name: 'Ana', detail: 'x' });
+    const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
+    const html = await (await c.renderToResponse(SectionPage as never, { request: new Request(`${ORIGIN}/admin/textos/clientes`, { headers: { cookie: `__Host-flash=${bad.jar.sets[0]!.value}` } }), locals: { user }, params: { seccion: 'clientes' } })).text();
+    expect(html).toContain('role="alert"');
+    expect(html).toMatch(/aria-invalid="true"[^>]*aria-describedby="c-f-nuevo-quote e-f-nuevo-quote"/);
   });
 
   it('el índice lista las secciones y marca las que tienen cambios', async () => {

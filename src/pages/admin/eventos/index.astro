@@ -1,6 +1,5 @@
 ---
 import AdminNote from '../../../components/AdminNote.astro';
-import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { EVENT_MESSAGES } from '../../../lib/admin-http';
 import { getDb } from '../../../lib/db';
@@ -22,16 +21,14 @@ const trash = db ? await listEvents(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(EVENT_MESSAGES, okKey) ? EVENT_MESSAGES[okKey] : null;
+const bar = { state, short: 'Talleres y ferias' };
 const again = { href: '/admin/eventos/nuevo', label: 'Agregar otro' };
 const TYPE = { taller: 'Taller', feria: 'Feria' } as const;
 const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.date))}, ${e.start_time}${e.end_time ? ` a ${e.end_time}` : ''} hs`;
 ---
-<AdminLayout title="Talleres y ferias" current="eventos" back="/admin">
-  <h1>Talleres y ferias</h1>
-  <p class="adm-lead">Acá ves lo que ya cargaste. Podés cambiarlo, mostrarlo o sacarlo de la página.</p>
+<AdminLayout title="Talleres y ferias" current="eventos" back="/admin" bar={bar}>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {message && <AdminNote message={message} again={again} />}
-  {state && <PublishBanner state={state} headingId="publicar-eventos" />}
   <div class="adm-actions">
     <a href="/admin/eventos/nuevo" class="btn btn-primary">Agregar un taller o feria</a>
   </div>

@@ -2,33 +2,30 @@
 // Editor en línea de una sección: la parte real de la página, dibujada con los MISMOS componentes del sitio (HomeSections,
 // en modo `live`) a tamaño natural de celular, y public/admin-editor.js deja tocar cada texto para cambiarlo en su lugar
 // (con un <textarea>, nunca contenteditable). Los datos de cada texto viajan en atributos `data-*` de elementos ocultos.
-// Sin JS la parte queda como imagen (inert) y se edita con los botones "Cambiar este texto" de abajo: nada se rompe.
-import { HOME_PART, textHelp, type EditorField, type Section } from '../lib/editable-texts';
+// Es el único camino para cambiar textos sueltos. Sin JS la parte queda como imagen (inert) y la pantalla avisa que hace falta JS.
+import { HOME_PART, type EditorField, type Section } from '../lib/editable-texts';
 import type { SiteData } from '../lib/schemas';
 import HomeSections from './HomeSections.astro';
 
-interface Props { section: Section; site: SiteData; fields: EditorField[]; token: string }
-const { section, site, fields, token } = Astro.props;
+// `testimonials` y `faq`: las listas de Clientes y Preguntas se ven en la parte dibujada (se cambian más abajo, con su pantalla propia).
+interface Props { section: Section; site: SiteData; fields: EditorField[]; token: string; testimonials?: SiteData['clients']['items']; faq?: SiteData['faq']['items'] }
+const { section, site, fields, token, testimonials = [], faq = [] } = Astro.props;
 const marks = { draftSections: [], draftEvents: [], draftMedia: [] };
 const bad = fields.filter((f) => f.error);
 ---
-<section class="adm-ed" aria-labelledby="ed-title" data-editor data-section={section.id}>
-  <h2 id="ed-title" class="adm-first">Tocá un texto para cambiarlo</h2>
-  <p class="adm-hint adm-ed-js" data-ed-help hidden>Cada texto con el lápiz se cambia ahí mismo. Podés cambiar varios y guardar todo junto con el botón de abajo.</p>
-  <p class="adm-hint adm-ed-nojs" data-ed-nojs>Así se ve esta parte de la página. Para cambiar un texto, usá los botones "Cambiar este texto" que están más abajo.</p>
+<section class="adm-ed" aria-label={`Textos: ${section.title}`} data-editor data-section={section.id}>
   {bad.length > 0 && (
     <div class="adm-summary" role="alert" aria-labelledby="ed-errores">
       <h2 id="ed-errores">No guardamos nada: revisá estos textos</h2>
       <ul>{bad.map((f) => <li><strong>{f.field.label}:</strong> {f.error}</li>)}</ul>
-      <p>Lo que escribiste sigue en la pantalla.</p>
     </div>
   )}
   {fields.map((f) => (
-    <div hidden data-ed-field data-key={f.field.key} data-label={f.field.label} data-kind={f.field.kind} data-max={f.field.max} data-rev={f.rev} data-base={f.base} data-value={f.value} data-default={textHelp(f.field).example} data-help={textHelp(f.field).help} data-example={textHelp(f.field).example} data-error={f.error} data-sent={f.sent ? '' : undefined}></div>
+    <div hidden data-ed-field data-key={f.field.key} data-label={f.field.label} data-kind={f.field.kind} data-max={f.field.max} data-rev={f.rev} data-base={f.base} data-value={f.value} data-error={f.error} data-sent={f.sent ? '' : undefined}></div>
   ))}
   <div class="adm-ed-stage" data-ed-stage inert>
     <div class="adm-ed-canvas">
-      <HomeSections part={HOME_PART[section.id]} site={site} events={[]} gallery={[]} testimonials={[]} faq={[]} preview={marks} live />
+      <HomeSections part={HOME_PART[section.id]} site={site} events={[]} gallery={[]} testimonials={testimonials} faq={faq} preview={marks} live />
     </div>
   </div>
   <form method="post" action="/api/admin/textos" class="adm-ed-bar" data-ed-bar hidden aria-label="Guardar los cambios">
@@ -54,9 +51,8 @@ const bad = fields.filter((f) => f.error);
   /* Editor en línea. El contenido dibujado (.adm-ed-stage) reproduce el tamaño real del sitio: no sigue la regla de 20 px del
      panel (igual que la tarjeta "Así se va a ver"); todo lo demás (barra, cajas de edición, avisos) es del panel: 20 px o más,
      botones de 56 px o más. Sin movimiento: solo el contorno y el color de fondo cambian. */
-  .adm-ed-js[hidden] { display: none; }
-  .adm-ed.is-on .adm-ed-nojs { display: none; }
-  .adm-ed-stage { margin-top: 1rem; border-width: 2px; border-style: dashed; border-color: var(--color-sage); border-radius: 16px; background: var(--color-cream); overflow: clip; }
+  .adm-ed-stage { margin-top: 0; border-width: 2px; border-style: dashed; border-color: var(--color-sage); border-radius: 16px; background: var(--color-cream); overflow: clip; }
+  .adm-ed-canvas .pt-24 { padding-top: 1rem; }
   .adm-ed-canvas { font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.6; text-align: left; font-weight: 400; overflow-wrap: break-word; }
   @media (min-width: 64rem) { .adm-ed-stage { width: min(calc(100vw - 2rem), 80rem); margin-left: calc(50% - min(calc(100vw - 2rem), 80rem) / 2); } }
   .adm-ed-target { position: relative; cursor: pointer; outline-style: dashed; outline-width: 2px; outline-color: #4d6342; outline-offset: 4px; border-radius: 4px; }

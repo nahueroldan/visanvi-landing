@@ -32,3 +32,11 @@ document.querySelectorAll('select[data-category]').forEach(function (select) {
     if (example) alt.setAttribute('placeholder', example);
   });
 });
+
+// Avisos de resultado: con JS se pueden cerrar (el botón viene oculto y se muestra acá; sin JS el aviso se queda).
+document.querySelectorAll('[data-dismissible]').forEach(function (note) {
+  var close = note.querySelector('[data-dismiss]');
+  if (!close) return;
+  close.hidden = false;
+  close.addEventListener('click', function () { note.hidden = true; });
+});

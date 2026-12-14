@@ -8,7 +8,7 @@ import { EVENT_MESSAGES, MEDIA_MESSAGES, PUBLISH_MESSAGES, TEXT_MESSAGES } from 
 import { recordCronRun } from '../src/lib/cron-run';
 import { guard, type GuardContext } from '../src/lib/guard';
 import { errorPage, problem } from '../src/lib/http';
-import { defaultText, fieldSlug, SECTIONS, screensOf } from '../src/lib/editable-texts';
+import { SECTIONS } from '../src/lib/editable-texts';
 import { createSession } from '../src/lib/session';
 import { editList, saveText } from '../src/lib/texts-repo';
 import { fakeJar } from './helpers/http';
@@ -19,7 +19,6 @@ const h = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('../src/lib/db', () => ({ getDb: async () => h.db }));
 
 import PreviewBar from '../src/components/PreviewBar.astro';
-import TextFieldCard from '../src/components/TextFieldCard.astro';
 import Ajustes from '../src/pages/admin/ajustes.astro';
 import EditEvent from '../src/pages/admin/eventos/[id].astro';
 import EventsIndex from '../src/pages/admin/eventos/index.astro';
@@ -31,7 +30,6 @@ import Home from '../src/pages/admin/index.astro';
 import CloseAll from '../src/pages/admin/sesiones/cerrar-todas.astro';
 import PublishStep1 from '../src/pages/admin/publicar/index.astro';
 import PublishDone from '../src/pages/admin/publicar/listo.astro';
-import TextField from '../src/pages/admin/textos/[seccion]/[campo].astro';
 import TextSection from '../src/pages/admin/textos/[seccion].astro';
 import TextsIndex from '../src/pages/admin/textos/index.astro';
 
@@ -95,7 +93,6 @@ async function screens(): Promise<Record<string, { html: string; back: string | 
   await add('inicio', Home, '/admin', null);
   await add('textos', TextsIndex, '/admin/textos', '/admin');
   for (const s of SECTIONS) await add(`textos/${s.id}`, TextSection, `/admin/textos/${s.id}`, '/admin/textos', { seccion: s.id });
-  for (const s of SECTIONS) for (const f of screensOf(s.id)) await add(`textos/${s.id}/${fieldSlug(f)}`, TextField, `/admin/textos/${s.id}/${fieldSlug(f)}`, `/admin/textos/${s.id}`, { seccion: s.id, campo: fieldSlug(f) });
   await add('publicar/1', PublishStep1, '/admin/publicar', '/admin');
   for (const k of ['ok', 'nada', 'espera', 'sin_hook', 'fallo', 'repetido']) await add(`publicar/listo ${k}`, PublishDone, `/admin/publicar/listo?r=${k}`, null);
   await add('eventos', EventsIndex, '/admin/eventos', '/admin');
@@ -219,8 +216,8 @@ describe('vocabulario sin jerga', () => {
     expect(all['eventos/nuevo']!.html).toMatch(/<input type="radio" id="f-status" name="status" value="published" checked><span>Sí<\/span>[\s\S]*<input type="radio" id="f-status-draft" name="status" value="draft"><span>Todavía no<\/span>/);
     expect(text('galeria/editar foto')).toContain('¿De qué es?');
     expect(text('galeria/editar foto')).toContain('Contá qué se ve en la foto');
-    expect(text('galeria/editar foto')).toContain('Ej.: maceta pintada a mano con flores rosas');
-    expect(text('galeria/editar foto')).toContain('Mientras más chico el número, más arriba');
+    expect(all['galeria/editar foto']!.html).toContain('placeholder="Ej.: maceta pintada a mano con flores rosas');
+    expect(text('galeria/editar foto')).toContain('Lugar en la lista');
     expect(text('galeria')).toContain('Sacar de la página');
     expect(text('galeria')).toContain('No mostrar por ahora');
     expect(text('textos/clientes')).toContain('De muestra');
@@ -353,8 +350,7 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
     const all = await screens();
     const h1 = (k: string) => /<h1[^>]*>([^<]*)</.exec(all[k]!.html)?.[1];
     expect(h1('textos')).toBe('Cambiar un texto');
-    expect(h1('textos/portada')).toBe('Cambiar textos: Portada');
-    expect(h1('textos/portada/hero-title')).toBe('Texto 2 de 5');
+    expect(h1('textos/portada')).toBe('Portada');
     expect(h1('publicar/1')).toBe('¿Publicamos los cambios?');
     expect(h1('eventos')).toBe('Talleres y ferias');
     expect(h1('eventos/nuevo')).toBe('Agregar un taller o feria');
@@ -409,33 +405,6 @@ describe('confirmaciones sin JavaScript', () => {
     expect(html.match(/\/api\/admin\/media\/(foto|video)-1\/borrar/g)).toHaveLength(2);
   });
 
-  it('los textos piden confirmación para "Dejar el texto de siempre" y "Descartar lo que cambié", apartados de "Guardar"', async () => {
-    await seed();
-    const { html } = await render(TextField, '/admin/textos/portada/hero-subtitle', { params: { seccion: 'portada', campo: 'hero-subtitle' } });
-    const card = /<form[^>]*id="editar"[\s\S]*?<\/form>/.exec(html)![0];
-    expect(card).toContain('Si seguís, tu texto se cambia por el de siempre');
-    expect(card).toMatch(/<summary>Dejar el texto de siempre<\/summary>/);
-    expect(card).toMatch(/name="accion" value="original" class="btn btn-rosa" formnovalidate>Sí, dejar el texto de siempre<\/button>/);
-    expect(card).toMatch(/<summary>Descartar lo que cambié<\/summary>/);
-    expect(card).toMatch(/name="accion" value="descartar" class="btn btn-rosa" formnovalidate>Sí, descartar lo que cambié<\/button>/);
-    // "Guardar" va primero, en su propio bloque, y las acciones destructivas en otro bloque aparte
-    const save = card.indexOf('>Guardar y pasar al siguiente</button>');
-    const danger = card.indexOf('<div class="adm-danger">');
-    expect(save).toBeGreaterThan(0);
-    expect(danger).toBeGreaterThan(save);
-    expect(card.slice(save, danger)).not.toContain('<button');
-    expect(card.slice(0, danger)).not.toContain('value="original"');
-    expect(card.slice(0, danger)).not.toContain('value="descartar"');
-  });
-
-  it('un texto sin tocar no ofrece nada para descartar', async () => {
-    const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
-    const field = { key: 'hero.cta', section: 'portada', label: 'Botón', kind: 'line', max: 40 } as const;
-    const html = await c.renderToString(TextFieldCard as never, { props: { main: { field, value: defaultText('hero.cta') }, hasNext: true } });
-    expect(html).not.toContain('adm-confirm');
-    expect(html).toContain('>Guardar este texto</button>');
-  });
-
   it('en las listas: borrar, descartar y volver a la lista de siempre piden confirmación', async () => {
     await seed();
     const { html } = await render(TextSection, '/admin/textos/clientes', { params: { seccion: 'clientes' } });
@@ -451,22 +420,24 @@ describe('confirmaciones sin JavaScript', () => {
     expect(outside).not.toContain('value="descartar"');
   });
 
-  it('los avisos de éxito no desaparecen solos (sin scripts) y ofrecen el siguiente paso con botones en vez del link "Panel"', async () => {
+  it('los avisos de éxito son compactos, se pueden cerrar con un botón (con JS) y no traen botones de publicar: están en la barra de arriba', async () => {
     await seed();
     const t1 = (await render(TextSection, '/admin/textos/portada?ok=guardado', { params: { seccion: 'portada' } })).html;
-    const note = /<div class="adm-note"[\s\S]*?<\/div>\s*<\/div>/.exec(t1)![0];
+    const note = /<div class="adm-note adm-note--compact"[\s\S]*?<\/div>/.exec(t1)![0];
     expect(note).toContain('role="status"');
-    expect(note).toContain('Seguir con otro texto');
-    expect(note).toContain('Ver cómo queda');
-    expect(note).toContain('Publicar en la página');
-    expect(note).toContain('href="/admin/publicar"');
+    expect(note).toContain('data-dismissible');
+    expect(note).toMatch(/<button type="button" class="adm-note-close" data-dismiss aria-label="Cerrar el aviso" hidden>Cerrar<\/button>/);
+    expect(note).not.toMatch(/Seguir con otro texto|Ver cómo queda|Publicar en la página/);
     expect(note).not.toContain('>Panel<');
     const ev = (await render(EventsIndex, '/admin/eventos?ok=guardado')).html;
     expect(ev).toContain('Agregar otro');
-    expect(ev).toContain('Publicar en la página');
+    expect(/<div class="adm-note adm-note--compact"[\s\S]*?<\/div>\s*<\/div>/.exec(ev)![0]).not.toContain('Publicar');
     const photo = (await render(MediaIndex, '/admin/galeria?ok=guardado')).html;
     expect(photo).toContain('Subir otra foto o video');
-    expect(readFileSync(new URL('../public/admin.js', import.meta.url), 'utf8')).not.toMatch(/setTimeout\([^)]*(remove|hidden|display)/);
+    // el aviso no se esconde solo: solo se cierra al tocar el botón
+    const js = readFileSync(new URL('../public/admin.js', import.meta.url), 'utf8');
+    expect(js).not.toMatch(/setTimeout\([^)]*(remove|hidden|display)/);
+    expect(js).toContain("note.hidden = true");
   });
 });
 
@@ -497,7 +468,7 @@ describe('CSS del panel: lectura y toque', () => {
   });
 
   it('h1 y h2 del panel van en la letra sans (Nunito), nunca en la de adorno (Kaushan Script)', () => {
-    expect(rule('.adm-main :is(h1, h2, h3):where(:not(.adm-live-body *, .adm-ed-stage *))')).toContain('font-family: var(--font-sans)');
+    expect(rule('.adm-main :is(h1, h2, h3):where(:not(.adm-ed-stage *))')).toContain('font-family: var(--font-sans)');
     expect(css).not.toContain('--font-display');
     expect(bar).not.toMatch(/\.pv-(msg|bar)[^}]*font-display/);
   });

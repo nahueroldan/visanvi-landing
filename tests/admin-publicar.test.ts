@@ -148,7 +148,7 @@ describe('rutas viejas del flujo de 3 pasos', () => {
   });
 
   it('ningún archivo del panel enlaza a los pasos viejos ni conserva PublishSteps', () => {
-    for (const f of ['src/components/PublishBanner.astro', 'src/components/PreviewBar.astro', 'src/components/AdminNote.astro', 'src/pages/admin/publicar/listo.astro', 'src/pages/admin/publicar/index.astro', 'src/pages/admin/index.astro']) {
+    for (const f of ['src/layouts/AdminLayout.astro', 'src/components/PreviewBar.astro', 'src/components/AdminNote.astro', 'src/pages/admin/publicar/listo.astro', 'src/pages/admin/publicar/index.astro', 'src/pages/admin/index.astro']) {
       const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
       expect(src, f).not.toMatch(/publicar\/(mirar|confirmar)|PublishSteps|desde=publicar/);
     }
@@ -174,7 +174,8 @@ describe('modal "¿Publicamos los cambios?"', () => {
       expect(m, path).toContain('>Sí, publicar</button>');
       expect(m, path).toContain('data-publish-close>No, volver</button>');
       expect(html.match(/<dialog/g), path).toHaveLength(1);
-      expect(html, path).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+      // el inicio y la vista previa traen el botón largo; las pantallas de edición, el "Publicar" corto de la barra de arriba
+      expect(html, path).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary(?: adm-publish)?" data-publish-open[^>]*>Publicar(?: en la página|<span class="adm-dot")/);
       expect(html, path).toContain('<script src="/admin-publish.js" defer>');
       expect(html, path).not.toMatch(/Revisar y publicar|Terminé, quiero|Sí, publicar ahora/);
     }

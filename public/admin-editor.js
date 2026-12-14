@@ -2,7 +2,7 @@
 // su lugar con un <textarea> (nunca contenteditable: no entra HTML pegado y el teclado del celular se porta bien). Todo lo que
 // se escribe entra con .value / .textContent, jamás como HTML. Se pueden cambiar varios textos y guardar todos juntos con la barra
 // de abajo (un solo envío al servidor, que valida todo). Archivo externo: la CSP del panel no admite scripts inline.
-// Sin JS la página muestra la parte dibujada (inert) y los botones de siempre para cambiar cada texto.
+// Sin JS la página muestra la parte dibujada (inert) y avisa que hace falta JavaScript: es el único camino para cambiar textos.
 (function () {
   var root = document.querySelector('[data-editor]');
   if (!root) return;
@@ -33,7 +33,6 @@
       key: k, label: el.getAttribute('data-label') || k, kind: el.getAttribute('data-kind') || 'line',
       max: Number(el.getAttribute('data-max')) || 0, rev: el.getAttribute('data-rev') || '0',
       base: el.getAttribute('data-base') || '', value: el.getAttribute('data-value') || '',
-      help: el.getAttribute('data-help') || '', example: el.getAttribute('data-example') || '',
       error: el.getAttribute('data-error') || '',
     };
   });
@@ -142,14 +141,10 @@
     ta.style.setProperty('re' + 'size', 'none'); // partida a propósito: escrita entera, Tailwind la tomaría por una clase de la hoja pública
     if (sizeFrom) typo(ta, sizeFrom);
     var hint = para(counter(m, m.value)); hint.id = id + '-c';
-    var help = para(m.help + ' Escribí solo texto, sin formato.'); help.id = id + '-h';
-    var ex = document.createElement('p'); ex.id = id + '-x';
-    ex.appendChild(document.createTextNode('Por ejemplo: '));
-    var q = document.createElement('q'); q.textContent = m.example; ex.appendChild(q);
     var err = para(m.error || ''); err.id = id + '-e'; err.className = 'adm-ed-err'; err.hidden = !m.error; err.setAttribute('role', 'alert');
-    ta.setAttribute('aria-describedby', [hint.id, help.id, ex.id, err.id].join(' '));
+    ta.setAttribute('aria-describedby', [hint.id, err.id].join(' '));
     if (m.error) ta.setAttribute('aria-invalid', 'true');
-    [label, ta, hint, help, ex, err].forEach(function (n) { wrap.appendChild(n); });
+    [label, ta, hint, err].forEach(function (n) { wrap.appendChild(n); });
     ta.addEventListener('input', function () {
       if (m.kind === 'line') { var f = ta.value.replace(/\n+/g, ' '); if (f !== ta.value) ta.value = f; }
       m.value = ta.value; m.error = '';
@@ -267,9 +262,6 @@
 
   // Listo: se muestra todo. Lo que volvió del servidor con errores se conserva y se abre el primero.
   stage.removeAttribute('inert');
-  root.classList.add('is-on');
-  var help = root.querySelector('[data-ed-help]');
-  if (help) help.hidden = false;
   bar.hidden = false;
   Object.keys(meta).forEach(function (k) { if (meta[k].value !== meta[k].base) show(k); });
   refresh();
