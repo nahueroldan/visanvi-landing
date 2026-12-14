@@ -269,7 +269,7 @@ describe('textos, mensajes y errores amigables', () => {
     for (const k of ['creado_publicado', 'guardado', 'estado']) {
       const html = await msg(k);
       expect(html, k).toContain('falta publicar.');
-      expect(html, k).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-primary">Terminé, quiero publicar<\/a>/);
+      expect(html, k).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Terminé, quiero publicar<\/a>/);
       expect(html, k).toContain('Agregar otro taller o feria');
       expect(html, k).not.toContain('>Panel<');
     }
@@ -283,8 +283,8 @@ describe('textos, mensajes y errores amigables', () => {
     expect(html).toContain('Mostrar en la página');
     expect(html).not.toMatch(/>Publicar<\/button>/);
     expect(html).toContain('Hiciste cambios que todavía no se ven');
-    expect(html).toContain('Publicar en la página');
-    expect(html).toContain('<form method="post" action="/api/admin/publish" data-once>');
+    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Revisar y publicar<\/a>/);
+    expect(html).not.toContain('action="/api/admin/publish"'); // publicar es la pantalla de 3 pasos
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
     expect((await render(IndexPage as never, '/admin/eventos')).html).not.toContain('Hiciste cambios que todavía no se ven');
   });

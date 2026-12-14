@@ -1,0 +1,26 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { parsePublishScreen } from '../../../lib/publish-flow';
+
+export const prerender = false;
+
+// Resultado de publicar. La pantalla se elige por clave (`?r=`): la dirección nunca aporta texto. Sin clave válida, al inicio.
+if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const r = parsePublishScreen(Astro.url.searchParams.get('r'));
+if (!r) return Astro.redirect('/admin');
+const { screen } = r;
+const retry = r.key === 'espera' || r.key === 'fallo';
+---
+<AdminLayout title={screen.title} current="publicar">
+  <div class:list={['adm-result', screen.warn ? 'adm-result--warn' : 'adm-result--ok']} role={screen.warn ? 'alert' : 'status'}>
+    <h1>{screen.title}</h1>
+    <p>{screen.text}</p>
+  </div>
+  <div class="adm-actions">
+    {screen.ok && <a href="/" class="btn btn-primary" target="_blank" rel="noopener noreferrer" aria-label="Ver la página (se abre en otra ventana)">Ver la página</a>}
+    {retry && <a href="/admin/publicar/confirmar" class="btn btn-primary">Probar de nuevo</a>}
+    <a href="/admin" class:list={['btn', screen.ok || retry ? 'btn-ghost' : 'btn-primary']}>Volver al inicio</a>
+  </div>
+</AdminLayout>
