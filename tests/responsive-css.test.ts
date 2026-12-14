@@ -51,3 +51,64 @@ describe('panel', () => {
     expect(read('src/components/EventForm.astro')).not.toContain('año-mes-día');
   });
 });
+
+describe('hero: logo grande en escritorio, oculto en celular', () => {
+  const home = read('src/components/HomePage.astro');
+  const logoBlock = home.match(/<div class="hero-in relative[^"]*"[^>]*>\s*<div class="logo-frame[\s\S]*?<\/div>/)?.[0] ?? '';
+  it('el bloque del logo está oculto por debajo de lg y visible desde lg', () => {
+    expect(logoBlock).toContain('hidden');
+    expect(logoBlock).toContain('lg:block');
+  });
+  it('el logo del hero crece en escritorio', () => {
+    expect(home).toContain('xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]');
+    expect(home).toMatch(/lg:grid-cols-\[minmax\(0,1fr\)_minmax\(0,24rem\)\]/);
+  });
+  it('la imagen conserva alt, tamaño y no fuerza prioridad alta', () => {
+    expect(logoBlock).toContain('alt={c.hero.logoAlt}');
+    expect(logoBlock).toContain('width="302"');
+    expect(logoBlock).not.toContain('fetchpriority');
+  });
+});
+
+describe('animación de talleres vigentes', () => {
+  const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{[^}]*(?:event-ring|date-breathe)[\s\S]*?\n\}/)?.[0] ?? '';
+  it('solo se activa dentro de prefers-reduced-motion: no-preference', () => {
+    expect(motion).toContain('.event-live::after');
+    expect(motion).toContain('.date-pulse');
+    const outside = css.replace(motion, '');
+    expect(outside).not.toMatch(/animation:[^;]*(event-ring|date-breathe)/);
+  });
+  it('los keyframes animan solo transform y opacity', () => {
+    for (const name of ['event-ring', 'date-breathe']) {
+      const body = css.match(new RegExp(`@keyframes ${name} \\{([^\\n]*)\\}`))?.[1] ?? '';
+      expect(body).not.toBe('');
+      const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      expect(props.length).toBeGreaterThan(0);
+      for (const p of props) expect(['opacity', 'transform']).toContain(p);
+    }
+  });
+  it('solo los eventos reales llevan la clase, sin style inline', () => {
+    const card = read('src/components/EventCard.astro');
+    expect(card).toContain("!e.mock && 'event-live'");
+    expect(card).toContain("n === 0 && !e.mock && 'date-pulse'");
+    expect(card).not.toMatch(/style=\{?[^>]*(event-live|date-pulse)/);
+  });
+});
+
+describe('acceso a la administración en el footer', () => {
+  const home = read('src/components/HomePage.astro');
+  const site = JSON.parse(read('src/content/site/es.json'));
+  const link = home.match(/<a href="\/admin"[^>]*>[^<]*<\/a>/)?.[0] ?? '';
+  it('existe, relativo, nofollow y con objetivo táctil de 44 px', () => {
+    expect(link).toContain('rel="nofollow"');
+    expect(link).toContain('min-h-11');
+    expect(link).toContain('{c.footer.admin}');
+    expect(site.footer.admin).toBe('Administración');
+  });
+  it('vive en el footer y no en el menú principal; no se muestra en la vista previa', () => {
+    const footer = home.slice(home.indexOf('<footer'));
+    expect(footer).toContain('href="/admin"');
+    expect(home.slice(0, home.indexOf('<footer'))).not.toContain('href="/admin"');
+    expect(footer).toContain('{!preview && <>');
+  });
+});

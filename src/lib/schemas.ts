@@ -177,7 +177,7 @@ export const siteSchema = z.object({
     note: text,
   }),
   privacy: z.object({ title: text, description: text, updated: text, back: text, sections: z.array(item) }),
-  footer: z.object({ rights: text, privacy: text, madeWith: text }),
+  footer: z.object({ rights: text, privacy: text, admin: text, madeWith: text }),
   notFound: z.object({ title: text, text, home: text }),
 });
 

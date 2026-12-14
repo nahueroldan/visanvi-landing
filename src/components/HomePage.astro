@@ -78,7 +78,7 @@ const menuLinks = [
       <Leaf class="-left-10 top-24 w-32 leaf-sway sm:-left-4" />
       <Leaf variant="b" class="-right-6 top-20 w-28 -scale-x-100 leaf-sway leaf-sway-2 sm:right-0" />
       <div class="relative mx-auto max-w-6xl px-4 pb-12 pt-24 sm:pt-32">
-      <div class="relative grid items-center gap-6 sm:gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+      <div class="relative grid items-center gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
         <div class="text-center lg:text-left">{has('portada') && <p class="pv-tag">Borrador: hay textos sin publicar en esta sección</p>}
           <p class="eyebrow hero-in" style={sty(0)} data-i={di(0)}>{c.hero.eyebrow}</p>
           <h1 id="hero-title" class="hero-in mt-4 text-[2.6rem] leading-[1.12] sm:text-6xl" style={sty(1)} data-i={di(1)}>{titleBefore}<span class="brush">{c.hero.highlight}</span>{titleAfter}</h1>
@@ -89,11 +89,11 @@ const menuLinks = [
           </div>
           <p class="hand hero-in mt-5 flex items-center justify-center gap-2 text-2xl lg:justify-start" style={sty(4)} data-i={di(4)}><Icon name="ph:map-pin" aria-hidden="true" class="text-rosa-deep" />{c.hero.note}</p>
         </div>
-        <div class="hero-in relative mx-auto w-full max-w-[11rem] sm:max-w-sm" style={sty(3)} data-i={di(3)}>
+        <div class="hero-in relative mx-auto hidden w-full lg:block" style={sty(3)} data-i={di(3)}>
           <div class="logo-frame arch grid aspect-[4/5] place-items-center overflow-hidden">
-            <img src="/logo.webp" alt={c.hero.logoAlt} width="302" height="302" class="w-[88%] rounded-full" fetchpriority="high" />
+            <img src="/logo.webp" alt={c.hero.logoAlt} width="302" height="302" class="w-[88%] rounded-full" />
           </div>
-          <p class="hand absolute -right-2 top-6 max-w-[9rem] rotate-6 rounded-2xl bg-sage-soft px-3 py-2 text-center shadow-sm sm:-right-8">{c.brand.tagline} ♡</p>
+          <p class="hand absolute -right-2 top-6 max-w-[9rem] rotate-6 rounded-2xl bg-sage-soft px-3 py-2 text-center shadow-sm lg:-right-1 xl:-right-8">{c.brand.tagline} ♡</p>
         </div>
       </div>
 
@@ -254,6 +254,7 @@ const menuLinks = [
       <a href="/es/privacidad/" class="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-forest">{c.footer.privacy}</a>
       <span aria-hidden="true"> · </span>
       <ExtLink href={c.contact.instagram.url} class="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-forest">{c.contact.instagram.handle}</ExtLink>
+      {!preview && <><span aria-hidden="true"> · </span><a href="/admin" rel="nofollow" class="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-forest">{c.footer.admin}</a></>}
     </p>
     <p class="hand mt-1 text-xl">{c.footer.madeWith}</p>
   </footer>

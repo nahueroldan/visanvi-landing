@@ -37,7 +37,7 @@ Notas:
 1. Vercel → Settings → Environment Variables → `ADMIN_EMAILS`.
 2. Agregá o quitá el correo (el mismo que usa en Google, separados por coma, sin espacios importantes: se comparan en minúsculas).
 3. Redesplegá (Deployments → los tres puntos del último → Redeploy).
-4. **Alta:** la persona entra a `/admin` y elige su cuenta de Google.
+4. **Alta:** la persona entra a `/admin` y elige su cuenta de Google. El acceso está en el pie del sitio público (enlace discreto "Administración", junto a Privacidad); no está en el menú principal. `/admin` redirige al login de Google si no hay sesión.
 5. **Baja:** el corte real es el redeploy. El panel revisa la lista `ADMIN_EMAILS` en cada pedido: apenas el deploy nuevo está activo, esa persona deja de entrar y sus sesiones se borran solas. Antes del redeploy no hay nada que apurar: apretar "Cerrar las sesiones de todas" no corta el acceso, porque mientras el correo siga en la lista puede volver a entrar con Google.
 
 El panel tiene pensadas 3 personas. No hay otro modo de agregar usuarias: no hay registro.
