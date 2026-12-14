@@ -2,6 +2,7 @@
 import path from 'node:path';
 import type { Env } from './auth';
 import { isAllowed } from './auth';
+import { nameFor } from './admin-names';
 import { audit } from './audit';
 import type { Db } from './db';
 import { problem, withHeaders } from './http';
@@ -19,7 +20,7 @@ export interface GuardContext {
   /** Patrón de la ruta que Astro realmente enrutó (por ejemplo `/api/admin/events/[id]`). */
   routePattern?: string;
   cookies: CookieJar;
-  locals: { user?: { email: string; tokenHash: string } };
+  locals: { user?: { email: string; tokenHash: string; name?: string } };
 }
 
 export interface GuardDeps {
@@ -153,6 +154,7 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
   }
   if (session.refreshed) setSessionCookie(ctx.cookies, ctx.url, token, session.expiresAt, now);
 
-  ctx.locals.user = { email: session.email, tokenHash: session.tokenHash };
+  const name = nameFor(session.email, deps.env.ADMIN_NAMES);
+  ctx.locals.user = { email: session.email, tokenHash: session.tokenHash, ...(name ? { name } : {}) };
   return done(await next());
 }
