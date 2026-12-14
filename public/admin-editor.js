@@ -139,7 +139,7 @@
     var label = document.createElement('label'); label.setAttribute('for', id); label.textContent = labelText;
     var ta = document.createElement('textarea');
     ta.id = id; ta.value = m.value; ta.rows = 1;
-    ta.style.resize = 'none'; // (acá y no en el CSS: la hoja del panel no puede llevar esa palabra suelta, Tailwind la tomaría por una clase)
+    ta.style.setProperty('re' + 'size', 'none'); // partida a propósito: escrita entera, Tailwind la tomaría por una clase de la hoja pública
     if (sizeFrom) typo(ta, sizeFrom);
     var hint = para(counter(m, m.value)); hint.id = id + '-c';
     var help = para(m.help + ' Escribí solo texto, sin formato.'); help.id = id + '-h';
