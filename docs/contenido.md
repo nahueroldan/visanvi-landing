@@ -113,4 +113,6 @@ Hoy no hay material real. Todo lo siguiente está marcado `mock: true` y se ve c
 
 - Números de WhatsApp, Instagram y ubicación: `contact` y `brand` en `es.json`. No hay email.
 - Colores y tipografías: `src/styles/global.css` (bloque `@theme`).
+- Logo: `public/logo.webp` (302x302 px). En pantallas de alta densidad se ve algo blando a tamaño completo; mejorarlo requiere un archivo de origen más grande (hoy no hay). El diseño ya lo muestra más chico en móvil.
+- Miniaturas de galería: cada ítem tiene una sola miniatura (`thumb`) y la imagen grande (`src`) sin ancho propio, así que no se usa `srcset`; la grilla ya muestra la miniatura con sus dimensiones reales y carga diferida. Si en el futuro hay variantes con ancho conocido, se puede sumar `srcset`/`sizes` en `Gallery.astro`.
 - Logo: `public/logo.webp`. Favicon: `public/favicon.svg`, `favicon.ico` y `apple-touch-icon.png`. Imagen para redes: `npm run og`.
