@@ -39,10 +39,10 @@ export async function pendingChanges(db: Db): Promise<PendingChanges> {
   }
   const all = [...last.entries()].map(([k, v]) => ({ ...v, what: v.what === 'cambiado' && created.has(k) ? ('nuevo' as const) : v.what }));
   const listed = all.slice(0, MAX_LISTED);
-  const titles = async (table: 'events' | 'media', col: 'title' | 'alt_es', entity: string) => {
+  const titles = async (from: 'events' | 'media', col: 'title' | 'alt_es', entity: string) => {
     const ids = listed.filter((x) => x.entity === entity).map((x) => x.id);
     if (ids.length === 0) return new Map<string, string>();
-    const t = await db.query<{ id: string; t: string }>(`SELECT id, ${col} AS t FROM ${table} WHERE id = ANY($1::text[])`, [ids]);
+    const t = await db.query<{ id: string; t: string }>(`SELECT id, ${col} AS t FROM ${from} WHERE id = ANY($1::text[])`, [ids]);
     return new Map(t.map((x) => [x.id, x.t]));
   };
   const evTitles = await titles('events', 'title', 'event');
