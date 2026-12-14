@@ -12,6 +12,7 @@ import { defaultText, fieldSlug, SECTIONS, screensOf } from '../src/lib/editable
 import { createSession } from '../src/lib/session';
 import { editList, saveText } from '../src/lib/texts-repo';
 import { fakeJar } from './helpers/http';
+import { withoutPreview } from './helpers/live';
 import { createTestDb } from './helpers/pglite';
 
 const h = vi.hoisted(() => ({ db: null as unknown }));
@@ -156,7 +157,7 @@ describe('ayuda por WhatsApp (ADMIN_HELP_WHATSAPP)', () => {
     await seed();
     for (const [name, { html }] of Object.entries(await screens())) {
       expect(html, name).toContain('Si necesitás ayuda, avisale a quien te armó la página.');
-      expect(html, name).not.toContain('wa.me');
+      expect(withoutPreview(html), name).not.toContain('wa.me'); // la tarjeta "Así se va a ver" trae los enlaces del sitio
       expect(html, name).not.toContain('adm-help-btn');
     }
   });
@@ -369,7 +370,7 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
     expect(h1('galeria/editar foto')).toBe('Cambiar la foto');
     expect(h1('galeria/editar video')).toBe('Cambiar el video');
     expect(h1('ajustes')).toBe('Más opciones');
-    for (const [name, { html }] of Object.entries(all)) expect(html.match(/<h1/g), name).toHaveLength(1);
+    for (const [name, { html }] of Object.entries(all)) expect(withoutPreview(html).match(/<h1/g), name).toHaveLength(1); // el h1 de la tarjeta está oculto (aria-hidden e inert)
   });
 
   it('"Ver cómo queda" tiene su propio Volver al inicio y ofrece "Sí, publicar" y "Así lo ven tus clientas"', async () => {
@@ -502,7 +503,7 @@ describe('CSS del panel: lectura y toque', () => {
   });
 
   it('h1 y h2 del panel van en la letra sans (Nunito), nunca en la de adorno (Kaushan Script)', () => {
-    expect(rule('.adm-main h1, .adm-main h2, .adm-main h3')).toContain('font-family: var(--font-sans)');
+    expect(rule('.adm-main :is(h1, h2, h3):where(:not(.adm-live-body *))')).toContain('font-family: var(--font-sans)');
     expect(css).not.toContain('--font-display');
     expect(bar).not.toMatch(/\.pv-(msg|bar)[^}]*font-display/);
   });
@@ -534,6 +535,8 @@ describe('CSS del panel: lectura y toque', () => {
       const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
       expect(scripts.filter((s) => !/\ssrc=/.test(s)), name).toEqual([]);
       expect(scripts, name).toContain('<script src="/admin.js" defer>');
+      // Solo scripts del panel (archivos propios): el de la tarjeta en vivo es /admin-live.js
+      for (const s of scripts) expect(s, name).toMatch(/^<script src="\/(admin|admin-live)\.js" defer>$|^<script type="module" src=/);
     }
   });
 });

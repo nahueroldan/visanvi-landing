@@ -1,15 +1,18 @@
 ---
+import { getEntry } from 'astro:content';
 import AdminNote from '../../../../components/AdminNote.astro';
+import LivePreviewCard from '../../../../components/LivePreviewCard.astro';
 import TextFieldCard from '../../../../components/TextFieldCard.astro';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import { TEXT_MESSAGES } from '../../../../lib/admin-http';
 import { getDb } from '../../../../lib/db';
 import type { TextRow } from '../../../../lib/editable-texts';
-import { effectiveText, fieldSlug, getField, parseFieldSlug, parseSection, screenOf, screensOf, statusOf } from '../../../../lib/editable-texts';
+import { applyTextOverrides, effectiveRows, effectiveText, fieldSlug, getField, parseFieldSlug, parseSection, screenOf, screensOf, statusOf } from '../../../../lib/editable-texts';
 import { takeFlash } from '../../../../lib/flash';
 import { errorPage } from '../../../../lib/http';
 import { serverEnv } from '../../../../lib/server-env';
 import { loadTexts } from '../../../../lib/texts-repo';
+import { hideMocks, visibleFaq, visibleItems } from '../../../../lib/visibility';
 
 export const prerender = false;
 
@@ -49,6 +52,12 @@ const again = next ? { href: `/admin/textos/${section.id}/${fieldSlug(next)}`, l
 const mainPart = { field, value: value(field, 0), error: errors[field.key] };
 const highlightPart = pair ? { field: pair, value: value(pair, 1), error: errors[pair.key] } : undefined;
 const where = `/admin/vista-previa#${section.anchor}`;
+// La parte de la página donde vive este texto, con lo guardado (borrador o publicado): lo mismo que la vista previa completa
+const entry = await getEntry('site', 'es');
+if (!entry) throw new Error('Falta src/content/site/es.json');
+const env = serverEnv();
+const site = applyTextOverrides(entry.data, effectiveRows(rows.values(), 'draft'), (m) => console.warn(m));
+const hide = hideMocks(env);
 ---
 <AdminLayout title={`Texto ${at + 1} de ${all.length}: ${section.title}`} current="textos" back={`/admin/textos/${section.id}`}>
   <p class="adm-kicker">{section.title}</p>
@@ -76,6 +85,7 @@ const where = `/admin/vista-previa#${section.anchor}`;
     row={rows.get(field.key)}
     highlightRow={pair ? rows.get(pair.key) : undefined}
     hasNext={!!next}
-  />
-  <div class="adm-actions"><a href={where} class="btn btn-ghost">Ver dónde se ve en la página</a></div>
+  >
+    <LivePreviewCard section={section} site={site} testimonials={visibleItems(site.clients.items, hide)} faq={visibleFaq(site.faq.items, hide)} where={where} live editing={field.key} />
+  </TextFieldCard>
 </AdminLayout>

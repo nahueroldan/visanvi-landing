@@ -122,7 +122,7 @@ describe('la pantalla de un texto', () => {
     expect(html).toContain('Guardar y pasar al siguiente');
     expect(html).toContain('Por ejemplo:');
     expect(html).toContain('href="/admin/vista-previa#hero-title"'); // Section.anchor
-    expect(html).toContain('Ver dónde se ve en la página');
+    expect(html).toContain('Ver la página completa'); // en la tarjeta "Así se va a ver"
     expect(html).not.toContain('adm-danger'); // nada para deshacer
   });
 
@@ -183,7 +183,7 @@ describe('la pantalla de un texto', () => {
     expect(js).toContain('getElementById');
     expect(js).toContain("'input'");
     expect(html).not.toMatch(/\sstyle=|<style|onclick=|oninput=/);
-    expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script src="/admin.js" defer>']);
+    expect(html.match(/<script\b[^>]*>/g)?.sort()).toEqual(['<script src="/admin-live.js" defer>', '<script src="/admin.js" defer>']);
   });
 
   it('el contador usa singular ("1 letra") y avisa cuando se pasó (tras un envío con error)', async () => {

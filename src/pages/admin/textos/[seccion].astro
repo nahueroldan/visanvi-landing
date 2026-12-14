@@ -1,14 +1,17 @@
 ---
 import { randomBytes } from 'node:crypto';
+import { getEntry } from 'astro:content';
 import AdminNote from '../../../components/AdminNote.astro';
+import LivePreviewCard from '../../../components/LivePreviewCard.astro';
 import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { TEXT_MESSAGES } from '../../../lib/admin-http';
 import { getDb } from '../../../lib/db';
 import type { TextRow } from '../../../lib/editable-texts';
+import { applyTextOverrides, effectiveRows } from '../../../lib/editable-texts';
 import { alignHighlight } from '../../../lib/texts-repo';
 import { effectiveList, effectiveText, fieldSlug, LISTS, parseSection, screensOf, SECTIONS, statusOf } from '../../../lib/editable-texts';
-import { isPendingText } from '../../../lib/visibility';
+import { hideMocks, isPendingText, visibleFaq, visibleItems } from '../../../lib/visibility';
 import { takeFlash } from '../../../lib/flash';
 import { errorPage } from '../../../lib/http';
 import { getSiteState } from '../../../lib/publish';
@@ -45,6 +48,10 @@ const listStatus = statusOf(listRow);
 const pairBroken = section.id === 'portada' && !alignHighlight(effectiveText('hero.title', rows.get('hero.title'), 'draft'), effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft'));
 const again = { href: '/admin/textos', label: 'Seguir con otro texto' };
 const token = randomBytes(18).toString('base64url');
+// Mensajes y preguntas: la tarjeta con la parte de la página como está hoy (no se actualiza al escribir)
+const entry = listSpec ? await getEntry('site', 'es') : undefined;
+const site = entry ? applyTextOverrides(entry.data, effectiveRows(rows.values(), 'draft'), (m) => console.warn(m)) : undefined;
+const hide = hideMocks(serverEnv());
 const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuestas' } as const;
 ---
 <AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos">
@@ -74,6 +81,7 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
 
   {listSpec && (
     <section aria-labelledby="lista">
+      {site && <LivePreviewCard section={section} site={site} testimonials={visibleItems(site.clients.items, hide)} faq={visibleFaq(site.faq.items, hide)} where={`/admin/vista-previa#${section.anchor}`} live={false} />}
       <h2 id="lista">{LIST_TITLE[listSpec.id]}</h2>
       {listSpec.id === 'faq' && <p class="adm-lead">Las respuestas marcadas con "Falta revisar" todavía no se publican. Cuando las revises, borrá del principio de la respuesta la marca que dice [Editar].</p>}
       {listStatus === 'cambiado' && <p class="adm-note" role="status">Esta lista tiene cambios que todavía no se ven en la página.</p>}
