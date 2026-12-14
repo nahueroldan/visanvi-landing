@@ -83,6 +83,7 @@
       return plain(t).indexOf(plain(v)) < 0 ? 'La palabra en verde tiene que estar escrita igual dentro del título.' : '';
     }
     if (v === '') return 'No puede quedar vacío.';
+    if (/<\/?[a-zA-Z!?]/.test(v)) return 'Escribí solo texto, sin códigos raros (como <b>).';
     if (m.max && cps(v).length > m.max) return 'Se pasó por ' + letras(cps(v).length - m.max) + '. Sacá un poco y listo.';
     return '';
   }

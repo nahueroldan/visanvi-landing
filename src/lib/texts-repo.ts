@@ -111,7 +111,7 @@ export type SectionResult =
   | { ok: false; reason: 'invalid' | 'conflict'; errors: Record<string, string> }
   | { ok: false; reason: 'duplicate' };
 
-const CONFLICT = 'Otra persona cambió este texto mientras editabas. Mirá lo último que hay y volvé a hacer tu cambio: lo que escribiste sigue en la pantalla.';
+const CONFLICT = 'Otra persona cambió este texto mientras editabas. Mirá lo último que hay y volvé a hacer tu cambio.';
 
 /**
  * Guarda VARIOS textos de una sección a la vez (editor en línea). Todo o nada: se valida cada texto (largo, caracteres, HTML,
@@ -120,6 +120,9 @@ const CONFLICT = 'Otra persona cambió este texto mientras editabas. Mirá lo ú
  * sentencia: o entra todo o no entra nada, aunque el driver sea HTTP.
  */
 export async function saveSection(db: Db, actor: string, entries: SectionEntry[], token: string): Promise<SectionResult> {
+  const hash = createHash('sha256').update(`section:${token}`).digest('hex');
+  // El mismo envío otra vez (doble toque, recarga): ya se guardó, y comparar versiones lo tomaría por un conflicto
+  if (await tokenUsed(db, hash)) return { ok: false, reason: 'duplicate' };
   const rows = await loadTexts(db);
   const errors: Record<string, string> = {};
   const clean = new Map<string, string>();
@@ -143,14 +146,16 @@ export async function saveSection(db: Db, actor: string, entries: SectionEntry[]
   const checked = new Set<string>([...clean.keys(), ...(touchesPair ? PAIR_KEYS : [])]);
   for (const k of checked) {
     const asked = revs.get(k);
-    if (asked !== undefined && (rows.get(k)?.rev ?? 0) !== asked && !errors[k]) errors[k] = CONFLICT;
+    if (errors[k]) continue;
+    // Del par se necesita la versión de los dos: sin ella no se puede saber si el otro cambió
+    if (asked === undefined) errors[k] = 'Faltan datos de este texto. Recargá la página y volvé a escribirlo.';
+    else if ((rows.get(k)?.rev ?? 0) !== asked) errors[k] = CONFLICT;
   }
   const conflict = Object.values(errors).includes(CONFLICT);
   if (Object.keys(errors).length) return { ok: false, reason: conflict ? 'conflict' : 'invalid', errors };
 
   const writes = [...clean].filter(([k, v]) => v !== effectiveText(k, rows.get(k), 'draft'));
   if (writes.length === 0) return { ok: true, saved: [] };
-  const hash = createHash('sha256').update(`section:${token}`).digest('hex');
   const checkKeys = [...checked];
   const res = await db.query<{ hit: number | string; claimed: number | string }>(
     `WITH claim AS (

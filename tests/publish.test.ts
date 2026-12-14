@@ -199,12 +199,12 @@ describe('banner del panel', () => {
     return c.renderToString(AdminIndex as never, { request: new Request(`http://localhost:4321/admin${query}`), locals: { user: { email: 'ana@example.com', tokenHash: 'h' } } });
   };
 
-  it('con cambios pendientes muestra la tarjeta destacada con UN botón "Revisar y publicar" que lleva a ver cómo queda', async () => {
+  it('con cambios pendientes muestra la tarjeta destacada con UN botón "Publicar en la página" que lleva a ver cómo queda', async () => {
     const html = await render();
     expect(html).toContain('Hiciste cambios que todavía NO se ven en la página');
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary">Revisar y publicar<\/a>/);
-    expect(html.match(/Revisar y publicar/g)).toHaveLength(1);
-    expect(html).not.toContain('action="/api/admin/publish"'); // publicar es la pantalla de 3 pasos
+    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    expect(html.match(/Publicar en la página/g)).toHaveLength(1);
+    expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
     expect(html).toContain('Todavía no se publicó desde el panel');
   });
 
@@ -212,7 +212,7 @@ describe('banner del panel', () => {
     await setState(`dirty = false, last_publish_at = '2026-12-13 15:30:00+00'`);
     const html = await render();
     expect(html).toContain('Todo está al día. Lo que ves en la página es lo último que guardaste.');
-    expect(html).not.toContain('Revisar y publicar');
+    expect(html).not.toContain('Publicar en la página');
     expect(html).not.toContain('Hiciste cambios');
     expect(html).toContain('Última vez que se publicó: 13/12/2026 12:30');
   });

@@ -353,7 +353,7 @@ describe('CSP del panel y la tarjeta', () => {
     // el destello solo cambia el color de fondo: nada de lugar ni tamaño
     expect(read('public/admin-live.js')).not.toMatch(/translate|scale\(|\bwidth\b.*animate/);
     // los títulos del panel no pisan a los de la página dibujada
-    expect(css).toContain(':where(:not(.adm-live-body *))');
+    expect(css).toContain(':where(:not(.adm-live-body *, .adm-ed-stage *))');
   });
 });
 

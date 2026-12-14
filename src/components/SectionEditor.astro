@@ -77,6 +77,8 @@ const bad = fields.filter((f) => f.error);
   .adm-ed-box .btn-primary { background: #7a3f0e; color: #fff; }
   .adm-ed-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom)); background: var(--color-paper); border-top-width: 3px; border-top-style: solid; border-top-color: var(--color-forest); box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.18); font-size: 1.25rem; }
   .adm-ed-bar[hidden] { display: none; }
+  /* Pantalla muy baja o muy angosta (celular de costado, letra al 200 %): una barra fija taparía media pantalla, así que va al final */
+  @media (max-height: 34rem), (max-width: 16rem) { .adm-ed-bar { position: static; margin-top: 1.5rem; padding-left: 0; padding-right: 0; border-top-width: 2px; box-shadow: none; background: transparent; } .adm-ed-pad { display: none; } html:has(.adm-ed) { scroll-padding-bottom: 0; } }
   .adm-ed-bar > * { max-width: 40rem; margin-left: auto; margin-right: auto; }
   .adm-ed-count { margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 800; color: var(--color-forest); }
   .adm-ed-ask { padding: 0.25rem 0; }
@@ -88,4 +90,6 @@ const bad = fields.filter((f) => f.error);
   .adm-ed-bar .btn-rosa { background: #8f2a3d; color: #fff; }
   .adm-ed-bar .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
   .adm-ed-pad { height: 9rem; }
+  /* La barra fija tapa el borde de abajo: al enfocar o desplazar a un texto, queda lugar libre debajo */
+  html:has(.adm-ed) { scroll-padding-bottom: 10rem; }
 </style>

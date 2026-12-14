@@ -186,7 +186,7 @@ Antes de dar el sitio por publicado:
 
 ## 10. Publicar en 3 pasos, un texto por pantalla y saludo (tanda 2A)
 
-- **Publicar** es `/admin/publicar` (paso 1: qué cambió; paso 2: mirar cómo queda; paso 3: "Sí, publicar ahora"). El resultado se muestra en `/admin/publicar/listo` con lenguaje simple: listo, "Ya publicaste hace un momento" (cooldown de 2 minutos), "Todavía no se puede publicar" (falta `DEPLOY_HOOK_URL`) o "No pudimos publicar ahora" (el hook falló; en `audit_log` queda `publish_failed` con el motivo). Un doble toque no publica dos veces (token de un solo uso; el cron borra los viejos).
+- **Publicar** (desde la tanda 2C no hay paso de revisar): "Publicar en la página" abre un cartel de confirmación con lo que cambió; sin JavaScript lleva a `/admin/publicar` (una sola página con la misma confirmación). Los enlaces viejos `/admin/publicar/mirar` y `/confirmar` redirigen ahí. El resultado se muestra en `/admin/publicar/listo` con lenguaje simple: listo, "Ya publicaste hace un momento" (cooldown de 2 minutos), "Todavía no se puede publicar" (falta `DEPLOY_HOOK_URL`) o "No pudimos publicar ahora" (el hook falló; en `audit_log` queda `publish_failed` con el motivo). Un doble toque no publica dos veces (token de un solo uso; el cron borra los viejos).
 - **Textos:** cada uno se edita en `/admin/textos/<seccion>/<campo>`. El título de la portada y su palabra en verde se guardan juntos. Lo que reemplaza un texto queda en `audit_log` (`from` y `to`), como siempre.
 - **Saludo por nombre:** variable `ADMIN_NAMES` en Vercel, formato `correo:Nombre,correo2:Nombre2`. Requiere un redeploy para tomar cambios. Si un nombre no aparece, revisá que el correo sea el mismo que en `ADMIN_EMAILS` y que el nombre use solo letras, espacios, apóstrofe, punto o guion (hasta 40 letras).
 
@@ -197,3 +197,10 @@ Antes de dar el sitio por publicado:
 - **Recordatorio de cambios sin publicar.** Aparece en el inicio pasadas 24 horas del último cambio guardado. No publica nada solo.
 - **Video del iPhone (.mov).** Se rechaza a propósito; el aviso explica cómo grabarlo "Más compatible" y ofrece el WhatsApp de ayuda (`ADMIN_HELP_WHATSAPP`).
 - **Pendiente de probar en un celular real:** que "Sacar una foto ahora" abra la cámara con la cabecera `Permissions-Policy: camera=()` (no debería afectarla) en Android Chrome y iPhone Safari, y agregar el panel a la pantalla de inicio.
+
+## Notas de la tanda 2C (editor en línea y publicar con cartel)
+
+- **Cambiar textos:** al elegir una parte (por ejemplo Portada) se ve esa parte de la página y se toca el texto que se quiere cambiar. Se pueden cambiar varios y guardar todo junto con "Guardar"; si algún texto no es válido no se guarda ninguno y la pantalla marca cuál. Cada texto sigue pudiéndose cambiar con el formulario de siempre ("Editar con formulario").
+- **Después de guardar** se vuelve al inicio de "Cambiar un texto" con el aviso y el botón "Publicar en la página".
+- **Auditoría:** cada texto guardado deja su línea `text_update` en `audit_log` (`from` y `to`), igual que antes, aunque se guarden varios a la vez.
+- **Si algo falla al guardar varios** (pantalla vieja, dos personas a la vez): se muestra el aviso por texto y lo escrito queda en pantalla. No se pierde nada ya guardado.
