@@ -7,7 +7,6 @@ import { defaultText, fieldSlug, getField, HOME_PART, screensOf, SECTIONS, TEXT_
 import { saveText, savePair } from '../src/lib/texts-repo';
 import { checkPanelBuild } from '../scripts/panel-csp-check.mjs';
 import { FakeEl, fakeDocument } from './helpers/fake-dom';
-import { withoutPreview } from './helpers/live';
 import { createTestDb } from './helpers/pglite';
 
 const h = vi.hoisted(() => ({ db: null as unknown }));
