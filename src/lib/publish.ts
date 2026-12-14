@@ -19,6 +19,8 @@ export interface PublishOptions {
   actor: string;
   /** true (panel): solo si hay cambios sin publicar. false (cron): reconstruye igual, para que pasen los eventos vencidos. */
   onlyIfDirty: boolean;
+  /** true (panel): los textos en borrador pasan a publicados junto con la reserva del turno. El cron nunca los promueve. */
+  promoteTexts?: boolean;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
@@ -53,6 +55,8 @@ export async function publish(db: Db, o: PublishOptions): Promise<PublishResult>
 
   // 1) Reservar el turno. Solo una sentencia puede ganar: la segunda ve el last_publish_at recién escrito.
   //    Los timestamps viajan como texto para no perder microsegundos al volver a compararlos.
+  //    En la MISMA sentencia (si ganó el turno) los textos en borrador pasan a publicados: el build que dispara el hook ya los ve.
+  //    Si después el hook falla, quedan publicados y salen en el próximo build (reintento o actualización de las 3).
   const taken = await db.query<{ reserved: string; prev: string | null }>(
     `WITH old AS (SELECT last_publish_at::text AS prev FROM site_state WHERE id = 1),
           upd AS (
@@ -60,9 +64,17 @@ export async function publish(db: Db, o: PublishOptions): Promise<PublishResult>
             WHERE id = 1 AND ($1::boolean = false OR dirty)
               AND (last_publish_at IS NULL OR last_publish_at <= now() - make_interval(secs => $2::int))
             RETURNING last_publish_at::text AS reserved
+          ),
+          promo AS (
+            UPDATE site_texts SET published = draft, draft = NULL, has_draft = false, rev = rev + 1, updated_at = now(), updated_by = $3
+            WHERE $4::boolean AND has_draft AND EXISTS (SELECT 1 FROM upd) RETURNING key
+          ),
+          a AS (
+            INSERT INTO audit_log (actor, action, entity, detail)
+            SELECT $3, 'texts_publish', 'site_text', jsonb_build_object('keys', jsonb_agg(key)) FROM promo HAVING count(*) > 0
           )
      SELECT upd.reserved, (SELECT prev FROM old) AS prev FROM upd`,
-    [o.onlyIfDirty, PUBLISH_COOLDOWN_SECONDS],
+    [o.onlyIfDirty, PUBLISH_COOLDOWN_SECONDS, o.actor, o.promoteTexts === true],
   );
   if (taken.length === 0) {
     const s = await db.query<{ dirty: boolean; retry: number }>(

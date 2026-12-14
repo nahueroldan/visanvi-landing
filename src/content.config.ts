@@ -2,13 +2,8 @@ import { defineCollection } from 'astro:content';
 import { file, glob } from 'astro/loaders';
 import type { Loader } from 'astro/loaders';
 import { fetchPublishedEvents, fetchPublishedGallery } from './lib/content-source';
+import { siteWithTexts } from './lib/site-loader';
 import { eventSchema, galleryItemSchema, siteSchema } from './lib/schemas';
-
-// Textos del sitio (solo español): src/content/site/es.json
-const site = defineCollection({
-  loader: glob({ pattern: '*.json', base: './src/content/site' }),
-  schema: siteSchema,
-});
 
 // Con DATABASE_URL_RO lee de las vistas públicas de Postgres (panel admin, docs/admin-design.md);
 // sin ella usa el JSON como fixtures. Con VERCEL_ENV=production y sin base, falla el build.
@@ -28,6 +23,13 @@ function dbOrFile(name: string, path: string, fetchRows: typeof fetchPublishedEv
     },
   };
 }
+
+// Textos del sitio (solo español): src/content/site/es.json. Con base configurada se le superponen los textos
+// publicados desde el panel (/admin/textos); ver src/lib/site-loader.ts.
+const site = defineCollection({
+  loader: siteWithTexts(glob({ pattern: '*.json', base: './src/content/site' }), env),
+  schema: siteSchema,
+});
 
 // Talleres y ferias: array en src/content/data/events.json (formato en docs/contenido.md)
 const events = defineCollection({

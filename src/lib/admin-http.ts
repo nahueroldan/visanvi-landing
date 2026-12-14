@@ -36,6 +36,24 @@ export const MEDIA_MESSAGES: Record<string, EventMessage> = {
   noexiste: { text: 'No se encontró ese archivo (o ya estaba en la papelera).' },
 };
 
+/** Mensajes de resultado de /admin/textos (mismas reglas que EVENT_MESSAGES). */
+const PENDING = 'Todavía no está en el sitio: mirá cómo queda en la vista previa y después publicá los cambios desde el ';
+export const TEXT_MESSAGES: Record<string, EventMessage> = {
+  guardado: { text: `Texto guardado como borrador. ${PENDING}`, panel: true },
+  original: { text: `Listo: vuelve el texto original. ${PENDING}`, panel: true },
+  descartado: { text: 'Listo: se deshizo el cambio sin publicar.' },
+  sin_cambios: { text: 'No había nada para cambiar.' },
+  agregado: { text: `Agregado. ${PENDING}`, panel: true },
+  duplicado: { text: 'Eso ya se había agregado (el formulario se envió dos veces).' },
+  movido: { text: `Orden actualizado. ${PENDING}`, panel: true },
+  oculto: { text: `Listo: queda oculto. ${PENDING}`, panel: true },
+  visible: { text: `Listo: vuelve a mostrarse. ${PENDING}`, panel: true },
+  borrado: { text: `Borrado. ${PENDING}`, panel: true },
+  conflicto: { text: 'Alguien más cambió esta lista mientras la editabas. Recargamos lo último: revisá y repetí tu cambio.' },
+  limite: { text: 'Llegaste al máximo de la lista. Borrá o reemplazá alguno antes de agregar más.' },
+  noexiste: { text: 'No se encontró ese elemento (quizás ya se borró).' },
+};
+
 export const WHEN_LIVE_MEDIA = 'Los borradores no aparecen en el sitio. Los cambios a fotos y videos ya publicados salen al apretar Publicar cambios o, a más tardar, en la actualización automática de las 3 de la mañana.';
 
 /** Lo que se le dice a quien edita sobre cuándo sale un cambio al sitio. */
