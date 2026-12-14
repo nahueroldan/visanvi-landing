@@ -20,6 +20,14 @@ export async function loadTexts(db: Db): Promise<Map<string, TextRow>> {
 
 export type SaveResult = { ok: true; changed: boolean } | { ok: false; error: string };
 
+const plain = (v: string) => v.replaceAll(' ', ' ');
+/** Calza la frase destacada dentro del título ignorando U+00A0 vs espacio. null si no está. */
+export function alignHighlight(title: string, highlight: string): { title: string; highlight: string } | null {
+  const at = plain(title).indexOf(plain(highlight));
+  if (at < 0) return null;
+  return { title: title.slice(0, at) + highlight + title.slice(at + highlight.length), highlight: title.slice(at, at + highlight.length) };
+}
+
 /** Guarda el texto como borrador. Falla con un mensaje amable si no cumple las reglas o la clave no es editable. */
 export async function saveText(db: Db, actor: string, key: string, raw: unknown): Promise<SaveResult> {
   const field = getField(key);
@@ -28,15 +36,21 @@ export async function saveText(db: Db, actor: string, key: string, raw: unknown)
   if (!r.ok) return r;
   const rows = await loadTexts(db);
   if (effectiveText(key, rows.get(key), 'draft') === r.value) return { ok: true, changed: false };
-  // El título y la frase destacada van juntos: la frase tiene que estar dentro del título
+  // El título y la frase destacada van juntos: la frase tiene que estar dentro del título. Se compara sin distinguir el
+  // espacio de no separar (U+00A0, que el original usa para que "a mano" no se parta) de un espacio común, y se guarda
+  // la forma que calza exacta con la otra clave (el esquema del sitio compara caracter por caracter).
+  let value = r.value;
   if (key === 'hero.title' || key === 'hero.highlight') {
     const title = key === 'hero.title' ? r.value : effectiveText('hero.title', rows.get('hero.title'), 'draft');
     const hi = key === 'hero.highlight' ? r.value : effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft');
-    if (!title.includes(hi)) {
+    const aligned = alignHighlight(title, hi);
+    if (!aligned) {
       return { ok: false, error: key === 'hero.title'
         ? `El título tiene que incluir la frase destacada "${hi}". Si querés cambiarla, editá primero la frase destacada.`
         : `La frase destacada tiene que estar escrita igual dentro del título ("${title}").` };
     }
+    value = key === 'hero.title' ? aligned.title : aligned.highlight;
+    if (effectiveText(key, rows.get(key), 'draft') === value) return { ok: true, changed: false };
   }
   const hit = await db.query(
     `WITH hit AS (
@@ -44,7 +58,7 @@ export async function saveText(db: Db, actor: string, key: string, raw: unknown)
        ON CONFLICT (key) DO UPDATE SET draft = EXCLUDED.draft, has_draft = true, rev = site_texts.rev + 1, updated_at = now(), updated_by = EXCLUDED.updated_by
        RETURNING key
      ), ${trail('$3', `'text_update'`, '$4')}`,
-    [key, r.value, actor, JSON.stringify({ from: effectiveText(key, rows.get(key), 'draft'), to: r.value })],
+    [key, value, actor, JSON.stringify({ from: effectiveText(key, rows.get(key), 'draft'), to: value })],
   );
   return { ok: true, changed: hit.length > 0 };
 }

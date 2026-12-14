@@ -24,8 +24,8 @@ const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : nu
 ---
 <AdminLayout title="Panel" current="panel">
   <p class="eyebrow">Panel</p>
-  <h1>Hola, {user.email}</h1>
-  <p class="adm-lead">Estás dentro del panel de administración.</p>
+  <h1>Hola</h1>
+  <p class="adm-lead">Estás dentro del panel de administración como <strong class="adm-email">{user.email}</strong>.</p>
   {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
   {state && <PublishBanner state={state} />}
   <CronSummary summary={cronSummary} />

@@ -52,9 +52,9 @@ const catLabel = (k: string) => g.categories[k as keyof typeof g.categories];
       </figcaption>
     </figure>
     <div class="flex items-center justify-between gap-2 px-4 pb-6 pt-3 sm:px-6">
-      <button type="button" class="btn btn-ghost !px-4" data-lb-prev><Icon name="ph:caret-left" aria-hidden="true" />{g.prev}</button>
+      <button type="button" class="btn btn-ghost !px-3 sm:!px-4" data-lb-prev><Icon name="ph:caret-left" aria-hidden="true" /><span class="sr-only sm:not-sr-only">{g.prev}</span></button>
       <p class="whitespace-nowrap text-sm font-bold text-muted" data-lb-count aria-live="polite"></p>
-      <button type="button" class="btn btn-ghost !px-4" data-lb-next>{g.next}<Icon name="ph:caret-right" aria-hidden="true" /></button>
+      <button type="button" class="btn btn-ghost !px-3 sm:!px-4" data-lb-next><span class="sr-only sm:not-sr-only">{g.next}</span><Icon name="ph:caret-right" aria-hidden="true" /></button>
     </div>
   </dialog>
 </div>

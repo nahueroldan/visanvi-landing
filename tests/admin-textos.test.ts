@@ -31,9 +31,10 @@ const ok = () => vi.fn(async () => new Response('{}', { status: 201 })) as unkno
 describe('textos sueltos: borrador, restablecer, publicar', () => {
   it('guardar deja un BORRADOR (no toca lo publicado), audita y marca dirty en una sola sentencia', async () => {
     expect(await saveText(t.db, A, 'hero.title', '  Plantas pintadas a mano para vos  ')).toEqual({ ok: true, changed: true });
-    expect(await row('hero.title')).toMatchObject({ published: null, draft: 'Plantas pintadas a mano para vos', has_draft: true });
+    // Se guarda con el espacio de no separar de la frase destacada original
+    expect(await row('hero.title')).toMatchObject({ published: null, draft: 'Plantas pintadas a' + String.fromCharCode(160) + 'mano para vos', has_draft: true });
     expect(await dirty()).toBe(true);
-    expect(await audit()).toEqual([{ actor: A, action: 'text_update', entity: 'site_text', entity_id: 'hero.title', detail: { from: defaultText('hero.title'), to: 'Plantas pintadas a mano para vos' } }]);
+    expect(await audit()).toEqual([{ actor: A, action: 'text_update', entity: 'site_text', entity_id: 'hero.title', detail: { from: defaultText('hero.title'), to: 'Plantas pintadas a' + String.fromCharCode(160) + 'mano para vos' } }]);
     expect((await fetchPublishedTexts({ env: {}, db: t.db }))).toEqual([]);
   });
 

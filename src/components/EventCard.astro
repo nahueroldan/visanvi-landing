@@ -19,7 +19,7 @@ const info = [
 ---
 <article class:list={['paper relative overflow-hidden p-6 sm:p-8', featured && 'border-2 border-leaf']} data-event={e.id} data-date={e.date}>
   <div class="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
-    <div>
+    <div class="min-w-0">
       <p class="flex flex-wrap items-center gap-2">
         {label && <span class="hand -rotate-2 text-2xl">{label}</span>}
         <span class="chip">{c.events.typeLabels[e.type]}</span>
@@ -30,12 +30,12 @@ const info = [
       {e.subtitle && <p class="hand mt-1 text-2xl sm:text-3xl text-leaf-deep">{e.subtitle}</p>}
       {e.description && <p class="mt-4 text-muted">{e.description}</p>}
     </div>
-    <div class="flex flex-col justify-between gap-6">
+    <div class="flex min-w-0 flex-col justify-between gap-6">
       <ul class="grid gap-4">
         {info.map((i) => (
           <li class="flex items-center gap-4">
             <span class="icon-circle" aria-hidden="true"><Icon name={i.icon} /></span>
-            <span class="leading-tight"><span class="block text-sm font-bold text-muted">{i.label}</span><span class="block text-lg font-extrabold text-forest">{i.value}</span></span>
+            <span class="min-w-0 leading-tight [overflow-wrap:anywhere]"><span class="block text-sm font-bold text-muted">{i.label}</span><span class="block text-lg font-extrabold text-forest">{i.value}</span></span>
           </li>
         ))}
       </ul>
