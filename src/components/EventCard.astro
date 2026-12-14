@@ -9,7 +9,7 @@ interface Props { event: EventData; site: SiteData; phone: string; level?: 'h2' 
 const { event: e, site: c, phone, level = 'h3', featured = false, label } = Astro.props;
 const Heading = level;
 const dateLong = capitalize(formatEventDate(e.date));
-const message = e.whatsappMessage ?? fillTemplate(c.events.reserveMessage, { title: e.title, date: formatEventDate(e.date) });
+const message = e.whatsappMessage ?? fillTemplate(c.whatsapp.messages.event, { title: e.title, date: formatEventDate(e.date) });
 const cta = e.cta ?? c.events.cta[e.type];
 const info = [
   { icon: 'ph:calendar-dots', label: c.events.labels.date, value: dateLong },

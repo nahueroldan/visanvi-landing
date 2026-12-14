@@ -41,12 +41,16 @@ Array de objetos con `id` único (un id repetido falla la validación):
 | `place` | sí | Lugar tal como se muestra. |
 | `description` | no | Una o dos frases. |
 | `cta` | no | Texto del botón. Si falta: "Reservá tu cupo" (taller) o "Consultanos por WhatsApp" (feria), definidos en `site.events.cta`. |
-| `whatsappMessage` | no | Mensaje precargado. Si falta se arma con `site.events.reserveMessage` (`{title}` y `{date}`). |
+| `whatsappMessage` | no | Mensaje precargado. Si falta se arma con `site.whatsapp.messages.event` (`{title}` y `{date}`). |
 | `mock` | no | `true` marca un dato de ejemplo: se muestra con la etiqueta "Ejemplo". Por defecto `false`. |
 
-**Eventos pasados.** No se muestran. Al construir el sitio se descartan los eventos con `date` anterior a hoy (hora de Argentina; el día del evento todavía se ve) y se ordenan por fecha y hora. Además, cada tarjeta lleva `data-date` y un script mínimo en el navegador oculta los que vencieron después del build y recalcula el destacado del inicio, así que no hace falta reconstruir el sitio cada día. Sin JavaScript se ve lo que estaba vigente al construir. Sin eventos vigentes se muestra el mensaje `site.events.empty`.
+**Eventos pasados.** No se muestran. Al construir el sitio se descartan los eventos con `date` anterior a hoy (hora de Argentina; el día del evento todavía se ve) y se ordenan por fecha y hora. Además, cada tarjeta lleva `data-date` y un script mínimo en el navegador oculta los que vencieron después del build y recalcula el destacado del inicio, así que no hace falta reconstruir el sitio cada día. Sin JavaScript se ve lo que estaba vigente al construir. Sin eventos vigentes, "Talleres y ferias" muestra el mensaje `site.events.empty` con el botón "Avisame del próximo taller", y el inicio muestra ese mismo botón en lugar de la tarjeta del próximo taller. El script del navegador también activa estos avisos si oculta el último evento vigente.
 
 **Destacado del inicio.** Es el primer evento vigente que no sea `mock`. La etiqueta depende del `type` ("Próximo taller" o "Próxima feria", en `site.hero.nextLabel`).
+
+## Textos de arranque de WhatsApp
+
+Cada botón de WhatsApp tiene su propio texto de arranque, distinto de los demás, para poder medir de dónde llega cada consulta (ver `docs/medicion.md`). Están todos juntos en `whatsapp.messages` de `es.json`: `header`, `hero`, `macetas`, `kokedamas`, `arreglos`, `souvenirs`, `order`, `contact`, `event` (lleva `{title}` y `{date}`), `waitlistHero` y `waitlistEvents`. El esquema exige que sean distintos entre sí y de 140 caracteres como máximo; si no, el build falla. Si cambiás un texto, actualizá la tabla de `docs/medicion.md`.
 
 Los links de WhatsApp se arman con `src/lib/whatsapp.ts` (`waLink(telefono, mensaje)`), con el número del contacto principal (`site.contact.whatsapp[0]`) y el mensaje codificado.
 
@@ -80,9 +84,22 @@ Los links de WhatsApp se arman con `src/lib/whatsapp.ts` (`waLink(telefono, mens
 
 El lightbox usa `<dialog>` nativo: se cierra con Escape, con la X o tocando afuera, navega con las flechas y los botones, y devuelve el foco a la miniatura. Un ítem `video` con `mock: true` muestra el póster con la nota "Acá va a ir el video real"; con `mock: false` reproduce `src` con controles.
 
+## Qué se ve en producción y qué no
+
+En producción (`VERCEL_ENV=production`) o con `HIDE_MOCKS=1` el sitio público no muestra material de ejemplo (lógica en `src/lib/visibility.ts`). En desarrollo, preview y CI se sigue viendo para poder trabajar el diseño.
+
+| Qué | Se oculta si | Si queda vacío |
+|---|---|---|
+| Eventos | `mock: true` | Estado vacío con botón "Avisame del próximo taller" |
+| Galería | `mock: true` | Mensaje "Muy pronto vas a ver acá nuestras fotos" con enlace a Instagram, sin filtros |
+| Testimonios (`clients.items`) | `mock: true` | Se oculta la sección y su enlace del menú |
+| Preguntas (`faq.items`) | La respuesta empieza con `[Editar]` | Se oculta la sección y su enlace del menú |
+
+Nada se borra de los datos: cuando cargues contenido real (sin `mock` y sin `[Editar]`), aparece solo en el próximo build. Con `HIDE_MOCKS=1` se puede probar localmente cómo queda.
+
 ## Cosas de ejemplo que hay que reemplazar
 
-**Guardia de producción.** Con `SITE_STRICT=1` (el build de producción), `npm run smoke` falla si el sitio todavía contiene `[Editar]` o algo marcado como ejemplo (`mock`): galería, feria, testimonios. Así no se publica con material de muestra. Sin `SITE_STRICT` (desarrollo y CI) esos ejemplos están permitidos.
+**Guardia de producción.** Con `SITE_STRICT=1` (el build de producción), `npm run smoke` falla si el sitio todavía contiene `[Editar]` o algo marcado como ejemplo (`mock`): galería, feria, testimonios. Así no se publica con material de muestra. Sin `SITE_STRICT` (desarrollo y CI) esos ejemplos están permitidos. La guardia mira el HTML construido: un build que no oculta ejemplos (no producción) con `SITE_STRICT=1` sigue fallando; con `HIDE_MOCKS=1` pasa porque los ejemplos no salen.
 
 Hoy no hay material real. Todo lo siguiente está marcado `mock: true` y se ve con la etiqueta "Ejemplo" en el sitio. Para pasarlo a producción:
 

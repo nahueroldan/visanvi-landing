@@ -7,29 +7,36 @@ import EventCard from '../../components/EventCard.astro';
 import Gallery from '../../components/Gallery.astro';
 import ExtLink from '../../components/ExtLink.astro';
 import { upcomingEvents } from '../../lib/events';
-import { waLink } from '../../lib/whatsapp';
+import { fillTemplate, waLink } from '../../lib/whatsapp';
+import { hideMocks, visibleFaq, visibleItems } from '../../lib/visibility';
 
 const entry = await getEntry('site', 'es');
 if (!entry) throw new Error('Falta src/content/site/es.json');
 const c = entry.data;
 const phone = c.contact.whatsapp[0].phone;
 // Eventos pasados no se muestran: se filtran por fecha al construir el sitio
-const events = upcomingEvents((await getCollection('events')).map((e) => e.data));
-const gallery = (await getCollection('gallery')).map((g) => g.data).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+// En producción (o con HIDE_MOCKS=1) no se muestra material de ejemplo (src/lib/visibility.ts)
+const hide = hideMocks({ ...import.meta.env, ...process.env } as Record<string, string | undefined>);
+const msg = c.whatsapp.messages;
+const events = visibleItems(upcomingEvents((await getCollection('events')).map((e) => e.data)), hide);
+const gallery = visibleItems((await getCollection('gallery')).map((g) => g.data), hide).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+const testimonials = visibleItems(c.clients.items, hide);
+const faq = visibleFaq(c.faq.items, hide);
 // Destacado del hero: solo eventos reales (los de ejemplo no). Se renderizan todos y se muestra el primero vigente.
 const heroEvents = events.filter((e) => !e.mock);
 // Solo la primera aparición del fragmento lleva la pincelada, sin perder texto
 const hi = c.hero.title.indexOf(c.hero.highlight);
 const titleBefore = c.hero.title.slice(0, hi);
 const titleAfter = c.hero.title.slice(hi + c.hero.highlight.length);
+// Las secciones sin contenido real se ocultan junto con su enlace del menú
 const menuLinks = [
   { id: 'hacemos', label: c.nav.what },
   { id: 'talleres', label: c.nav.events },
   { id: 'galeria', label: c.nav.gallery },
-  { id: 'clientes', label: c.nav.clients },
+  { id: 'clientes', label: c.nav.clients, show: testimonials.length > 0 },
   { id: 'encargar', label: c.nav.order },
-  { id: 'faq', label: c.nav.faq },
-];
+  { id: 'faq', label: c.nav.faq, show: faq.length > 0 },
+].filter((l) => l.show !== false);
 ---
 <Layout title={c.meta.title} description={c.meta.description} schema>
   <header class="site-header fixed inset-x-3 top-3 z-40 mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full px-3 py-2 sm:inset-x-4 sm:top-4 sm:px-4">
@@ -41,7 +48,7 @@ const menuLinks = [
       {menuLinks.filter((l) => l.id !== 'clientes').map((l) => <a class="nav-link" href={`#${l.id}`}>{l.label}</a>)}
     </nav>
     <div class="flex shrink-0 items-center gap-2">
-      <ExtLink href={waLink(phone, c.contact.message)} class="btn btn-primary !px-3 sm:!px-5" label={`${c.nav.contact}: ${c.hero.cta}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="hidden sm:inline">{c.nav.contact}</span></ExtLink>
+      <ExtLink href={waLink(phone, msg.header)} class="btn btn-primary !px-3 sm:!px-5" label={`${c.nav.contact}: ${c.hero.cta}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="hidden sm:inline">{c.nav.contact}</span></ExtLink>
       <details class="menu xl:hidden" data-menu>
         <summary class="icon-btn cursor-pointer" aria-label={c.a11y.menu}>
           <Icon aria-hidden="true" name="ph:list" class="menu-open" /><Icon aria-hidden="true" name="ph:x" class="menu-close" />
@@ -65,7 +72,7 @@ const menuLinks = [
           <h1 id="hero-title" class="hero-in mt-4 text-[2.6rem] leading-[1.12] sm:text-6xl" style="--i:1">{titleBefore}<span class="brush">{c.hero.highlight}</span>{titleAfter}</h1>
           <p class="hero-in mx-auto mt-6 max-w-xl text-lg text-muted lg:mx-0" style="--i:2">{c.hero.subtitle}</p>
           <div class="hero-in mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row lg:justify-start" style="--i:3">
-            <ExtLink href={waLink(phone, c.hero.ctaMessage)} class="btn btn-primary"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.hero.cta}</ExtLink>
+            <ExtLink href={waLink(phone, msg.hero)} class="btn btn-primary"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.hero.cta}</ExtLink>
             <a href="#talleres" class="btn btn-ghost">{c.hero.secondaryCta}</a>
           </div>
           <p class="hand hero-in mt-5 flex items-center justify-center gap-2 text-2xl lg:justify-start" style="--i:4"><Icon name="ph:map-pin" aria-hidden="true" class="text-rosa-deep" />{c.hero.note}</p>
@@ -78,15 +85,19 @@ const menuLinks = [
         </div>
       </div>
 
-      {heroEvents.length > 0 && (
-        <div class="relative mt-8 sm:mt-14" data-hero-next>
-          {heroEvents.map((e, i) => (
-            <div data-hero-card data-date={e.date} hidden={i > 0}>
-              <EventCard event={e} site={c} phone={phone} level="h2" featured label={c.hero.nextLabel[e.type]} />
-            </div>
-          ))}
+      <div class="relative mt-8 sm:mt-14" data-hero-next hidden={heroEvents.length === 0}>
+        {heroEvents.map((e, i) => (
+          <div data-hero-card data-date={e.date} hidden={i > 0}>
+            <EventCard event={e} site={c} phone={phone} level="h2" featured label={c.hero.nextLabel[e.type]} />
+          </div>
+        ))}
+      </div>
+      <div class="relative mt-8 sm:mt-14" data-hero-waitlist hidden={heroEvents.length > 0}>
+        <div class="paper mx-auto flex max-w-2xl flex-col items-center gap-4 p-6 text-center sm:flex-row sm:text-left">
+          <p class="flex-1 text-lg text-muted">{c.hero.waitlistText}</p>
+          <ExtLink href={waLink(phone, msg.waitlistHero)} class="btn btn-ghost w-full sm:w-auto"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.hero.waitlistCta}</ExtLink>
         </div>
-      )}
+      </div>
       </div>
     </section>
 
@@ -103,6 +114,7 @@ const menuLinks = [
             <h3 class="mt-5 text-xl">{it.title}</h3>
             <p class="mt-2 text-muted">{it.text}</p>
             {it.note && <p class="hand mt-3 -rotate-2 text-xl text-rosa-deep">{it.note}</p>}
+            <p class="mt-auto w-full pt-5"><ExtLink href={waLink(phone, msg[it.line])} class="btn btn-ghost w-full" label={`${fillTemplate(c.what.consult, { line: it.lineName })} por WhatsApp`}><Icon name="ph:whatsapp-logo" aria-hidden="true" />{fillTemplate(c.what.consult, { line: it.lineName })}</ExtLink></p>
           </li>
         ))}
       </ul>
@@ -118,7 +130,10 @@ const menuLinks = [
         <div class="mt-12 grid gap-6" data-events-list>
           {events.map((e) => <div class="reveal" data-event-item data-date={e.date}><EventCard event={e} site={c} phone={phone} /></div>)}
         </div>
-        <p class="paper mx-auto mt-12 max-w-xl p-6 text-center text-lg" data-events-empty hidden={events.length > 0}>{c.events.empty}</p>
+        <div class="paper mx-auto mt-12 max-w-xl p-6 text-center" data-events-empty hidden={events.length > 0}>
+          <p class="text-lg">{c.events.empty}</p>
+          <p class="mt-5"><ExtLink href={waLink(phone, msg.waitlistEvents)} class="btn btn-primary w-full sm:w-auto"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.events.waitlistCta}</ExtLink></p>
+        </div>
         {events.some((e) => e.mock) && <p class="mt-6 text-center text-sm font-bold text-muted">{c.events.mockNote}</p>}
       </div>
     </section>
@@ -127,12 +142,20 @@ const menuLinks = [
       <div class="reveal text-center">
         <p class="eyebrow">{c.gallery.eyebrow}</p>
         <h2 id="galeria-title" class="section-title mt-3"><span class="brush">{c.gallery.heading}</span></h2>
-        <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.gallery.intro}</p>
+        {gallery.length > 0 && <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.gallery.intro}</p>}
         {gallery.some((g) => g.mock) && <p class="hand mx-auto mt-4 max-w-xl -rotate-1 rounded-2xl bg-sage-soft px-4 py-2 text-xl">{c.gallery.mockNote}</p>}
       </div>
-      <div class="mt-10"><Gallery items={gallery} site={c} /></div>
+      {gallery.length > 0 ? (
+        <div class="mt-10"><Gallery items={gallery} site={c} /></div>
+      ) : (
+        <div class="paper mx-auto mt-10 max-w-xl p-8 text-center">
+          <p class="hand text-2xl">{c.gallery.empty}</p>
+          <p class="mt-5"><ExtLink href={c.contact.instagram.url} class="btn btn-ghost w-full sm:w-auto" label={`${c.gallery.emptyCta}: ${c.contact.instagram.handle}`}><Icon name="ph:instagram-logo" aria-hidden="true" />{c.contact.instagram.handle}</ExtLink></p>
+        </div>
+      )}
     </section>
 
+    {testimonials.length > 0 && (
     <section id="clientes" class="relative overflow-hidden bg-sage-soft/70 py-16 sm:py-24" aria-labelledby="clientes-title">
       <Leaf variant="b" class="-left-4 bottom-4 w-28 rotate-180 opacity-40" />
       <div class="relative mx-auto max-w-6xl px-4">
@@ -142,7 +165,7 @@ const menuLinks = [
           <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{c.clients.intro}</p>
         </div>
         <ul class="stagger mt-12 grid gap-5 md:grid-cols-3">
-          {c.clients.items.map((t, i) => (
+          {testimonials.map((t, i) => (
             <li class="paper flex flex-col p-6" style={`--i:${i}`}>
               <Icon name="ph:quotes" aria-hidden="true" class="text-4xl text-rosa-deep" />
               <blockquote class="mt-2 flex-1 text-lg">“{t.quote}”</blockquote>
@@ -150,9 +173,10 @@ const menuLinks = [
             </li>
           ))}
         </ul>
-        {c.clients.items.some((t) => t.mock) && <p class="mt-6 text-center text-sm font-bold text-muted">{c.clients.mockNote}</p>}
+        {testimonials.some((t) => t.mock) && <p class="mt-6 text-center text-sm font-bold text-muted">{c.clients.mockNote}</p>}
       </div>
     </section>
+    )}
 
     <section id="encargar" class="mx-auto max-w-6xl px-4 py-16 sm:py-24" aria-labelledby="encargar-title">
       <div class="reveal text-center">
@@ -170,16 +194,17 @@ const menuLinks = [
           </li>
         ))}
       </ol>
-      <p class="reveal mt-12 text-center"><ExtLink href={waLink(phone, c.order.ctaMessage)} class="btn btn-rosa"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.order.cta}</ExtLink></p>
+      <p class="reveal mt-12 text-center"><ExtLink href={waLink(phone, msg.order)} class="btn btn-rosa"><Icon name="ph:whatsapp-logo" aria-hidden="true" />{c.order.cta}</ExtLink></p>
     </section>
 
+    {faq.length > 0 && (
     <section id="faq" class="mx-auto max-w-3xl px-4 py-16 sm:py-24" aria-labelledby="faq-title">
       <div class="reveal text-center">
         <p class="eyebrow">{c.faq.eyebrow}</p>
         <h2 id="faq-title" class="section-title mt-3"><span class="brush">{c.faq.heading}</span></h2>
       </div>
       <div class="mt-10 grid gap-3">
-        {c.faq.items.map((f) => (
+        {faq.map((f) => (
           <details class="group paper reveal px-5 py-1">
             <summary class="flex min-h-14 cursor-pointer items-center justify-between gap-4 font-extrabold text-forest">
               {f.q}<span class="icon-circle !size-9 !text-lg transition-transform duration-300 group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true"><Icon name="ph:plus" /></span>
@@ -189,6 +214,7 @@ const menuLinks = [
         ))}
       </div>
     </section>
+    )}
 
     <section id="contacto" class="relative overflow-hidden px-4 pb-20 pt-8 sm:pb-28" aria-labelledby="contacto-title">
       <Leaf class="-right-8 bottom-0 w-36 -scale-x-100" />
@@ -199,7 +225,7 @@ const menuLinks = [
         <ul class="mt-8 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))]">
           {c.contact.whatsapp.map((w) => (
             <li>
-              <ExtLink href={waLink(w.phone, c.contact.message)} class="btn btn-primary w-full" label={`${w.label}: ${w.display}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="whitespace-nowrap tabular-nums">{w.display}</span></ExtLink>
+              <ExtLink href={waLink(w.phone, msg.contact)} class="btn btn-primary w-full" label={`${w.label}: ${w.display}`}><Icon name="ph:whatsapp-logo" aria-hidden="true" /><span class="whitespace-nowrap tabular-nums">{w.display}</span></ExtLink>
               <p class="hand mt-1 text-xl" aria-hidden="true">{w.label}</p>
             </li>
           ))}
@@ -228,10 +254,12 @@ const menuLinks = [
   const expired = (el: HTMLElement) => (el.dataset.date ?? '9999-12-31') < today;
   const items = [...document.querySelectorAll<HTMLElement>('[data-event-item]')];
   items.forEach((el) => { if (expired(el)) el.hidden = true; });
+  // Sin eventos vigentes (al construir o porque el script ocultó el último) aparece el estado vacío con el botón de aviso
   document.querySelector<HTMLElement>('[data-events-empty]')!.hidden = items.some((el) => !el.hidden);
   const cards = [...document.querySelectorAll<HTMLElement>('[data-hero-card]')];
   const first = cards.find((el) => !expired(el));
   cards.forEach((el) => { el.hidden = el !== first; });
-  const wrap = document.querySelector<HTMLElement>('[data-hero-next]');
-  if (wrap) wrap.hidden = !first;
+  // Sin destacado vigente, el hero muestra el aviso con el botón en lugar de la tarjeta
+  document.querySelector<HTMLElement>('[data-hero-next]')!.hidden = !first;
+  document.querySelector<HTMLElement>('[data-hero-waitlist]')!.hidden = !!first;
 </script>
