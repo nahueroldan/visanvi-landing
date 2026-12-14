@@ -2,13 +2,12 @@
 import { randomBytes } from 'node:crypto';
 import AdminNote from '../../../components/AdminNote.astro';
 import PublishBanner from '../../../components/PublishBanner.astro';
-import TextFieldCard from '../../../components/TextFieldCard.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { TEXT_MESSAGES } from '../../../lib/admin-http';
 import { getDb } from '../../../lib/db';
 import type { TextRow } from '../../../lib/editable-texts';
 import { alignHighlight } from '../../../lib/texts-repo';
-import { effectiveList, effectiveText, fieldsOf, LISTS, parseSection, SECTIONS, statusOf } from '../../../lib/editable-texts';
+import { effectiveList, effectiveText, fieldSlug, LISTS, parseSection, screensOf, SECTIONS, statusOf } from '../../../lib/editable-texts';
 import { isPendingText } from '../../../lib/visibility';
 import { takeFlash } from '../../../lib/flash';
 import { errorPage } from '../../../lib/http';
@@ -34,7 +33,10 @@ const errors: Record<string, string> = flash?.errors ?? {};
 const sent: Record<string, string> = (flash?.values as Record<string, string> | undefined) ?? {};
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
-const fields = fieldsOf(section.id);
+const screens = screensOf(section.id);
+// El título de la portada y su palabra en verde se cambian juntos: cuenta como cambiado si cualquiera de los dos lo está.
+const changedKeys = (k: string) => (k === 'hero.title' ? ['hero.title', 'hero.highlight'] : [k]);
+const summary = (v: string) => ([...v].length > 90 ? `${[...v].slice(0, 90).join('').trimEnd()}…` : v);
 const listSpec = section.id === 'clientes' ? LISTS.clients : section.id === 'preguntas' ? LISTS.faq : null;
 const listRow = listSpec ? rows.get(listSpec.key) : undefined;
 const items = listSpec ? effectiveList(listSpec.id, listRow, 'draft') : [];
@@ -48,15 +50,27 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
 <AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos">
   <h1>Cambiar textos: {section.title}</h1>
   <p class="adm-lead">{section.intro}</p>
-  <div class="adm-actions"><a href="/admin/vista-previa" class="btn btn-ghost">Ver cómo queda</a></div>
+  <div class="adm-actions"><a href={`/admin/vista-previa#${section.anchor}`} class="btn btn-ghost">Ver cómo queda</a></div>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {message && <AdminNote message={message} again={again} />}
   {state && <PublishBanner state={state} headingId="publicar-textos" />}
-  {pairBroken && <p class="adm-note adm-note--warn" role="alert">El título principal y la frase destacada no coinciden: la frase tiene que estar escrita igual dentro del título. Mientras no lo arregles, esos dos textos no se publican.</p>}
+  {pairBroken && <p class="adm-note adm-note--warn" role="alert">El título principal y la palabra en verde no coinciden: la palabra tiene que estar escrita igual dentro del título. Mientras no lo arregles, esos dos textos no se publican.</p>}
 
-  {fields.map((field) => (
-    <TextFieldCard field={field} row={rows.get(field.key)} value={sent[field.key] ?? effectiveText(field.key, rows.get(field.key), 'draft')} error={errors[field.key]} />
-  ))}
+  <h2 class="adm-first">Elegí qué texto querés cambiar</h2>
+  <ol class="adm-list adm-texts">
+    {screens.map((field, n) => {
+      const changed = changedKeys(field.key).some((k) => statusOf(rows.get(k)) === 'cambiado');
+      return (
+        <li class="paper adm-card">
+          <p class="adm-meta">Texto {n + 1} de {screens.length}</p>
+          <h3>{field.label}</h3>
+          <p class="adm-quote">{summary(effectiveText(field.key, rows.get(field.key), 'draft'))}</p>
+          <div class="adm-chips"><span class:list={['chip', changed && 'chip-mock']}>{changed ? 'Cambiado, todavía no se ve' : 'Como estaba'}</span></div>
+          <div class="adm-actions"><a href={`/admin/textos/${section.id}/${fieldSlug(field)}`} class="btn btn-primary" aria-label={`Cambiar: ${field.label}`}>Cambiar este texto</a></div>
+        </li>
+      );
+    })}
+  </ol>
 
   {listSpec && (
     <section aria-labelledby="lista">

@@ -9,7 +9,8 @@ document.querySelectorAll('form[data-once]').forEach(function (form) {
 
 // Contador de letras en vivo (sin JS el formulario muestra el texto al cargar y el navegador respeta maxlength).
 document.querySelectorAll('[data-count]').forEach(function (field) {
-  var out = field.closest('form').querySelector('[data-counter]');
+  var id = field.getAttribute('data-count');
+  var out = id ? document.getElementById(id) : field.closest('form').querySelector('[data-counter]');
   if (!out) return;
   var max = field.getAttribute('maxlength');
   function letras(n) { return n + (n === 1 ? ' letra' : ' letras'); }

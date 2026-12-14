@@ -1,40 +1,46 @@
 ---
+// Formulario de UN texto (una pantalla por texto). El título de la portada lleva además la palabra en verde (opcional),
+// que se guarda junto con él. Sin JS: el contador se calcula acá; con JS (public/admin.js) se actualiza al escribir.
 import { lettersLeft } from '../lib/admin-help';
-import { defaultText, statusOf, type TextField, type TextRow } from '../lib/editable-texts';
-interface Props { field: TextField; row?: TextRow; value: string; error?: string }
-const { field, row, value, error } = Astro.props;
-const status = statusOf(row);
-const original = defaultText(field.key);
-const slug = field.key.replaceAll('.', '-');
-const STATUS = { original: 'Texto de siempre', personalizado: 'Ya se ve en la página (distinto al de siempre)', cambiado: 'Todavía no se ve en la página' } as const;
-const describedBy = [`h-${slug}`, error ? `e-${slug}` : ''].filter(Boolean).join(' ');
-const len = [...value].length;
-const canReset = status === 'cambiado' || status === 'personalizado' || value !== original;
+import { defaultText, fieldSlug, statusOf, textHelp, type TextField, type TextRow } from '../lib/editable-texts';
+interface Part { field: TextField; value: string; error?: string }
+interface Props { main: Part; highlight?: Part; row?: TextRow; highlightRow?: TextRow; /** Hay un texto después de este en la sección. */ hasNext: boolean }
+const { main, highlight, row, highlightRow, hasNext } = Astro.props;
+const status = highlight && statusOf(highlightRow) === 'cambiado' ? 'cambiado' : statusOf(row);
+const canReset = status === 'cambiado' || status === 'personalizado' || main.value !== defaultText(main.field.key) || (!!highlight && highlight.value !== defaultText(highlight.field.key));
+
+const parts = [{ ...main, label: main.field.label, optional: false }, ...(highlight ? [{ ...highlight, label: 'Cambiar la palabra en verde (opcional)', optional: true }] : [])].map((p) => {
+  const slug = fieldSlug(p.field);
+  const help = textHelp(p.field);
+  return { ...p, slug, help: p.optional ? 'Es la palabra o frase del título que se ve en verde. Tiene que estar escrita igual dentro del título.' : help.help, example: help.example, len: [...p.value].length, describedBy: [`h-${slug}`, `x-${slug}`, p.error ? `e-${slug}` : ''].filter(Boolean).join(' ') };
+});
 ---
-<form method="post" action="/api/admin/textos" class="paper adm-card adm-form adm-field" id={`t-${slug}`}>
-  <input type="hidden" name="key" value={field.key} />
-  <label for={`f-${slug}`}>{field.label}</label>
-  <div class="adm-chips"><span class:list={['chip', status === 'cambiado' && 'chip-mock']}>{STATUS[status]}</span></div>
-  {field.kind === 'line'
-    ? <input type="text" id={`f-${slug}`} name="value" value={value} required maxlength={field.max} autocomplete="off" aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy} data-count />
-    : <textarea id={`f-${slug}`} name="value" required maxlength={field.max} rows="4" aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy} data-count>{value}</textarea>}
-  <p class="adm-hint" id={`h-${slug}`}><span data-counter>{lettersLeft(len, field.max)}</span> Escribí solo texto, sin formato.{field.help ? ` ${field.help}` : ''}</p>
-  {error && <p class="adm-error" id={`e-${slug}`} role="alert">{error}</p>}
-  {value !== original && <details class="adm-hint"><summary class="adm-link">Ver el texto de siempre</summary><p>{original}</p></details>}
+<form method="post" action="/api/admin/textos" class="paper adm-card adm-form" id="editar">
+  <input type="hidden" name="key" value={main.field.key} />
+  {parts.map((p) => (
+    <div class="adm-field">
+      <label for={`f-${p.slug}`}>{p.optional ? p.label : 'Escribí el texto nuevo'}</label>
+      {p.field.kind === 'line'
+        ? <input type="text" id={`f-${p.slug}`} name={p.optional ? 'highlight' : 'value'} value={p.value} required maxlength={p.field.max} autocomplete="off" aria-invalid={p.error ? 'true' : undefined} aria-describedby={p.describedBy} data-count={`c-${p.slug}`} />
+        : <textarea id={`f-${p.slug}`} name="value" required maxlength={p.field.max} rows="5" aria-invalid={p.error ? 'true' : undefined} aria-describedby={p.describedBy} data-count={`c-${p.slug}`}>{p.value}</textarea>}
+      <p class="adm-hint" id={`h-${p.slug}`}><span id={`c-${p.slug}`}>{lettersLeft(p.len, p.field.max)}</span> {p.help} Escribí solo texto, sin formato.</p>
+      <p class="adm-hint" id={`x-${p.slug}`}>Por ejemplo: <q>{p.example}</q></p>
+      {p.error && <p class="adm-error" id={`e-${p.slug}`} role="alert">{p.error}</p>}
+    </div>
+  ))}
   <div class="adm-actions">
-    <button type="submit" name="accion" value="guardar" class="btn btn-primary">Guardar</button>
+    <button type="submit" name="accion" value="guardar" class="btn btn-primary">Guardar este texto</button>
+    <button type="submit" name="accion" value="siguiente" class="btn btn-ghost">{hasNext ? 'Guardar y pasar al siguiente' : 'Guardar y volver a la lista'}</button>
   </div>
   {canReset && (
     <div class="adm-danger">
       <p class="adm-danger-title">Si te arrepentiste</p>
       <div class="adm-actions">
-        {canReset && (
-          <details class="adm-confirm">
-            <summary>Dejar el texto de siempre</summary>
-            <p>Si seguís, tu texto se cambia por el de siempre.</p>
-            <div class="adm-actions"><button type="submit" name="accion" value="original" class="btn btn-rosa" formnovalidate>Sí, dejar el texto de siempre</button></div>
-          </details>
-        )}
+        <details class="adm-confirm">
+          <summary>Dejar el texto de siempre</summary>
+          <p>Si seguís, tu texto se cambia por el de siempre{highlight ? ' (y la palabra en verde también)' : ''}.</p>
+          <div class="adm-actions"><button type="submit" name="accion" value="original" class="btn btn-rosa" formnovalidate>Sí, dejar el texto de siempre</button></div>
+        </details>
         {status === 'cambiado' && (
           <details class="adm-confirm">
             <summary>Descartar lo que cambié</summary>

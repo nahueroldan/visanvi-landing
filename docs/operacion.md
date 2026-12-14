@@ -18,6 +18,7 @@ Se cargan en Vercel (Project → Settings → Environment Variables) y, para tra
 | `DATABASE_URL` | Conexión de lectura y escritura a Neon (la usa el panel y `db:migrate`) | Neon → tu proyecto → Connect → conexión con rol de escritura | Sí |
 | `DATABASE_URL_RO` | Conexión de solo lectura (la usa el build para leer lo publicado) | Neon → rol `visanvi_ro` (ver abajo) | Sí en producción: sin ella el build falla a propósito |
 | `ADMIN_EMAILS` | Correos de las administradoras, separados por coma | Los correos de Google de cada una | Sí: vacía, nadie entra |
+| `ADMIN_NAMES` | Nombre de cada administradora para el saludo del inicio ("Hola, Ana"). Formato `correo:Nombre,correo2:Nombre2` (ejemplo inventado: `ana@example.com:Ana,luz@example.com:Luz`). El correo no distingue mayúsculas; el nombre admite letras, espacios, apóstrofe, punto y guion (hasta 40 letras). Lo que no cumple se ignora sin avisar | Lo definís vos, en Vercel (son datos personales: no van al repositorio) | No: sin nombre el saludo es "Hola" |
 | `ADMIN_HELP_WHATSAPP` | Número de WhatsApp al que escriben las usuarias del panel cuando necesitan ayuda. Solo dígitos, con código de país (por ejemplo `5491100000000`) | El número de quien mantiene el sitio | No: sin ella el panel muestra "Si necesitás ayuda, avisale a quien te armó la página." en lugar del botón |
 | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Credenciales del inicio de sesión con Google | Google Cloud Console → APIs y servicios → Credenciales → ID de cliente OAuth (aplicación web) | Sí |
 | `RATE_LIMIT_SECRET` | Secreto para contar intentos por IP sin guardar la IP | Lo generás: `openssl rand -hex 32` | Sí en producción: sin él el login responde 503 |
@@ -88,7 +89,7 @@ Una foto o video no se puede recuperar después de esto. Las copias que ya tenga
 ## 5 bis. Textos del sitio y vista previa
 
 - **Dónde:** `/admin/textos` (por sección). Lo que se guarda es un borrador; sale al sitio al apretar **Publicar cambios**. Cada campo tiene **Volver al texto original** y **Deshacer el cambio sin publicar**.
-- **Ver cómo queda antes de publicar:** `/admin/vista-previa` (link "Ver cómo queda" en el panel, en cada sección de textos y tras guardar un evento o una foto). Muestra la home con los borradores, marcados "Borrador", y tiene su propio botón "Publicar cambios". Es solo para administradoras: sin sesión redirige al login.
+- **Ver cómo queda antes de publicar:** `/admin/vista-previa` (link "Ver cómo queda" en el panel, en cada sección de textos y tras guardar un evento o una foto). Muestra la home con los borradores, marcados "Borrador", y su barra ofrece "Sí, publicar", que lleva al paso 3 de la pantalla de publicar. Es solo para administradoras: sin sesión redirige al login.
 - **Orden al desplegar esta versión:** aplicar la migración antes (`npm run db:migrate`). Sin la migración 004 el build falla con el mensaje "Falta la migración 004_site_texts". Si el rol de solo lectura se llama `visanvi_ro` la migración le da acceso a la vista nueva; si se creó con otro nombre: `GRANT SELECT ON v_public_texts TO <rol>;`.
 - **Restaurar un texto a mano (Neon → SQL Editor):**
   - Ver qué cambió y quién: `SELECT at, actor, action, entity_id, detail FROM audit_log WHERE entity = 'site_text' ORDER BY id DESC LIMIT 50;` (`detail.from` y `detail.to` traen el texto anterior y el nuevo).
@@ -182,3 +183,9 @@ Antes de dar el sitio por publicado:
 - **Nombres que ven las usuarias:** Inicio, Cambiar un texto, Fotos y videos, Talleres y ferias, Ver cómo queda, Publicar en la página, "Sacar de la página" (se recupera durante 30 días). En el código y en esta guía siguen los nombres internos (borrador, papelera, estado).
 - **Qué no sale en pantalla:** un test (`tests/admin-ux.test.ts`) falla si el panel muestra palabras técnicas (borrador, estado, papelera, caracteres, token, Vercel, deploy, base de datos, mp4, webm, px, slug, rev). Los mensajes de configuración faltante dicen "Avisale a quien te armó la página".
 - **Pantalla "Más opciones" (`/admin/ajustes`):** limpieza automática y cierre de sesiones. Está al final del Inicio, junto a "Cerrar sesión".
+
+## 10. Publicar en 3 pasos, un texto por pantalla y saludo (tanda 2A)
+
+- **Publicar** es `/admin/publicar` (paso 1: qué cambió; paso 2: mirar cómo queda; paso 3: "Sí, publicar ahora"). El resultado se muestra en `/admin/publicar/listo` con lenguaje simple: listo, "Ya publicaste hace un momento" (cooldown de 2 minutos), "Todavía no se puede publicar" (falta `DEPLOY_HOOK_URL`) o "No pudimos publicar ahora" (el hook falló; en `audit_log` queda `publish_failed` con el motivo). Un doble toque no publica dos veces (token de un solo uso; el cron borra los viejos).
+- **Textos:** cada uno se edita en `/admin/textos/<seccion>/<campo>`. El título de la portada y su palabra en verde se guardan juntos. Lo que reemplaza un texto queda en `audit_log` (`from` y `to`), como siempre.
+- **Saludo por nombre:** variable `ADMIN_NAMES` en Vercel, formato `correo:Nombre,correo2:Nombre2`. Requiere un redeploy para tomar cambios. Si un nombre no aparece, revisá que el correo sea el mismo que en `ADMIN_EMAILS` y que el nombre use solo letras, espacios, apóstrofe, punto o guion (hasta 40 letras).

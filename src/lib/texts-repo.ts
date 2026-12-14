@@ -69,6 +69,42 @@ export async function saveText(db: Db, actor: string, key: string, raw: unknown)
   return { ok: true, changed: true };
 }
 
+export type PairResult = { ok: true; changed: boolean } | { ok: false; errors: { title?: string; highlight?: string } };
+
+/**
+ * Guarda el título de la portada y la palabra en verde JUNTOS (una sola pantalla): cada uno se valida, la palabra tiene que estar
+ * dentro del título y las dos escrituras van en UNA sentencia que solo vale si ninguna de las dos filas cambió desde que se leyó.
+ */
+export async function savePair(db: Db, actor: string, rawTitle: unknown, rawHighlight: unknown): Promise<PairResult> {
+  const tf = getField('hero.title')!;
+  const hf = getField('hero.highlight')!;
+  const t = validateField(tf, rawTitle);
+  const h = validateField(hf, rawHighlight);
+  if (!t.ok || !h.ok) return { ok: false, errors: { ...(t.ok ? {} : { title: t.error }), ...(h.ok ? {} : { highlight: h.error }) } };
+  const aligned = alignHighlight(t.value, h.value);
+  if (!aligned) return { ok: false, errors: { highlight: `La palabra en verde tiene que estar escrita igual dentro del título ("${t.value}"). Corregí el título o la palabra.` } };
+  const rows = await loadTexts(db);
+  const now = { title: effectiveText('hero.title', rows.get('hero.title'), 'draft'), highlight: effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft') };
+  const writes = [
+    ...(aligned.title !== now.title ? [{ key: 'hero.title', value: aligned.title }] : []),
+    ...(aligned.highlight !== now.highlight ? [{ key: 'hero.highlight', value: aligned.highlight }] : []),
+  ];
+  if (writes.length === 0) return { ok: true, changed: false };
+  const hit = await db.query(
+    `WITH hit AS (
+       INSERT INTO site_texts (key, draft, has_draft, updated_by)
+       SELECT k, to_jsonb(v), true, $3 FROM unnest($1::text[], $2::text[]) AS w(k, v)
+       WHERE COALESCE((SELECT rev FROM site_texts WHERE key = 'hero.title'), 0) = $5::int
+         AND COALESCE((SELECT rev FROM site_texts WHERE key = 'hero.highlight'), 0) = $6::int
+       ON CONFLICT (key) DO UPDATE SET draft = EXCLUDED.draft, has_draft = true, rev = site_texts.rev + 1, updated_at = now(), updated_by = EXCLUDED.updated_by
+       RETURNING key
+     ), ${trail('$3', `'text_update'`, '$4')}`,
+    [writes.map((w) => w.key), writes.map((w) => w.value), actor, JSON.stringify({ from: now, to: { title: aligned.title, highlight: aligned.highlight } }), rows.get('hero.title')?.rev ?? 0, rows.get('hero.highlight')?.rev ?? 0],
+  );
+  if (hit.length === 0) return { ok: false, errors: { title: 'Otra persona cambió el título mientras editabas. Recargá la página y probá de nuevo.' } };
+  return { ok: true, changed: true };
+}
+
 /** El título y la frase destacada se restablecen y se deshacen juntos: cada uno solo tiene sentido con el otro. */
 const PAIR_KEYS = ['hero.title', 'hero.highlight'];
 const keysOf = (key: string) => (PAIR_KEYS.includes(key) ? PAIR_KEYS : [key]);

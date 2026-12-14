@@ -4,7 +4,7 @@ import { helpLink, HELP_BUTTON, HELP_FALLBACK } from '../lib/admin-help';
 import { serverEnv } from '../lib/server-env';
 // `back`: a dónde vuelve el "← Volver" (la pantalla anterior lógica). Sin `back` (el Inicio) no se muestra.
 // `current`: pantalla actual; solo el Inicio se marca con aria-current en la barra.
-interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes'; back?: string; backLabel?: string }
+interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar'; back?: string; backLabel?: string }
 const { title, current = 'panel', back, backLabel = '← Volver' } = Astro.props;
 const help = helpLink(serverEnv(), title);
 ---
@@ -122,6 +122,29 @@ const help = helpLink(serverEnv(), title);
   .adm-progress div { height: 100%; width: 0; background: var(--color-forest); }
   .adm-filebox { padding: 1rem 1.25rem; border-width: 2px; border-style: dashed; border-color: var(--color-forest); border-radius: 16px; }
   .adm-row { display: grid; gap: 1.5rem; }
+  .adm-kicker { margin: 0.5rem 0 0; font-weight: 800; color: var(--color-ink); }
+  .adm-kicker + h1 { margin-top: 0.25rem; }
+  .adm-first { margin-top: 2rem; }
+  .adm-quote { margin: 0.5rem 0 0; padding: 0.75rem 1rem; border-left: 6px solid var(--color-forest); border-radius: 8px; background: #fff; color: var(--color-ink); white-space: pre-line; overflow-wrap: anywhere; }
+  .adm-today { margin-top: 1.5rem; }
+  .adm-today h2 { font-size: 1.25rem; margin-top: 0; }
+  .adm-today--new { border-width: 3px; border-style: solid; border-color: var(--color-rosa-deep); background: #fff5f6; }
+  .adm-texts { list-style: none; }
+  .adm-pending { margin-top: 1.25rem; }
+  .adm-pending h2 { font-size: 1.375rem; margin-top: 0; }
+  .adm-pending ul { margin: 0.75rem 0 0; padding-left: 1.25rem; }
+  .adm-steps-bar { margin-top: 1rem; padding: 0.75rem 1rem; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 16px; background: var(--color-paper); }
+  .adm-step-now { margin: 0; font-size: 1.375rem; color: var(--color-forest); }
+  .adm-step-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.25rem; font-size: 1.25rem; color: var(--color-ink); }
+  .adm-step-list .is-now { font-weight: 800; color: var(--color-forest); text-decoration: underline; text-underline-offset: 4px; }
+  .adm-step-list .is-done { color: var(--color-ink); }
+  .adm-step-n { display: inline-block; min-width: 1.75rem; text-align: center; font-weight: 800; border-radius: 9999px; background: var(--color-sage-soft); }
+  .adm-result { margin-top: 1.5rem; padding: 1.5rem 1.25rem; border-radius: 20px; }
+  .adm-result h1 { margin-top: 0; font-size: 2rem; }
+  .adm-result p { margin: 0.75rem 0 0; font-size: 1.375rem; }
+  .adm-result--ok { background: var(--color-sage-soft); color: var(--color-forest); }
+  .adm-result--warn { background: #f8dfe3; color: #7a1f30; }
+  .adm-result--warn h1 { color: #7a1f30; }
   .adm-more { margin-top: 2rem; }
   .adm-more a { display: inline-flex; align-items: center; min-height: 56px; padding-right: 0.5rem; font-weight: 800; color: var(--color-forest); text-decoration: underline; text-underline-offset: 4px; }
 </style>
