@@ -2,8 +2,6 @@
 import { randomBytes } from 'node:crypto';
 import { getEntry } from 'astro:content';
 import AdminNote from '../../../components/AdminNote.astro';
-import LivePreviewCard from '../../../components/LivePreviewCard.astro';
-import PublishBanner from '../../../components/PublishBanner.astro';
 import SectionEditor from '../../../components/SectionEditor.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { TEXT_MESSAGES } from '../../../lib/admin-http';
@@ -11,7 +9,8 @@ import { getDb } from '../../../lib/db';
 import type { EditorField, TextRow } from '../../../lib/editable-texts';
 import { applyTextOverrides, effectiveRows } from '../../../lib/editable-texts';
 import { alignHighlight } from '../../../lib/texts-repo';
-import { draftSections, effectiveList, effectiveText, fieldsOf, fieldSlug, LISTS, parseSection, screensOf, SECTIONS, statusOf } from '../../../lib/editable-texts';
+import { lettersLeft } from '../../../lib/admin-help';
+import { effectiveList, effectiveText, fieldsOf, LISTS, parseSection, SECTIONS, statusOf } from '../../../lib/editable-texts';
 import { hideMocks, isPendingText, visibleFaq, visibleItems } from '../../../lib/visibility';
 import { takeFlash } from '../../../lib/flash';
 import { errorPage } from '../../../lib/http';
@@ -37,81 +36,47 @@ const errors: Record<string, string> = flash?.errors ?? {};
 const sent: Record<string, string> = (flash?.values as Record<string, string> | undefined) ?? {};
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
-const screens = screensOf(section.id);
-// El título de la portada y su palabra en verde se cambian juntos: cuenta como cambiado si cualquiera de los dos lo está.
-const changedKeys = (k: string) => (k === 'hero.title' ? ['hero.title', 'hero.highlight'] : [k]);
-const summary = (v: string) => ([...v].length > 90 ? `${[...v].slice(0, 90).join('').trimEnd()}…` : v);
 const listSpec = section.id === 'clientes' ? LISTS.clients : section.id === 'preguntas' ? LISTS.faq : null;
 const listRow = listSpec ? rows.get(listSpec.key) : undefined;
 const items = listSpec ? effectiveList(listSpec.id, listRow, 'draft') : [];
 const listStatus = statusOf(listRow);
 // Título y frase destacada incoherentes (solo pasa si dos personas los cambiaron a la vez): publicar los dejaría en borrador
 const pairBroken = section.id === 'portada' && !alignHighlight(effectiveText('hero.title', rows.get('hero.title'), 'draft'), effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft'));
-const again = { href: '/admin/textos', label: 'Seguir con otro texto' };
 const token = randomBytes(18).toString('base64url');
-// Mensajes y preguntas: la tarjeta con la parte de la página como está hoy (no se actualiza al escribir)
 const entry = await getEntry('site', 'es');
 const site = entry ? applyTextOverrides(entry.data, effectiveRows(rows.values(), 'draft'), (m) => console.warn(m)) : undefined;
-// Editor en línea: todas las secciones de textos sueltos (clientes y preguntas siguen con sus listas)
-const editor = !listSpec && !!site;
-const editorFields: EditorField[] = editor ? fieldsOf(section.id).map((field) => {
+// Editor en línea: todas las secciones (clientes y preguntas, además, tienen su lista más abajo)
+const editorFields: EditorField[] = site ? fieldsOf(section.id).map((field) => {
   const base = effectiveText(field.key, rows.get(field.key), 'draft');
   return { field, base, value: sent[field.key] ?? base, rev: rows.get(field.key)?.rev ?? 0, error: errors[field.key], sent: field.key in sent };
 }) : [];
 const hide = hideMocks(serverEnv());
-const changedTitles = rows.size ? draftSections(rows.values()).map((id) => SECTIONS.find((x) => x.id === id)?.title).filter((t): t is string => !!t) : [];
+const bar = { state, short: section.title, preview: `/admin/vista-previa#${section.anchor}` };
 const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuestas' } as const;
 ---
-<AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos">
-  <h1>Cambiar textos: {section.title}</h1>
-  <p class="adm-lead">{section.intro}</p>
-  <div class="adm-actions">
-    <a href={`/admin/vista-previa#${section.anchor}`} class="btn btn-ghost">Ver cómo queda</a>
-    {editor && <a href="#formulario" class="btn btn-ghost">Editar con formulario</a>}
-  </div>
+<AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos" bar={bar}>
+  <noscript><p class="adm-note adm-note--warn" role="alert">Para cambiar textos necesitás tener activado JavaScript.</p></noscript>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
-  {message && <AdminNote message={message} again={again} />}
-  {state && <PublishBanner state={state} headingId="publicar-textos" sections={changedTitles} />}
+  {message && <AdminNote message={message} />}
   {pairBroken && <p class="adm-note adm-note--warn" role="alert">El título principal y la palabra en verde no coinciden: la palabra tiene que estar escrita igual dentro del título. Mientras no lo arregles, esos dos textos no se publican.</p>}
 
-  {editor && site && <SectionEditor section={section} site={site} fields={editorFields} token={token} />}
-  {editor && <script is:inline src="/admin-editor.js" defer></script>}
-
-  <h2 class="adm-first" id={editor ? 'formulario' : undefined}>{editor ? 'Editar con formulario' : 'Elegí qué texto querés cambiar'}</h2>
-  {editor && <p class="adm-lead">Si preferís, cambiá cada texto con un formulario, de a uno.</p>}
-  <ol class="adm-list adm-texts">
-    {screens.map((field, n) => {
-      const changed = changedKeys(field.key).some((k) => statusOf(rows.get(k)) === 'cambiado');
-      return (
-        <li class="paper adm-card">
-          <p class="adm-meta">Texto {n + 1} de {screens.length}</p>
-          <h3>{field.label}</h3>
-          <p class="adm-quote">{summary(effectiveText(field.key, rows.get(field.key), 'draft'))}</p>
-          <div class="adm-chips"><span class:list={['chip', changed && 'chip-mock']}>{changed ? 'Cambiado, todavía no se ve' : 'Como estaba'}</span></div>
-          <div class="adm-actions"><a href={`/admin/textos/${section.id}/${fieldSlug(field)}`} class="btn btn-primary" aria-label={`Cambiar: ${field.label}`}>Cambiar este texto</a></div>
-        </li>
-      );
-    })}
-  </ol>
+  {site && <SectionEditor section={section} site={site} fields={editorFields} token={token} testimonials={listSpec?.id === 'clients' ? visibleItems(site.clients.items, hide) : []} faq={listSpec?.id === 'faq' ? visibleFaq(site.faq.items, hide) : []} />}
+  {site && <script is:inline src="/admin-editor.js" defer></script>}
 
   {listSpec && (
     <section aria-labelledby="lista">
-      {site && <LivePreviewCard section={section} site={site} testimonials={visibleItems(site.clients.items, hide)} faq={visibleFaq(site.faq.items, hide)} where={`/admin/vista-previa#${section.anchor}`} live={false} />}
       <h2 id="lista">{LIST_TITLE[listSpec.id]}</h2>
-      {listSpec.id === 'faq' && <p class="adm-lead">Las respuestas marcadas con "Falta revisar" todavía no se publican. Cuando las revises, borrá del principio de la respuesta la marca que dice [Editar].</p>}
-      {listStatus === 'cambiado' && <p class="adm-note" role="status">Esta lista tiene cambios que todavía no se ven en la página.</p>}
       <div class="adm-danger">
-        <p class="adm-danger-title">Si te arrepentiste</p>
         <div class="adm-actions">
           <details class="adm-confirm">
             <summary>Dejar la lista de siempre</summary>
-            <p>Si seguís, la lista vuelve a como estaba al principio y se pierde lo que agregaste, cambiaste u ocultaste.</p>
+            <p>La lista vuelve a como estaba al principio. Se pierde lo que agregaste, cambiaste u ocultaste.</p>
             <form method="post" action="/api/admin/textos/items" class="adm-actions"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="accion" value="original" /><button type="submit" class="btn btn-rosa">Sí, dejar la lista de siempre</button></form>
           </details>
           {listStatus === 'cambiado' && (
             <details class="adm-confirm">
               <summary>Descartar lo que cambié</summary>
-              <p>Si seguís, se descarta lo que cambiaste y vuelve la lista que ya está en la página.</p>
+              <p>Se descarta lo que cambiaste y vuelve la lista que ya está en la página.</p>
               <form method="post" action="/api/admin/textos/items" class="adm-actions"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="accion" value="descartar" /><button type="submit" class="btn btn-rosa">Sí, descartar lo que cambié</button></form>
             </details>
           )}
@@ -135,13 +100,15 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
               {listSpec.fields.map((fl) => {
                 const k = `${it.id}.${fl.name}`;
                 const fid = `f-${it.id}-${fl.name}`;
+                const val = sent[k] ?? String(it[fl.name]);
+                const describedBy = [`c-${fid}`, errors[k] ? `e-${fid}` : ''].filter(Boolean).join(' ');
                 return (
                   <div class="adm-field">
                     <label for={fid}>{fl.label}</label>
                     {fl.kind === 'line'
-                      ? <input type="text" id={fid} name={fl.name} value={sent[k] ?? String(it[fl.name])} required maxlength={fl.max} autocomplete="off" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined} />
-                      : <textarea id={fid} name={fl.name} required maxlength={fl.max} rows="4" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined}>{sent[k] ?? String(it[fl.name])}</textarea>}
-                    <p class="adm-hint">Hasta {fl.max} letras. Escribí solo texto.</p>
+                      ? <input type="text" id={fid} name={fl.name} value={val} required maxlength={fl.max} autocomplete="off" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={describedBy} data-count={`c-${fid}`} />
+                      : <textarea id={fid} name={fl.name} required maxlength={fl.max} rows="4" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={describedBy} data-count={`c-${fid}`}>{val}</textarea>}
+                    <p class="adm-hint" id={`c-${fid}`}>{lettersLeft([...val].length, fl.max)}</p>
                     {errors[k] && <p class="adm-error" id={`e-${fid}`} role="alert">{errors[k]}</p>}
                   </div>
                 );
@@ -156,7 +123,7 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
             <div class="adm-danger">
               <details class="adm-confirm">
                 <summary aria-label={`Borrar: ${who}`}>Borrar</summary>
-                <p>¿Seguro que querés borrar {listSpec.id === 'faq' ? 'esta pregunta' : 'este mensaje'}? Se saca de la lista. Si te arrepentís, avisale a quien te armó la página: lo puede recuperar.</p>
+                <p>¿Seguro que querés borrar {listSpec.id === 'faq' ? 'esta pregunta' : 'este mensaje'}?</p>
                 <form method="post" action="/api/admin/textos/items" class="adm-actions"><input type="hidden" name="lista" value={listSpec.id} /><input type="hidden" name="id" value={it.id} /><button type="submit" name="accion" value="borrar" class="btn btn-rosa" aria-label={`Sí, borrar: ${who}`}>Sí, borrar</button></form>
               </details>
             </div>
@@ -174,13 +141,15 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
           {listSpec.fields.map((fl) => {
             const k = `nuevo.${fl.name}`;
             const fid = `f-nuevo-${fl.name}`;
+            const val = sent[k] ?? '';
+            const describedBy = [`c-${fid}`, errors[k] ? `e-${fid}` : ''].filter(Boolean).join(' ');
             return (
               <div class="adm-field">
                 <label for={fid}>{fl.label}</label>
                 {fl.kind === 'line'
-                  ? <input type="text" id={fid} name={fl.name} value={sent[k] ?? ''} required maxlength={fl.max} autocomplete="off" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined} />
-                  : <textarea id={fid} name={fl.name} required maxlength={fl.max} rows="4" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `e-${fid}` : undefined}>{sent[k] ?? ''}</textarea>}
-                <p class="adm-hint">Hasta {fl.max} letras. Escribí solo texto.</p>
+                  ? <input type="text" id={fid} name={fl.name} value={val} required maxlength={fl.max} autocomplete="off" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={describedBy} data-count={`c-${fid}`} />
+                  : <textarea id={fid} name={fl.name} required maxlength={fl.max} rows="4" aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={describedBy} data-count={`c-${fid}`}>{val}</textarea>}
+                <p class="adm-hint" id={`c-${fid}`}>{lettersLeft([...val].length, fl.max)}</p>
                 {errors[k] && <p class="adm-error" id={`e-${fid}`} role="alert">{errors[k]}</p>}
               </div>
             );

@@ -227,7 +227,7 @@ describe('páginas', () => {
     expect(html).toMatch(/id="f-end_time"[^>]*aria-invalid="true"[^>]*aria-describedby="e-end_time"|aria-invalid="true"[^>]*id="f-end_time"/);
     expect(html).toContain('id="e-end_time"');
     expect(html).toContain('id="e-reserve_url"');
-    expect(html).toContain('aria-describedby="h-reserve_url e-reserve_url"');
+    expect(html).toContain('aria-describedby="e-reserve_url"');
     noInjected(html);
     expect(html).toContain('value="&quot;><b>x</b>"'); // la comilla escapada no deja salir del atributo
     for (const f of ['title', 'type', 'date', 'start_time', 'end_time', 'place', 'description', 'reserve_url', 'whatsapp_message', 'status']) expect(html).toMatch(new RegExp(`<label[^>]*for="f-${f}"`));
@@ -249,7 +249,7 @@ describe('textos, mensajes y errores amigables', () => {
 
   it('el formulario dice la verdad sobre cuándo sale un cambio, trae token y se deshabilita al enviar', async () => {
     const a = await render(NewPage as never, '/admin/eventos/nuevo');
-    expect(a.html).toContain(WHEN);
+    expect(a.html).not.toContain(WHEN); // la explicación de cuándo sale un cambio ya no va en el formulario
     expect(a.html).toContain('data-once');
     const tokenA = /name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(a.html)?.[1];
     const tokenB = /name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec((await render(NewPage as never, '/admin/eventos/nuevo')).html)?.[1];
@@ -269,24 +269,26 @@ describe('textos, mensajes y errores amigables', () => {
     for (const k of ['creado_publicado', 'guardado', 'estado']) {
       const html = await msg(k);
       expect(html, k).toContain('falta publicar.');
-      expect(html, k).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+      expect(/<div class="adm-note adm-note--compact"[\s\S]*?<\/div>\s*<\/div>/.exec(html)![0], k).not.toContain('Publicar'); // "Publicar" está en la barra de arriba
       expect(html, k).toContain('Agregar otro');
       expect(html, k).not.toContain('>Panel<');
     }
     expect(await msg('creado')).not.toContain('adm-note"'); // la clave vieja ya no existe
   });
 
-  it('el listado ofrece "Mostrar en la página" y muestra el banner de cambios pendientes', async () => {
+  it('el listado ofrece "Mostrar en la página" y marca los cambios pendientes en la barra de arriba (sin cartel grande)', async () => {
     await t.pg.query(`INSERT INTO events (id, type, title, date, start_time, place) VALUES ('d-1','taller','Borrador','2026-12-20','10:00','L')`);
     await t.pg.exec(`UPDATE site_state SET dirty = true`);
     const { html } = await render(IndexPage as never, '/admin/eventos');
     expect(html).toContain('Mostrar en la página');
     expect(html).not.toMatch(/>Publicar<\/button>/);
-    expect(html).toContain('Hiciste cambios que todavía no se ven');
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    expect(html).not.toContain('Hiciste cambios que todavía no se ven');
+    expect(html).toContain('<a href="/admin/publicar" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
     expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
-    expect((await render(IndexPage as never, '/admin/eventos')).html).not.toContain('Hiciste cambios que todavía no se ven');
+    const clean = (await render(IndexPage as never, '/admin/eventos')).html;
+    expect(clean).toContain('<button type="button" class="btn btn-primary adm-publish" disabled>Publicar</button>');
+    expect(clean).not.toContain('<dialog');
   });
 
   it('fecha fuera de rango: el formulario vuelve con el error asociado al campo', async () => {
@@ -296,7 +298,27 @@ describe('textos, mensajes y errores amigables', () => {
     const html = await res.text();
     expect(res.status).toBe(422);
     expect(html).toContain('Día: el año tiene que estar entre 2020 y 2100');
-    expect(html).toContain('aria-describedby="h-date e-date"');
+    expect(html).toContain('aria-describedby="e-date"');
+  });
+
+  it('el formulario no trae textos de ayuda (ni "Ej.:" sueltos ni explicaciones) pero sí etiquetas, contadores y validaciones', async () => {
+    const { html: blank } = await render(NewPage as never, '/admin/eventos/nuevo');
+    const text = blank.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    for (const w of ['Tocá y elegí', 'Es el mensaje que aparece escrito', 'Pegá la dirección completa', 'Escribí solo texto', 'Con estos cinco datos alcanza', 'Vamos a armar una kokedama', 'Lo que elegís', 'No pasa nada, no se perdió']) expect(text, w).not.toContain(w);
+    expect(blank).not.toMatch(/class="adm-hint"[^>]*>Ej\./);
+    expect(blank).not.toContain('class="adm-lead"');
+    for (const f of ['Nombre del taller o feria', 'Día', '¿A qué hora empieza?', 'Lugar']) expect(text, f).toContain(f);
+    // contador de letras donde hay límite largo, asociado al campo
+    expect(blank).toMatch(/<textarea[^>]*aria-describedby="c-description"[^>]*data-count="c-description"/);
+    expect(blank).toContain('id="c-description"');
+    // las validaciones siguen: resumen, error en el campo y asociación
+    const { jar } = await call(create, '/api/admin/eventos', { form: body({ date: '0000-01-01' }) });
+    const c = await AstroContainer.create({ astroConfig: { site: 'https://visanvi.example' } as never });
+    const html = await (await c.renderToResponse(NewPage as never, { request: new Request('http://localhost:4321/admin/eventos/nuevo', { headers: { cookie: `flash=${jar.sets[0]!.value}` } }), locals: { user } })).text();
+    expect(html).toMatch(/Revisá (este dato|estos datos)/);
+    expect(html).toContain('id="e-date"');
+    expect(html).toContain('role="alert"');
+    expect(html).not.toContain('No pasa nada, no se perdió nada de lo que escribiste');
   });
 
   it('si la descripción no entra en la cookie, el campo muestra "No pudimos conservar la descripción"', async () => {

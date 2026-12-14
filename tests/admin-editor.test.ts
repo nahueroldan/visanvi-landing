@@ -1,7 +1,7 @@
 // Editor en línea por sección (tanda 2C): la sección dibujada con los componentes del sitio, editable en su lugar, y el guardado
 // de varios textos a la vez (todo o nada). El comportamiento del script en un navegador real se probó aparte (docs/admin-design.md).
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultText, fieldsOf, getField, SECTIONS, TEXT_FIELDS } from '../src/lib/editable-texts';
 import { guard, type GuardContext } from '../src/lib/guard';
@@ -14,10 +14,14 @@ const h = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock('../src/lib/db', () => ({ getDb: async () => h.db }));
 
 import HomePage from '../src/components/HomePage.astro';
+import HomeSections from '../src/components/HomeSections.astro';
+import Preview from '../src/pages/admin/vista-previa.astro';
 import SectionPage from '../src/pages/admin/textos/[seccion].astro';
 import TextsHome from '../src/pages/admin/textos/index.astro';
 import { POST as textos } from '../src/pages/api/admin/textos/index';
 import es from '../src/content/site/es.json';
+import { checkPanelBuild, PANEL_COMPONENTS } from '../scripts/panel-csp-check.mjs';
+import { siteSchema } from '../src/lib/schemas';
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeAll(async () => { t = await createTestDb(); h.db = t.db; });
@@ -28,7 +32,7 @@ const ORIGIN = 'https://visanvi.example';
 const A = 'ana@example.com';
 const user = { email: A, tokenHash: 'h' };
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const EDITABLE = SECTIONS.filter((s) => s.id !== 'clientes' && s.id !== 'preguntas');
+const EDITABLE = SECTIONS; // el editor en línea es el único camino para textos sueltos, también en Clientes y Preguntas (que además tienen su lista)
 const tok = () => 'tok' + Math.random().toString(36).slice(2).padEnd(22, 'x');
 const revOf = async (k: string) => (await loadTexts(t.db)).get(k)?.rev ?? 0;
 const stageOf = (html: string) => /<div class="adm-ed-stage"[\s\S]*?(?=<form method="post" action="\/api\/admin\/textos" class="adm-ed-bar")/.exec(html)![0];
@@ -77,8 +81,6 @@ describe('la pantalla de una sección es el editor en línea', () => {
       expect(html, s.id).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
       expect(html, s.id).toContain('name="modo" value="guardar-seccion"');
       expect(html, s.id).toContain('<script src="/admin-editor.js" defer>');
-      expect(html, s.id).toContain('Editar con formulario');
-      expect(html, s.id).toContain('Cambiar este texto'); // las pantallas por texto siguen como alternativa y fallback sin JS
       expect(html, s.id).toContain('data-ed-save disabled');
     }
   });
@@ -90,12 +92,30 @@ describe('la pantalla de una sección es el editor en línea', () => {
     expect([...seen].sort()).toEqual(expected.sort());
   });
 
-  it('clientes y preguntas siguen con su pantalla de listas (sin editor en línea)', async () => {
-    for (const id of ['clientes', 'preguntas']) {
+  it('clientes y preguntas: el editor cambia sus títulos y la lista sigue con su pantalla propia, debajo', async () => {
+    for (const [id, list] of [['clientes', 'Mensajes de clientes'], ['preguntas', 'Preguntas y respuestas']] as const) {
       const { html } = await page(SectionPage, `/admin/textos/${id}`, { seccion: id });
-      expect(html, id).not.toContain('data-editor');
-      expect(html, id).not.toContain('admin-editor.js');
+      expect(html, id).toContain('data-editor');
+      expect(html, id).toContain('admin-editor.js');
+      expect(html.indexOf('data-editor'), id).toBeLessThan(html.indexOf(`>${list}</h2>`));
+      expect(html, id).toContain('action="/api/admin/textos/items"');
     }
+  });
+
+  it('no queda ninguna opción de formulario para textos sueltos: ni botón, ni pantallas por texto, ni lista de "Cambiar este texto"', async () => {
+    for (const s of SECTIONS) {
+      const { html } = await page(SectionPage, `/admin/textos/${s.id}`, { seccion: s.id });
+      for (const w of ['Editar con formulario', 'Cambiar este texto', 'Elegí qué texto querés cambiar', `/admin/textos/${s.id}/`]) expect(html, `${s.id}: ${w}`).not.toContain(w);
+      expect(html, s.id).not.toMatch(/Texto \d+ de \d+/);
+    }
+    for (const f of ['src/components/TextFieldCard.astro', 'src/components/LivePreviewCard.astro', 'public/admin-live.js']) expect(existsSync(new URL(`../${f}`, import.meta.url)), f).toBe(false);
+  });
+
+  it('sin JavaScript: la sección se ve (solo lectura) y un aviso corto dice que hace falta JavaScript', async () => {
+    const { html } = await page(SectionPage, '/admin/textos/portada', { seccion: 'portada' });
+    expect(html).toContain('<noscript><p class="adm-note adm-note--warn" role="alert">Para cambiar textos necesitás tener activado JavaScript.</p></noscript>');
+    expect(stageOf(html)).toMatch(/^<div class="adm-ed-stage" data-ed-stage inert>/);
+    expect(read('public/admin-editor.js')).not.toContain('data-ed-nojs');
   });
 
   it('el sitio público no lleva marcas del editor ni de la edición en vivo', async () => {
@@ -204,10 +224,10 @@ describe('guardar varios textos a la vez (todo o nada)', () => {
 });
 
 describe('POST /api/admin/textos con modo guardar-seccion', () => {
-  it('guarda y redirige al inicio de textos con el aviso', async () => {
+  it('guarda y vuelve a la misma sección con el aviso', async () => {
     const { res } = await post(await form('portada', { 'hero.subtitle': 'Desde el editor', 'hero.cta': 'Escribinos' }));
     expect(res.status).toBe(303);
-    expect(res.headers.get('Location')).toBe('/admin/textos?ok=seccion&s=portada');
+    expect(res.headers.get('Location')).toBe('/admin/textos/portada?ok=seccion');
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect((await loadTexts(t.db)).get('hero.subtitle')!.draft).toBe('Desde el editor');
   });
@@ -223,9 +243,9 @@ describe('POST /api/admin/textos con modo guardar-seccion', () => {
 
   it('doble envío con el mismo token: un solo guardado y aviso de "ya estaba guardado"', async () => {
     const f = await form('portada', { 'hero.cta': 'Uno' });
-    expect((await post(f)).res.headers.get('Location')).toBe('/admin/textos?ok=seccion&s=portada');
+    expect((await post(f)).res.headers.get('Location')).toBe('/admin/textos/portada?ok=seccion');
     const again = await post({ ...f, 'v.hero.cta': 'Dos' });
-    expect(again.res.headers.get('Location')).toBe('/admin/textos?ok=repetido&s=portada');
+    expect(again.res.headers.get('Location')).toBe('/admin/textos/portada?ok=repetido');
     expect((await loadTexts(t.db)).get('hero.cta')!.draft).toBe('Uno');
   });
 
@@ -253,19 +273,98 @@ describe('POST /api/admin/textos con modo guardar-seccion', () => {
   });
 });
 
-describe('después de guardar: inicio de textos con el aviso y lo que falta publicar', () => {
-  it('aviso grande que no desaparece solo, qué secciones cambiaron y los botones "Publicar en la página" y "Ver cómo queda"', async () => {
+describe('después de guardar: la sección con un aviso compacto', () => {
+  it('aviso corto y descartable (sin botones de publicar: están arriba) y la sección sigue siendo lo primero', async () => {
     await saveSection(t.db, A, [{ key: 'hero.cta', value: 'Hola', rev: 0 }, { key: 'contact.heading', value: 'Charlemos', rev: 0 }], tok());
-    const { html } = await page(TextsHome, '/admin/textos?ok=seccion&s=portada');
-    expect(html).toContain('<p>Listo, guardamos tus cambios. Todavía no se ven en la página.</p>');
-    expect(html).toContain('role="status"');
-    expect(html).toContain('Hiciste cambios que todavía no se ven');
-    expect(html).toContain('Textos cambiados: <strong>Portada, Contacto</strong>');
-    expect(html).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-ghost">Ver cómo queda<\/a>/);
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    const { html } = await page(SectionPage, '/admin/textos/portada?ok=seccion', { seccion: 'portada' });
+    const note = /<div class="adm-note adm-note--compact"[\s\S]*?<\/div>/.exec(html)![0];
+    expect(note).toContain('<p>Listo, guardamos tus cambios. Todavía no se ven en la página.</p>');
+    expect(note).toContain('role="status"');
+    expect(note).toContain('data-dismissible');
+    expect(note).toMatch(/<button type="button" class="adm-note-close" data-dismiss aria-label="Cerrar el aviso" hidden>Cerrar<\/button>/);
+    expect(note).not.toMatch(/<a /);
+    // el aviso va antes de la sección, pero el cartel grande y las listas de cambios ya no están en las pantallas de edición
+    expect(html.indexOf('adm-note--compact')).toBeLessThan(html.indexOf('data-editor'));
+    for (const w of ['Hiciste cambios que todavía no se ven', 'Textos cambiados', 'Textos que cambiaste']) expect(html).not.toContain(w);
     expect(html).not.toMatch(/setTimeout|aria-live="off"|data-autohide/);
     // con una clave inventada en la URL no se muestra nada raro
-    expect((await page(TextsHome, '/admin/textos?ok=<script>')).html).not.toContain('<script>');
+    expect((await page(SectionPage, '/admin/textos/portada?ok=<script>', { seccion: 'portada' })).html).not.toContain('<script>');
+  });
+
+  it('el inicio de textos ya no trae el cartel grande de cambios (la barra de arriba lo marca)', async () => {
+    await saveSection(t.db, A, [{ key: 'hero.cta', value: 'Hola', rev: 0 }], tok());
+    const { html } = await page(TextsHome, '/admin/textos');
+    expect(html).not.toContain('Hiciste cambios que todavía no se ven');
+    expect(html).toContain('Hay cambios que todavía no se ven'); // la marca de la sección Portada en la lista
+    expect(html).toMatch(/aria-label="Publicar: hay cambios sin publicar"/);
+  });
+});
+
+describe('lo primero que se ve es la sección y la barra de arriba', () => {
+  const main = (html: string) => /<main id="main" class="adm-main">([\s\S]*)<\/main>/.exec(html)![1]!;
+  const header = (html: string) => /<header[\s\S]*?<\/header>/.exec(html)![0];
+
+  it('la sección es el primer contenido: antes de ella no hay título, explicación ni cartel; el título corto va en el encabezado', async () => {
+    for (const s of SECTIONS) {
+      const { html } = await page(SectionPage, `/admin/textos/${s.id}`, { seccion: s.id });
+      const before = main(html).slice(0, main(html).indexOf('<section class="adm-ed"'));
+      expect(main(html).startsWith('<section class="adm-ed"') || /^<noscript>/.test(main(html)), s.id).toBe(true);
+      // lo único posible antes: el aviso para quien no tiene JS (dentro de <noscript>)
+      expect(before.replace(/<noscript>[\s\S]*?<\/noscript>/g, ''), s.id).toBe('');
+      expect(main(html).replace(stageOf(html), ''), s.id).not.toContain('<h1'); // el h1 de la pantalla es el del encabezado (el de la portada dibujada es parte de la página)
+      expect(header(html), s.id).toContain(`<h1 class="adm-bar-title">${s.title}</h1>`);
+      for (const w of ['Tocá un texto para cambiarlo', 'Así se ve esta parte de la página', 'Cada texto con el lápiz', s.intro]) expect(html, `${s.id}: ${w}`).not.toContain(w);
+    }
+  });
+
+  it('encabezado: "← Volver" y el título corto en una línea, y dos acciones: "Ver cómo queda" (a esa parte) y "Publicar"', async () => {
+    const { html } = await page(SectionPage, '/admin/textos/talleres', { seccion: 'talleres' });
+    const hd = header(html);
+    expect(hd).toMatch(/<nav class="adm-nav"[^>]*><a href="\/admin\/textos" class="adm-back">← Volver<\/a><h1 class="adm-bar-title">Talleres y ferias<\/h1><a href="\/admin" class="adm-home">Inicio<\/a><\/nav>/);
+    expect(hd).toContain('<a href="/admin/vista-previa#talleres" class="btn btn-ghost">Ver cómo queda</a>');
+    expect(hd.match(/<(a|button)\b[^>]*class="btn btn-primary adm-publish"/g)).toHaveLength(1);
+    expect(hd).toContain('class="adm-bar adm-bar--tools"');
+  });
+
+  it('sin cambios pendientes "Publicar" está deshabilitado y sin indicador; con cambios es un enlace con indicador y trae el modal', async () => {
+    const clean = (await page(SectionPage, '/admin/textos/portada', { seccion: 'portada' })).html;
+    expect(header(clean)).toContain('<button type="button" class="btn btn-primary adm-publish" disabled>Publicar</button>');
+    expect(clean).not.toContain('adm-dot');
+    expect(clean).not.toContain('data-publish-dialog');
+    await saveSection(t.db, A, [{ key: 'hero.cta', value: 'Hola', rev: 0 }], tok());
+    const dirty = (await page(SectionPage, '/admin/textos/portada', { seccion: 'portada' })).html;
+    expect(header(dirty)).toContain('<a href="/admin/publicar" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
+    expect(header(dirty)).not.toContain('disabled');
+    expect(dirty.match(/<dialog/g)).toHaveLength(1);
+    expect(dirty).toContain('data-publish-close>No, volver</button>');
+  });
+
+  it('la barra está en inicio de textos, talleres y fotos; y el cartel grande queda solo en el inicio y en /admin/publicar', async () => {
+    const [{ default: Events }, { default: Media }, { default: Home }, { default: Publish }] = await Promise.all([
+      import('../src/pages/admin/eventos/index.astro'), import('../src/pages/admin/galeria/index.astro'), import('../src/pages/admin/index.astro'), import('../src/pages/admin/publicar/index.astro'),
+    ]);
+    await saveSection(t.db, A, [{ key: 'hero.cta', value: 'Hola', rev: 0 }], tok());
+    for (const [c, path, short] of [[TextsHome, '/admin/textos', 'Cambiar un texto'], [Events, '/admin/eventos', 'Talleres y ferias'], [Media, '/admin/galeria', 'Fotos y videos']] as const) {
+      const { html } = await page(c, path);
+      expect(html, path).toContain(`<h1 class="adm-bar-title">${short}</h1>`);
+      expect(html, path).toContain('>Ver cómo queda</a>');
+      expect(html, path).toContain('class="btn btn-primary adm-publish" data-publish-open');
+      expect(html, path).not.toContain('Hiciste cambios que todavía no se ven');
+      expect(html, path).not.toContain('adm-banner');
+    }
+    expect((await page(Home, '/admin')).html).toContain('Hiciste cambios que todavía NO se ven en la página');
+    const pub = (await page(Publish, '/admin/publicar')).html;
+    expect(pub).toContain('Esto es lo que cambiaste');
+    expect(pub).not.toContain('adm-bar--tools'); // la pantalla de publicar ya es la confirmación: sin barra repetida
+  });
+
+  it('el encabezado fijo cede en pantallas muy bajas o angostas y el CSS está en la hoja global (sin style=)', () => {
+    const layout = read('src/layouts/AdminLayout.astro');
+    expect(layout).toMatch(/\.adm-bar--tools \{[^}]*position: [a-z]+; top: 0[^}]*z-index: 40/); // fijo arriba al desplazar (sin escribir la palabra suelta: Tailwind la tomaría por una clase de la hoja pública)
+    expect(layout).toMatch(/@media \(max-height: 34rem\), \(max-width: 16rem\) \{ \.adm-bar--tools \{ position: static; \}/);
+    expect(layout).toMatch(/\.adm-tools \.btn \{[^}]*min-height: 56px[^}]*font-size: 1\.25rem/);
+    expect(layout).toMatch(/\.adm-bar-title \{[^}]*font-size: 1\.25rem/);
+    expect(layout).not.toMatch(/\sstyle=/);
   });
 });
 
@@ -307,7 +406,7 @@ describe('CSS del editor y del modal', () => {
     const editor = rules(css('src/components/SectionEditor.astro'));
     const modal = rules(css('src/components/PublishModal.astro'));
     const exempt = (sel: string) => sel.startsWith('.adm-ed-canvas'); // la parte de la página: reproduce el tamaño real del sitio
-    expect(editor.filter((r) => exempt(r.sel)).map((r) => r.sel)).toEqual(['.adm-ed-canvas']);
+    expect(editor.filter((r) => exempt(r.sel)).map((r) => r.sel)).toEqual(['.adm-ed-canvas .pt-24', '.adm-ed-canvas']); // solo el contenido dibujado (y el aire de arriba de la portada, que no es letra)
     for (const r of [...editor, ...modal]) {
       if (exempt(r.sel)) continue;
       const s = size(r.body);
@@ -330,5 +429,50 @@ describe('CSS del editor y del modal', () => {
       for (const m of src.matchAll(/<script\b[^>]*>/g)) expect(m[0], f).toMatch(/\ssrc="\/admin-(editor|publish)\.js"/);
       for (const m of src.matchAll(/<style\b[^>]*>/g)) expect(m[0], f).toContain('is:global');
     }
+  });
+});
+
+describe('el sitio público no emite nada de la edición en línea', () => {
+  const site = () => siteSchema.parse(es);
+  const props = (extra: object = {}) => ({ site: site(), events: [], gallery: [], testimonials: site().clients.items, faq: site().faq.items, ...extra });
+
+  it('la home pública y la vista previa completa no tienen data-live-key ni marcas del editor', async () => {
+    const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
+    const marks = { draftSections: [], draftEvents: [], draftMedia: [] };
+    for (const html of [await c.renderToString(HomePage as never, { props: props(), request: new Request(`${ORIGIN}/es/`) }), await c.renderToString(HomePage as never, { props: props({ preview: marks }), request: new Request(`${ORIGIN}/es/`) }), (await page(Preview, '/admin/vista-previa')).html]) {
+      for (const w of ['data-live', 'adm-ed', 'admin-editor', 'admin-live']) expect(html, w).not.toContain(w);
+    }
+  });
+
+  it('cada parte, dibujada sin `live`, no emite claves (ni con preview)', async () => {
+    const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
+    for (const part of ['hero', 'hacemos', 'talleres', 'galeria', 'clientes', 'encargar', 'faq', 'contacto']) {
+      for (const preview of [false, { draftSections: [], draftEvents: [], draftMedia: [] }]) {
+        expect(await c.renderToString(HomeSections as never, { props: props({ part, preview }) }), part).not.toContain('data-live');
+      }
+    }
+  });
+});
+
+describe('CSP del panel con la barra de arriba y el aviso', () => {
+  it('panel-csp-check solo nombra componentes que existen y revisa los nuevos del panel', () => {
+    for (const n of PANEL_COMPONENTS) expect(existsSync(new URL(`../src/components/${n}.astro`, import.meta.url)), n).toBe(true);
+    for (const n of ['SectionEditor', 'AdminNote', 'PublishModal', 'EventForm', 'MediaForm']) expect(PANEL_COMPONENTS).toContain(n);
+    expect(PANEL_COMPONENTS).not.toContain('TextFieldCard');
+  });
+
+  it('la fuente real del layout, el editor, el aviso y los formularios cumple la regla (sin style=, sin <style> suelto, sin script inline)', () => {
+    const files = ['src/layouts/AdminLayout.astro', 'src/components/SectionEditor.astro', 'src/components/AdminNote.astro', 'src/components/EventForm.astro', 'src/components/MediaForm.astro', 'src/pages/admin/textos/[seccion].astro', 'src/pages/admin/textos/[seccion]/[campo].astro', 'src/pages/admin/textos/index.astro', 'src/pages/admin/eventos/index.astro', 'src/pages/admin/galeria/index.astro'];
+    const sources = Object.fromEntries(files.map((f) => [f, read(f)]));
+    expect(checkPanelBuild({ manifest: { routes: [], inlinedScripts: [] }, chunks: {}, sources })).toEqual([]);
+    // y el chequeo sigue atrapando lo que tiene que atrapar
+    const bad = checkPanelBuild({ manifest: { routes: [], inlinedScripts: [] }, chunks: {}, sources: { 'a.astro': '<p style="x"></p><script is:inline>1</script><style>p{}</style>' } });
+    expect(bad).toHaveLength(3);
+  });
+
+  it('el editor y el aviso escriben solo con textContent / value y el aviso no usa temporizadores', () => {
+    const js = read('public/admin.js');
+    expect(js.replace(/\/\/.*$/gm, '')).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
+    expect(read('public/admin-editor.js')).not.toMatch(/data-help|data-example|m\.help|m\.example/);
   });
 });

@@ -1,6 +1,5 @@
 ---
 import AdminNote from '../../../components/AdminNote.astro';
-import PublishBanner from '../../../components/PublishBanner.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { MEDIA_MESSAGES } from '../../../lib/admin-http';
 import { blobConfigured } from '../../../lib/blob-store';
@@ -25,16 +24,14 @@ const trash = db ? await listMedia(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(MEDIA_MESSAGES, okKey) ? MEDIA_MESSAGES[okKey] : null;
+const bar = { state, short: 'Fotos y videos' };
 const again = canUpload ? { href: '/admin/galeria/nueva', label: 'Subir otra foto o video' } : undefined;
 const thumb = (m: MediaRow) => m.thumb_src ?? m.poster ?? m.src;
 const name = (m: MediaRow) => m.caption ?? m.alt_es;
 ---
-<AdminLayout title="Fotos y videos" current="galeria" back="/admin">
-  <h1>Fotos y videos</h1>
-  <p class="adm-lead">Acá ves lo que ya subiste. Podés cambiarlo, mostrarlo o sacarlo de la página.</p>
+<AdminLayout title="Fotos y videos" current="galeria" back="/admin" bar={bar}>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {message && <AdminNote message={message} again={again} />}
-  {state && <PublishBanner state={state} headingId="publicar-galeria" />}
   <div class="adm-actions">
     {canUpload
       ? <a href="/admin/galeria/nueva" class="btn btn-primary">Subir una foto o video</a>

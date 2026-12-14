@@ -340,17 +340,18 @@ describe('POST /api/admin/blob-upload', () => {
 });
 
 describe('páginas de la galería', () => {
-  const render = async (page: unknown, path: string, o: { user?: boolean; params?: Record<string, string> } = {}) => {
+  const render = async (page: unknown, path: string, o: { user?: boolean; params?: Record<string, string>; cookie?: string } = {}) => {
     const c = await AstroContainer.create({ astroConfig: { site: 'https://visanvi.example' } as never });
-    const res = await c.renderToResponse(page as never, { request: new Request(ORIGIN + path), params: o.params, locals: o.user === false ? {} : { user } } as never);
+    const res = await c.renderToResponse(page as never, { request: new Request(ORIGIN + path, o.cookie ? { headers: { cookie: o.cookie } } : undefined), params: o.params, locals: o.user === false ? {} : { user } } as never);
     return { res, html: await res.text() };
   };
 
-  it('lista: miniatura con su alt, estados, papelera y el aviso de cambios sin publicar', async () => {
+  it('lista: miniatura con su alt, estados, papelera y la marca de cambios sin publicar en la barra de arriba', async () => {
     await call(create, '/api/admin/media', { form: imageForm({ alt_es: 'Maceta "x" onerror=alert(1) con flores' }) });
     const { res, html } = await render(IndexPage, '/admin/galeria');
     expect(res.status).toBe(200);
-    expect(html).toContain('Hiciste cambios que todavía no se ven');
+    expect(html).not.toContain('Hiciste cambios que todavía no se ven');
+    expect(html).toContain('aria-label="Publicar: hay cambios sin publicar"');
     expect(html).toContain(blobUrl('media/thumb/a1.webp'));
     expect(html).toContain('alt="Maceta &quot;x&quot; onerror=alert(1) con flores"');
     expect(html).not.toMatch(/<img[^>]*" onerror=/);
@@ -382,6 +383,31 @@ describe('páginas de la galería', () => {
     expect(html).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
     expect(html).toMatch(/<textarea[^>]*id="f-alt_es"[^>]*required/);
     expect(html).toContain('minlength="5"');
+  });
+
+  it('los formularios de subir y de cambiar no traen textos de ayuda, pero sí etiquetas, contador y validaciones', async () => {
+    const HELP = ['Sacá una foto ahora o elegí una de tu galería', 'Las fotos se achican solas', 'Es para que lo lean personas que no ven bien', 'Mientras más chico el número', 'Lo que elegís', 'Son tres pasos', 'Paso 1', 'Paso 2', 'Paso 3', 'Para poner otra foto o video', 'No pasa nada, no se perdió'];
+    const text = (html: string) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    // subir: en blanco y con un error de validación (alt corto), que vuelve con la cookie de un solo uso
+    const blank = (await render(NewPage, '/admin/galeria/nueva')).html;
+    const bad = await call(create, '/api/admin/media', { form: imageForm({ alt_es: 'abc' }), accept: 'text/html' });
+    const withError = (await render(NewPage, '/admin/galeria/nueva', { cookie: `__Host-flash=${bad.jar.sets[0]!.value}` })).html;
+    expect(withError).toMatch(/Revisá (este dato|estos datos)/);
+    expect(withError).toContain('id="e-alt_es"');
+    expect(withError).toContain('aria-invalid="true"');
+    expect(withError).toMatch(/<textarea[^>]*aria-describedby="c-alt_es e-alt_es"/);
+    // cambiar una foto
+    await call(create, '/api/admin/media');
+    const id = (await rows())[0]!.id;
+    const edit = (await render(EditPage, `/admin/galeria/${id}`, { params: { id } })).html;
+    for (const [what, html] of [['subir', blank], ['subir con error', withError], ['cambiar', edit]] as const) {
+      for (const w of HELP) expect(text(html), `${what}: ${w}`).not.toContain(w);
+      expect(html, what).not.toMatch(/class="adm-hint"[^>]*id="h-/);
+      expect(html, what).toContain('<label for="f-alt_es">Contá qué se ve en la foto</label>');
+      expect(html, what).toContain('id="c-alt_es"'); // contador de letras
+      expect(html, what).toMatch(/placeholder="Ej\.: /); // el ejemplo corto reemplaza al texto de ayuda
+    }
+    expect(blank).toContain('aria-label="Los 3 pasos"'); // el avance de la subida se mantiene
   });
 
   it('editar: muestra la foto y el formulario; id inexistente o inválido da 404 amigable', async () => {

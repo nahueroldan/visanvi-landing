@@ -1,26 +1,43 @@
 ---
 import Layout from './Layout.astro';
+import PublishModal from '../components/PublishModal.astro';
 import { helpLink, HELP_BUTTON, HELP_FALLBACK } from '../lib/admin-help';
+import type { SiteState } from '../lib/publish';
 import { serverEnv } from '../lib/server-env';
 // `back`: a dónde vuelve el "← Volver" (la pantalla anterior lógica). Sin `back` (el Inicio) no se muestra.
 // `current`: pantalla actual; solo el Inicio se marca con aria-current en la barra.
-interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar' | 'ayuda'; back?: string; backLabel?: string }
-const { title, current = 'panel', back, backLabel = '← Volver' } = Astro.props;
+// `bar`: pantallas de edición con la barra de acciones fija arriba ("Ver cómo queda" y "Publicar") y el título corto de la
+// pantalla (`short`) en la misma línea que "← Volver"; ese título es el h1 de la pantalla. `state` null: sin base (no se puede publicar).
+// `preview`: a dónde lleva "Ver cómo queda".
+interface Bar { state: SiteState | null; short: string; preview?: string }
+interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar' | 'ayuda'; back?: string; backLabel?: string; bar?: Bar }
+const { title, current = 'panel', back, backLabel = '← Volver', bar } = Astro.props;
 const help = helpLink(serverEnv(), title);
+const dirty = !!bar?.state?.dirty;
 ---
 <Layout title={`${title} | Visanvi`} description="Panel de administración" noindex panel>
-  <header class="adm-bar">
+  <header class:list={['adm-bar', bar && 'adm-bar--tools']}>
     <nav class="adm-nav" aria-label="Menú">
       {back && <a href={back} class="adm-back">{backLabel}</a>}
+      {bar && <h1 class="adm-bar-title">{bar.short}</h1>}
       <a href="/admin" class="adm-home" aria-current={current === 'panel' ? 'page' : undefined}>Inicio</a>
     </nav>
+    {bar && (
+      <div class="adm-tools" role="group" aria-label="Acciones">
+        <a href={bar.preview ?? '/admin/vista-previa'} class="btn btn-ghost">Ver cómo queda</a>
+        {dirty
+          ? <a href="/admin/publicar" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>
+          : <button type="button" class="btn btn-primary adm-publish" disabled>Publicar</button>}
+      </div>
+    )}
   </header>
+  {bar && dirty && <PublishModal dirty />}
   <main id="main" class="adm-main">
     <slot />
     <aside class="adm-help" aria-label="Ayuda">
       {current !== 'ayuda' && <a href="/admin/ayuda" class="btn btn-ghost adm-guide-link">Ayuda: guías paso a paso</a>}
       {help
-        ? <a href={help} class="btn adm-help-btn" target="_blank" rel="noopener noreferrer" aria-label={`${HELP_BUTTON} (se abre en otra ventana)`}>{HELP_BUTTON}</a>
+        ? <a href={help} class="adm-help-btn" target="_blank" rel="noopener noreferrer" aria-label={`${HELP_BUTTON} (se abre en otra ventana)`}>{HELP_BUTTON}</a>
         : <p class="adm-help-text">{HELP_FALLBACK}</p>}
     </aside>
   </main>
@@ -35,10 +52,24 @@ const help = helpLink(serverEnv(), title);
   .adm-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 1.25rem; border-radius: 9999px; font-weight: 800; color: var(--color-forest); border-width: 2px; border-style: solid; border-color: var(--color-forest); }
   .adm-nav a:hover { background: var(--color-sage-soft); }
   .adm-nav a[aria-current='page'] { background: var(--color-forest); color: var(--color-cream); }
+  /* Pantallas de edición: encabezado fijo y compacto. Primera línea: "← Volver", el título corto y "Inicio". Segunda: las dos
+     acciones ("Ver cómo queda" y "Publicar"). Así lo primero que se ve debajo es el contenido de la pantalla. */
+  .adm-bar--tools { position: sticky; top: 0; z-index: 40; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+  .adm-bar--tools .adm-nav { padding: 0.375rem 0.75rem 0; gap: 0.5rem; flex-wrap: nowrap; }
+  .adm-bar-title { flex: 1 1 0; min-width: 0; margin: 0; font-family: var(--font-sans); font-size: 1.25rem; font-weight: 800; line-height: 1.1; color: var(--color-forest); text-align: center; overflow-wrap: anywhere; }
+  .adm-bar--tools .adm-nav a { padding: 0 0.875rem; }
+  .adm-tools { max-width: 40rem; margin: 0 auto; padding: 0.375rem 0.75rem 0.5rem; display: flex; gap: 0.5rem; }
+  .adm-tools .btn { flex: 1 1 0; min-width: 0; width: 100%; min-height: 56px; padding: 0.25rem 0.5rem; font-size: 1.25rem; line-height: 1.15; text-align: center; }
+  .adm-tools .btn-primary { background: #7a3f0e; color: #fff; }
+  .adm-tools .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+  .adm-dot { display: inline-block; width: 0.875rem; height: 0.875rem; margin-left: 0.5rem; border-radius: 9999px; background: #fff; border-width: 3px; border-style: solid; border-color: #f4b6c0; flex: none; }
+  /* Pantalla muy baja o muy angosta (celular de costado, letra al 200 %): un encabezado fijo taparía media pantalla */
+  @media (max-height: 34rem), (max-width: 16rem) { .adm-bar--tools { position: static; } .adm-bar--tools .adm-nav { flex-wrap: wrap; } .adm-tools { flex-direction: column; } .adm-bar-title { flex: 1 1 100%; text-align: left; } }
+  html:has(.adm-bar--tools) { scroll-padding-top: 9rem; }
   .adm-main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; font-size: 1.25rem; line-height: 1.55; overflow-wrap: anywhere; }
-  .adm-main :is(h1, h2, h3):where(:not(.adm-live-body *, .adm-ed-stage *)) { font-family: var(--font-sans); font-weight: 800; line-height: 1.2; color: var(--color-forest); }
-  .adm-main h1:where(:not(.adm-live-body *, .adm-ed-stage *)) { font-size: 2rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
-  .adm-main h2:where(:not(.adm-live-body *, .adm-ed-stage *)) { font-size: 1.5rem; margin-top: 2.5rem; }
+  .adm-main :is(h1, h2, h3):where(:not(.adm-ed-stage *)) { font-family: var(--font-sans); font-weight: 800; line-height: 1.2; color: var(--color-forest); }
+  .adm-main h1:where(:not(.adm-ed-stage *)) { font-size: 2rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
+  .adm-main h2:where(:not(.adm-ed-stage *)) { font-size: 1.5rem; margin-top: 2.5rem; }
   .adm-lead { color: var(--color-ink); margin-top: 0.75rem; overflow-wrap: anywhere; }
   .adm-actions { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem; }
   .adm-actions form { display: contents; }
@@ -77,9 +108,9 @@ const help = helpLink(serverEnv(), title);
   .adm-foot { margin-top: 3rem; padding-top: 1.5rem; border-top: 2px solid var(--color-line); display: grid; gap: 1.5rem; }
   .adm-foot .adm-actions { margin-top: 0; }
   .adm-link { display: inline-flex; align-items: center; min-height: 56px; font-weight: 800; color: var(--color-forest); text-decoration: underline; text-underline-offset: 4px; }
-  .adm-help { margin-top: 3rem; padding-top: 1.5rem; border-top: 2px solid var(--color-line); }
-  .adm-main .adm-help-btn { background: #14532d; color: #fff; width: 100%; }
-  .adm-main .adm-help-btn:hover { background: #0d3a1f; }
+  .adm-help { margin-top: 2rem; padding-top: 0.5rem; border-top: 2px solid var(--color-line); }
+  .adm-main .adm-help-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 0.5rem 1rem; text-align: center; font-weight: 700; color: var(--color-forest); text-decoration: underline; text-underline-offset: 4px; }
+  .adm-main .adm-help-btn:hover { background: var(--color-sage-soft); }
   .adm-help-text { margin: 0; color: var(--color-ink); font-weight: 700; }
   .adm-list { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: 1.25rem; }
   .adm-list > li { min-width: 0; }
@@ -92,7 +123,6 @@ const help = helpLink(serverEnv(), title);
   .adm-card .adm-actions { margin-top: 1rem; }
   .adm-danger { margin-top: 2rem; padding-top: 1.5rem; border-top: 2px dashed #8f2a3d; }
   .adm-danger .adm-actions { margin-top: 0; }
-  .adm-danger-title { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 800; color: #7a1f30; }
   .adm-confirm { border-width: 2px; border-style: solid; border-color: #8f2a3d; border-radius: 9999px; background: #fff; color: #7a1f30; }
   .adm-confirm[open] { border-radius: 20px; padding-bottom: 1.25rem; background: #fff5f6; }
   .adm-confirm > summary { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0.5rem 1.5rem; font-weight: 800; font-size: 1.25rem; text-align: center; cursor: pointer; list-style: none; border-radius: 9999px; }
@@ -115,6 +145,8 @@ const help = helpLink(serverEnv(), title);
   .adm-summary a { display: inline-flex; align-items: center; min-height: 56px; color: #7a1f30; font-weight: 800; text-decoration: underline; }
   .adm-media { display: flex; gap: 1rem; align-items: flex-start; margin-top: 0.75rem; }
   .adm-media-body { min-width: 0; flex: 1; }
+  /* Letra al 200 %: la miniatura y los datos van uno debajo del otro para que nada se salga de la pantalla */
+  @media (max-width: 16rem) { .adm-media { flex-direction: column; } .adm-media-body { flex: none; width: 100%; } .adm-main .chip { white-space: normal; } }
   .adm-thumb { width: 96px; height: 120px; flex: none; object-fit: cover; border-radius: 14px; background: var(--color-sage-soft); }
   .adm-preview { margin-top: 0.75rem; }
   .adm-preview img, .adm-preview video { max-width: 100%; max-height: 18rem; border-radius: 16px; background: var(--color-sage-soft); }
@@ -123,14 +155,6 @@ const help = helpLink(serverEnv(), title);
   .adm-progress div { height: 100%; width: 0; background: var(--color-forest); }
   .adm-filebox { padding: 1rem 1.25rem; border-width: 2px; border-style: dashed; border-color: var(--color-forest); border-radius: 16px; }
   .adm-row { display: grid; gap: 1.5rem; }
-  .adm-kicker { margin: 0.5rem 0 0; font-weight: 800; color: var(--color-ink); }
-  .adm-kicker + h1 { margin-top: 0.25rem; }
-  .adm-first { margin-top: 2rem; }
-  .adm-quote { margin: 0.5rem 0 0; padding: 0.75rem 1rem; border-left: 6px solid var(--color-forest); border-radius: 8px; background: #fff; color: var(--color-ink); white-space: pre-line; overflow-wrap: anywhere; }
-  .adm-today { margin-top: 1.5rem; }
-  .adm-today h2 { font-size: 1.25rem; margin-top: 0; }
-  .adm-today--new { border-width: 3px; border-style: solid; border-color: var(--color-rosa-deep); background: #fff5f6; }
-  .adm-texts { list-style: none; }
   .adm-pending { margin-top: 1.25rem; }
   .adm-pending h2 { font-size: 1.375rem; margin-top: 0; }
   .adm-pending ul { margin: 0.75rem 0 0; padding-left: 1.25rem; }
@@ -148,21 +172,6 @@ const help = helpLink(serverEnv(), title);
   .adm-result--warn h1 { color: #7a1f30; }
   .adm-more { margin-top: 2rem; }
   .adm-more a { display: inline-flex; align-items: center; min-height: 56px; padding-right: 0.5rem; font-weight: 800; color: var(--color-forest); text-decoration: underline; text-underline-offset: 4px; }
-  /* Tarjeta "Así se va a ver" (LivePreviewCard): la parte real de la página, achicada para entrar en el celular. El contenido
-     reproduce el tamaño del sitio (es una vista previa: no sigue la regla de 20 px del panel). El zoom hace que la parte se
-     arme como en un celular (hasta 40 rem), una tablet (hasta 64 rem) o una compu; los puntos de corte de la página
-     dependen de la ventana, por eso el zoom cambia con ella. Sin movimiento de lugar: solo el color de fondo cambia. */
-  .adm-live { margin-top: 1.5rem; padding: 1rem; }
-  .adm-live h2 { margin-top: 0; font-size: 1.375rem; color: var(--color-forest); }
-  .adm-live-body { margin-top: 1rem; border-width: 2px; border-style: dashed; border-color: var(--color-sage); border-radius: 16px; background: var(--color-cream); overflow: clip; pointer-events: none; user-select: none; }
-  .adm-live-zoom { zoom: 0.8; font-family: var(--font-sans); font-size: 1.0625rem; line-height: 1.6; text-align: left; font-weight: 400; overflow-wrap: break-word; }
-  @media (min-width: 40rem) { .adm-live-zoom { zoom: 0.75; } }
-  @media (min-width: 64rem) { .adm-live-zoom { zoom: 0.55; } }
-  @media (min-width: 80rem) { .adm-live-zoom { zoom: 0.45; } }
-  .adm-live-body section { padding-top: 1rem; padding-bottom: 1rem; }
-  .adm-live-body .pt-24 { padding-top: 1rem; }
-  .adm-live-warn { font-weight: 800; color: #7a1f30; }
-  .adm-live-empty { opacity: 0.55; }
   /* Formularios cortos: opciones grandes en vez de listas desplegables, y "más datos" apartado y cerrado. */
   .adm-fieldset { min-width: 0; margin: 0; padding: 0; border-width: 0; }
   .adm-field legend { padding: 0; }
@@ -183,7 +192,6 @@ const help = helpLink(serverEnv(), title);
   .adm-steps3 { margin: 1.25rem 0 0; padding: 0.75rem 1rem; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 16px; background: var(--color-paper); }
   .adm-steps3 li { display: flex; align-items: center; gap: 0.5rem; }
   .adm-steps3 .is-now .adm-step-n, .adm-steps3 .is-done .adm-step-n { background: var(--color-forest); color: var(--color-cream); }
-  .adm-main .adm-step-title { margin: 0; font-size: 1.375rem; }
   .adm-picks { display: grid; gap: 1rem; margin-top: 1rem; }
   .adm-field .adm-pick { display: flex; align-items: center; justify-content: center; min-height: 72px; margin: 0; font-size: 1.375rem; cursor: pointer; }
   .adm-field .adm-pick.btn-primary { color: #fff; }
@@ -193,7 +201,12 @@ const help = helpLink(serverEnv(), title);
   .adm-mov { margin-top: 1rem; padding: 1rem 1.25rem; border-radius: 16px; background: #f8dfe3; color: #5c1522; font-weight: 700; }
   .adm-mov .adm-steps { margin-top: 0; }
   .adm-main .adm-mov-btn { margin-top: 1rem; width: 100%; background: #14532d; color: #fff; }
-  .adm-note--big { padding: 1.25rem 1.5rem; font-size: 1.5rem; }
+  .adm-note--compact { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.75rem; padding: 0.5rem 0.75rem 0.5rem 1rem; }
+  .adm-note--compact p { flex: 1 1 12rem; min-width: 0; }
+  .adm-note--compact .adm-actions { flex: 1 1 100%; margin-top: 0; }
+  .adm-note-close { flex: none; min-height: 56px; min-width: 56px; padding: 0 1rem; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 9999px; background: transparent; color: var(--color-forest); font: inherit; font-weight: 800; cursor: pointer; }
+  .adm-note-close:hover { background: #fff; }
+  .adm-note-close[hidden] { display: none; }
   /* Ayuda y bienvenida. */
   .adm-welcome { margin-top: 1.5rem; padding: 1.25rem; border-width: 3px; border-style: solid; border-color: var(--color-forest); border-radius: 20px; background: var(--color-paper); }
   .adm-welcome h2 { margin: 0; font-size: 1.5rem; }

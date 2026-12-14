@@ -1,91 +1,13 @@
 ---
-import { getEntry } from 'astro:content';
-import AdminNote from '../../../../components/AdminNote.astro';
-import LivePreviewCard from '../../../../components/LivePreviewCard.astro';
-import TextFieldCard from '../../../../components/TextFieldCard.astro';
-import AdminLayout from '../../../../layouts/AdminLayout.astro';
-import { TEXT_MESSAGES } from '../../../../lib/admin-http';
-import { getDb } from '../../../../lib/db';
-import type { TextRow } from '../../../../lib/editable-texts';
-import { applyTextOverrides, effectiveRows, effectiveText, fieldSlug, getField, parseFieldSlug, parseSection, screenOf, screensOf, statusOf } from '../../../../lib/editable-texts';
-import { takeFlash } from '../../../../lib/flash';
 import { errorPage } from '../../../../lib/http';
-import { serverEnv } from '../../../../lib/server-env';
-import { loadTexts } from '../../../../lib/texts-repo';
-import { hideMocks, visibleFaq, visibleItems } from '../../../../lib/visibility';
+import { parseSection } from '../../../../lib/editable-texts';
 
 export const prerender = false;
 
-// Un texto por pantalla. La sección y el texto salen de la lista blanca: cualquier otra cosa (`%2f`, `..`, mayúsculas, un texto
-// de otra sección) es un 404 sin tocar la base.
+// Las pantallas por texto (/admin/textos/<sección>/<texto>) ya no existen: los textos se cambian en el editor en línea de la
+// sección. La dirección vieja lleva a la sección con un 301 para no dejar enlaces rotos. La sección sale de la lista blanca.
 if (!Astro.locals.user) return Astro.redirect('/api/auth/login');
-Astro.response.headers.set('Cache-Control', 'no-store');
-
 const section = parseSection(Astro.params.seccion);
-const asked = section ? parseFieldSlug(section.id, Astro.params.campo) : null;
-if (!section || !asked) return errorPage(404, 'No encontramos ese texto', 'La dirección no es la correcta. No pasa nada, no se perdió nada.', { href: '/admin/textos', label: '← Volver a Cambiar un texto' });
-// La palabra en verde se cambia junto con el título: su dirección lleva a la pantalla del título.
-const field = screenOf(asked);
-if (field.key !== asked.key) return Astro.redirect(`/admin/textos/${section.id}/${fieldSlug(field)}`);
-const pair = field.key === 'hero.title' ? getField('hero.highlight') : null;
-
-const db = await getDb('rw', serverEnv());
-if (!db) Astro.response.status = 503;
-const rows: Map<string, TextRow> = db ? await loadTexts(db) : new Map();
-const flash = takeFlash(Astro.cookies, Astro.url, field.key);
-if (flash) Astro.response.status = 422;
-const errors: Record<string, string> = flash?.errors ?? {};
-const sent: Record<string, string> = (flash?.values as Record<string, string> | undefined) ?? {};
-const okKey = Astro.url.searchParams.get('ok') ?? '';
-const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
-
-const all = screensOf(section.id);
-const at = all.findIndex((t) => t.key === field.key);
-const next = all[at + 1];
-const keys = pair ? [field, pair] : [field];
-// Lo que ve el público hoy (lo publicado, o el texto de siempre) y, aparte, el cambio que todavía no se publicó.
-const live = keys.map((k) => effectiveText(k.key, rows.get(k.key), 'published'));
-const draft = keys.map((k) => effectiveText(k.key, rows.get(k.key), 'draft'));
-const hasDraft = keys.some((k) => statusOf(rows.get(k.key)) === 'cambiado') && draft.some((d, i) => d !== live[i]);
-const value = (k: typeof field, i: number) => sent[k.key] ?? draft[i]!;
-const again = next ? { href: `/admin/textos/${section.id}/${fieldSlug(next)}`, label: 'Seguir con el siguiente texto' } : { href: `/admin/textos/${section.id}`, label: 'Volver a la lista' };
-const mainPart = { field, value: value(field, 0), error: errors[field.key] };
-const highlightPart = pair ? { field: pair, value: value(pair, 1), error: errors[pair.key] } : undefined;
-const where = `/admin/vista-previa#${section.anchor}`;
-// La parte de la página donde vive este texto, con lo guardado (borrador o publicado): lo mismo que la vista previa completa
-const entry = await getEntry('site', 'es');
-if (!entry) throw new Error('Falta src/content/site/es.json');
-const env = serverEnv();
-const site = applyTextOverrides(entry.data, effectiveRows(rows.values(), 'draft'), (m) => console.warn(m));
-const hide = hideMocks(env);
+if (!section) return errorPage(404, 'No encontramos esa parte', 'La dirección no es la correcta. No pasa nada, no se perdió nada.', { href: '/admin/textos', label: '← Volver a Cambiar un texto' });
+return Astro.redirect(`/admin/textos/${section.id}`, 301);
 ---
-<AdminLayout title={`Texto ${at + 1} de ${all.length}: ${section.title}`} current="textos" back={`/admin/textos/${section.id}`}>
-  <p class="adm-kicker">{section.title}</p>
-  <h1>Texto {at + 1} de {all.length}</h1>
-  <p class="adm-lead">{field.label}</p>
-  {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
-  {message && <AdminNote message={message} again={okKey === 'anterior' ? undefined : again} view={where} />}
-
-  <section class="paper adm-card adm-today" aria-labelledby="hoy">
-    <h2 id="hoy">Así está hoy en la página</h2>
-    <p class="adm-quote">{live[0]}</p>
-    {pair && <p class="adm-meta">Palabra en verde: <strong>{live[1]}</strong></p>}
-  </section>
-  {hasDraft && (
-    <section class="paper adm-card adm-today adm-today--new" aria-labelledby="tu-cambio">
-      <h2 id="tu-cambio">Tu cambio, todavía no se ve</h2>
-      <p class="adm-quote">{draft[0]}</p>
-      {pair && <p class="adm-meta">Palabra en verde: <strong>{draft[1]}</strong></p>}
-    </section>
-  )}
-
-  <TextFieldCard
-    main={mainPart}
-    highlight={highlightPart}
-    row={rows.get(field.key)}
-    highlightRow={pair ? rows.get(pair.key) : undefined}
-    hasNext={!!next}
-  >
-    <LivePreviewCard section={section} site={site} testimonials={visibleItems(site.clients.items, hide)} faq={visibleFaq(site.faq.items, hide)} where={where} live editing={field.key} />
-  </TextFieldCard>
-</AdminLayout>

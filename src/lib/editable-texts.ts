@@ -7,7 +7,7 @@ import { siteSchema, type SiteData } from './schemas';
 export type TextKind = 'line' | 'paragraph';
 export type SectionId = 'portada' | 'que-hacemos' | 'talleres' | 'galeria' | 'clientes' | 'como-encargar' | 'preguntas' | 'contacto';
 
-export interface TextField { key: string; section: SectionId; label: string; help?: string; kind: TextKind; max: number }
+export interface TextField { key: string; section: SectionId; label: string; kind: TextKind; max: number }
 export interface Section { id: SectionId; title: string; intro: string; /** id de la sección en la home pública */ anchor: string }
 
 export const SECTIONS: readonly Section[] = [
@@ -29,14 +29,14 @@ export const HOME_PART: Record<SectionId, HomePart> = {
 };
 export const parseSection = (v: unknown): Section | null => SECTIONS.find((s) => s.id === v) ?? null;
 
-const f = (section: SectionId, key: string, label: string, kind: TextKind, max: number, help?: string): TextField => ({ key, section, label, kind, max, help });
+const f = (section: SectionId, key: string, label: string, kind: TextKind, max: number): TextField => ({ key, section, label, kind, max });
 const LINES = ['Macetas pintadas a mano', 'Kokedamas', 'Arreglos', 'Souvenirs'];
 const STEPS = ['Primer paso', 'Segundo paso', 'Tercer paso'];
 
 export const TEXT_FIELDS: readonly TextField[] = [
   f('portada', 'hero.eyebrow', 'Frase chica sobre el título de la portada', 'line', 60),
-  f('portada', 'hero.title', 'Título principal de la portada', 'line', 100, 'Tiene que incluir la palabra en verde que figura abajo.'),
-  f('portada', 'hero.highlight', 'Frase destacada del título (lleva la pincelada verde)', 'line', 60, 'Tiene que estar escrita igual dentro del título principal.'),
+  f('portada', 'hero.title', 'Título principal de la portada', 'line', 100),
+  f('portada', 'hero.highlight', 'Frase destacada del título (lleva la pincelada verde)', 'line', 60),
   f('portada', 'hero.subtitle', 'Texto debajo del título de la portada', 'paragraph', 300),
   f('portada', 'hero.cta', 'Botón principal de la portada (WhatsApp)', 'line', 40),
   f('portada', 'hero.secondaryCta', 'Botón secundario de la portada', 'line', 40),
@@ -69,28 +69,8 @@ const FIELD_BY_KEY = new Map(TEXT_FIELDS.map((t) => [t.key, t]));
 export const getField = (key: unknown): TextField | null => (typeof key === 'string' ? (FIELD_BY_KEY.get(key) ?? null) : null);
 export const fieldsOf = (section: SectionId) => TEXT_FIELDS.filter((t) => t.section === section);
 
-// Una pantalla por texto: `/admin/textos/<seccion>/<campo>`. El id de la dirección es la clave sin puntos y en minúsculas
-// (`hero.secondaryCta` -> `hero-secondarycta`). La frase destacada no tiene pantalla propia: se cambia junto con el título.
-const HIGHLIGHT_KEY = 'hero.highlight';
-export const fieldSlug = (field: TextField): string => field.key.replaceAll('.', '-').toLowerCase();
-/** Los textos de una sección que tienen su propia pantalla, en orden. */
-export const screensOf = (section: SectionId): TextField[] => fieldsOf(section).filter((t) => t.key !== HIGHLIGHT_KEY);
-/** Texto de la sección según el id de la dirección (lista blanca: cualquier otra cosa es null). Acepta el de la frase destacada. */
-export const parseFieldSlug = (section: SectionId, slug: unknown): TextField | null =>
-  typeof slug === 'string' ? (fieldsOf(section).find((t) => fieldSlug(t) === slug) ?? null) : null;
-/** La pantalla que edita este texto (la frase destacada se edita en la del título). */
-export const screenOf = (field: TextField): TextField => (field.key === HIGHLIGHT_KEY ? (getField('hero.title') as TextField) : field);
-
 /** Un texto del editor en línea de una sección: valor guardado (`base`), valor en pantalla (`value`, el escrito si hubo error) y su versión. */
 export interface EditorField { field: TextField; base: string; value: string; rev: number; error?: string; sent: boolean }
-
-/** Ayuda en lenguaje simple y un ejemplo (el texto de siempre, tal cual figura en la página). */
-export function textHelp(field: TextField): { help: string; example: string } {
-  const base = field.kind === 'line' ? 'Una frase corta, en una sola línea.' : 'Podés escribir una o dos oraciones.';
-  const orig = defaultText(field.key);
-  const short = [...orig].length > 140 ? `${[...orig].slice(0, 140).join('').trimEnd()}…` : orig;
-  return { help: field.help ? `${base} ${field.help}` : base, example: short };
-}
 
 // ---------------------------------------------------------------------------
 // Listas: testimonios y preguntas frecuentes (ids estables, orden = orden del arreglo)

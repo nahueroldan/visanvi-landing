@@ -1,5 +1,5 @@
 ---
-import { WHEN_LIVE_MEDIA } from '../lib/admin-http';
+import { lettersLeft } from '../lib/admin-help';
 import { ACCEPT_CAMERA, ACCEPT_GALLERY, MOV_HELP_BUTTON, MOV_STEPS, RETRY_LABEL } from '../lib/media-client';
 import { ALT_EXAMPLES, CATEGORY_LABELS, EDIT_FIELDS, MEDIA_LIMITS, mediaMoreOpen, SORT_MAX, type EditField, type MediaValues } from '../lib/media-form';
 import { GALLERY_CATEGORIES } from '../lib/schemas';
@@ -18,11 +18,12 @@ const total = failed.length + (fileError ? 1 : 0);
 const uploaded = create && values.src !== '' && values.src.startsWith('https://');
 const open = mediaMoreOpen(values, errors, create);
 const example = ALT_EXAMPLES[values.category as keyof typeof ALT_EXAMPLES] ?? ALT_EXAMPLES.macetas;
-const a11y = (f: EditField, hint = false) => ({
+const a11y = (f: EditField, counter = false) => ({
   id: `f-${f}`,
   name: f,
   'aria-invalid': errors[f] ? ('true' as const) : undefined,
-  'aria-describedby': [hint ? `h-${f}` : '', errors[f] ? `e-${f}` : ''].filter(Boolean).join(' ') || undefined,
+  'aria-describedby': [counter ? `c-${f}` : '', errors[f] ? `e-${f}` : ''].filter(Boolean).join(' ') || undefined,
+  ...(counter ? { 'data-count': `c-${f}` } : {}),
 });
 ---
 <form method="post" action={action} class="adm-form" data-once={create ? undefined : ''} data-media-form data-uploaded={uploaded ? 'true' : 'false'}>
@@ -30,7 +31,6 @@ const a11y = (f: EditField, hint = false) => ({
   {total > 0 && (
     <div class="adm-summary" role="alert" tabindex="-1" autofocus>
       <h2>Revisá {total === 1 ? 'este dato' : 'estos datos'}</h2>
-      <p>No pasa nada, no se perdió nada de lo que escribiste.</p>
       <ul>
         {fileError && <li><a href="#f-file">{fileError}</a></li>}
         {failed.map((f) => <li><a href={`#f-${f}`}>{errors[f]}</a></li>)}
@@ -45,17 +45,11 @@ const a11y = (f: EditField, hint = false) => ({
     </ol>
   )}
   {create && (
-    <div class="adm-field adm-filebox" id="f-file">
-      <h2 class="adm-step-title">Paso 1: la foto o el video</h2>
-      {uploaded ? (
-        <p class="adm-hint" id="h-file">Ya elegiste el archivo: completá los datos y guardá. Si querés cambiarlo, elegí otro.</p>
-      ) : (
-        <p class="adm-hint" id="h-file">Sacá una foto ahora o elegí una de tu galería. Las fotos se achican solas y se les quita el lugar donde se sacaron. Los videos pueden durar hasta 45 segundos.</p>
-      )}
+    <div class="adm-field adm-filebox" id="f-file" role="group" aria-label="Foto o video">
       <div class="adm-picks">
-        <input type="file" class="adm-sr" id="f-file-camera" accept={ACCEPT_CAMERA} capture="environment" aria-describedby={fileError ? 'h-file e-file' : 'h-file'} data-file />
+        <input type="file" class="adm-sr" id="f-file-camera" accept={ACCEPT_CAMERA} capture="environment" aria-describedby={fileError ? 'e-file' : undefined} data-file />
         <label for="f-file-camera" class="btn btn-primary adm-pick">Sacar una foto ahora</label>
-        <input type="file" class="adm-sr" id="f-file-gallery" accept={ACCEPT_GALLERY} aria-describedby={fileError ? 'h-file e-file' : 'h-file'} data-file />
+        <input type="file" class="adm-sr" id="f-file-gallery" accept={ACCEPT_GALLERY} aria-describedby={fileError ? 'e-file' : undefined} data-file />
         <label for="f-file-gallery" class="btn btn-ghost adm-pick">Elegir de mi galería</label>
       </div>
       <p class="adm-error" id="e-file" role="alert" data-file-error hidden={!fileError}>{fileError ?? ''}</p>
@@ -78,10 +72,9 @@ const a11y = (f: EditField, hint = false) => ({
     </div>
   )}
   <div class="adm-field">
-    {create && <h2 class="adm-step-title">Paso 2: contá qué se ve</h2>}
     <label for="f-alt_es">{labels.alt_es}</label>
     <textarea {...a11y('alt_es', true)} required minlength="5" maxlength={MEDIA_LIMITS.alt_es} rows="3" placeholder={`Ej.: ${example}`} data-alt>{values.alt_es}</textarea>
-    <p class="adm-hint" id="h-alt_es">Es para que lo lean personas que no ven bien. Escribí una frase corta, de 5 a {MEDIA_LIMITS.alt_es} letras.{!create && ` Ej.: ${example}.`}</p>
+    <p class="adm-hint" id="c-alt_es">{lettersLeft([...values.alt_es].length, MEDIA_LIMITS.alt_es)}</p>
     {errors.alt_es && <p class="adm-error" id="e-alt_es">{errors.alt_es}</p>}
   </div>
   <details class="adm-extra" open={open}>
@@ -101,22 +94,19 @@ const a11y = (f: EditField, hint = false) => ({
       </div>
       <div class="adm-field">
         <label for="f-sort_order">{labels.sort_order}</label>
-        <input type="number" {...a11y('sort_order', true)} value={values.sort_order} min="0" max={SORT_MAX} step="1" inputmode="numeric" />
-        <p class="adm-hint" id="h-sort_order">Mientras más chico el número, más arriba.</p>
+        <input type="number" {...a11y('sort_order')} value={values.sort_order} min="0" max={SORT_MAX} step="1" inputmode="numeric" />
         {errors.sort_order && <p class="adm-error" id="e-sort_order">{errors.sort_order}</p>}
       </div>
-      <fieldset class="adm-field adm-fieldset" aria-describedby={['h-status', errors.status ? 'e-status' : ''].filter(Boolean).join(' ')}>
+      <fieldset class="adm-field adm-fieldset" aria-describedby={errors.status ? 'e-status' : undefined}>
         <legend>{labels.status}</legend>
         <div class="adm-choices">
           <label class="adm-choice" for="f-status"><input type="radio" id="f-status" name="status" value="published" checked={values.status === 'published'} /><span>Sí</span></label>
           <label class="adm-choice" for="f-status-draft"><input type="radio" id="f-status-draft" name="status" value="draft" checked={values.status !== 'published'} /><span>Todavía no</span></label>
         </div>
-        <p class="adm-hint" id="h-status">{WHEN_LIVE_MEDIA}</p>
         {errors.status && <p class="adm-error" id="e-status">{errors.status}</p>}
       </fieldset>
     </div>
   </details>
-  {create && <h2 class="adm-step-title">Paso 3: guardar</h2>}
   <div class="adm-actions">
     <button type="submit" class="btn btn-primary" data-submit>{submit}</button>
     <a href={cancelHref} class="btn btn-ghost">Volver sin guardar</a>

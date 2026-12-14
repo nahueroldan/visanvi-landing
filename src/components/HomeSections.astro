@@ -11,10 +11,10 @@ import type { EventData, GalleryItemData, SiteData } from '../lib/schemas';
 import { fillTemplate, waLink } from '../lib/whatsapp';
 
 // Una parte de la home (portada, qué hacemos, talleres, galería, clientes, cómo encargar, preguntas o contacto). La usan
-// HomePage (la página pública y la vista previa del panel) y la tarjeta "Así se va a ver" de la pantalla de cada texto
-// (LivePreviewCard): es el MISMO marcado, no una copia. `preview` es lo mismo que en HomePage (sin atributos style, sin
-// scripts). `live` (solo la tarjeta del panel) agrega `data-live-key` a cada texto editable para que public/admin-live.js
-// lo actualice al escribir; en el sitio público nunca se emite ninguno.
+// HomePage (la página pública y la vista previa del panel) y el editor en línea de textos del panel
+// (SectionEditor): es el MISMO marcado, no una copia. `preview` es lo mismo que en HomePage (sin atributos style, sin
+// scripts). `live` (solo el editor del panel) agrega `data-live-key` a cada texto editable para que public/admin-editor.js
+// lo encuentre; en el sitio público nunca se emite ninguno.
 interface Props {
   part: HomePart;
   site: SiteData;
