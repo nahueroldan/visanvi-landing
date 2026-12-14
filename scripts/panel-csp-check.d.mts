@@ -3,3 +3,4 @@ export interface PanelBuild { manifest: any; chunks: Record<string, string>; sou
 export function parseManifest(entrySource: string): any;
 export function checkPanelBuild(input: PanelBuild): string[];
 export function loadPanelBuild(rootDir: string): PanelBuild | null;
+export function panelSourceFiles(rootDir: string): string[];

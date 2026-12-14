@@ -220,7 +220,7 @@ describe('vocabulario sin jerga', () => {
     expect(text('eventos')).toContain('Talleres y ferias');
     expect(text('galeria')).toContain('Fotos y videos');
     expect(text('eventos/nuevo')).toContain('¿Mostrar en la página?');
-    expect(all['eventos/nuevo']!.html).toMatch(/<option value="published"[^>]*>Sí<\/option>\s*<option value="draft"[^>]*>Todavía no<\/option>/);
+    expect(all['eventos/nuevo']!.html).toMatch(/<input type="radio" id="f-status" name="status" value="published" checked><span>Sí<\/span>[\s\S]*<input type="radio" id="f-status-draft" name="status" value="draft"><span>Todavía no<\/span>/);
     expect(text('galeria/editar foto')).toContain('¿De qué es?');
     expect(text('galeria/editar foto')).toContain('Contá qué se ve en la foto');
     expect(text('galeria/editar foto')).toContain('Ej.: maceta pintada a mano con flores rosas');
@@ -468,7 +468,7 @@ describe('confirmaciones sin JavaScript', () => {
     expect(note).toContain('href="/admin/publicar"');
     expect(note).not.toContain('>Panel<');
     const ev = (await render(EventsIndex, '/admin/eventos?ok=guardado')).html;
-    expect(ev).toContain('Agregar otro taller o feria');
+    expect(ev).toContain('Agregar otro');
     expect(ev).toContain('Terminé, quiero publicar');
     const photo = (await render(MediaIndex, '/admin/galeria?ok=guardado')).html;
     expect(photo).toContain('Subir otra foto o video');

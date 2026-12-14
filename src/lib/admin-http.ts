@@ -11,10 +11,10 @@ export const NO_STORE = { 'Cache-Control': 'no-store' };
 export const see = (location: string): Response => new Response(null, { status: 303, headers: { Location: location, ...NO_STORE } });
 
 /** Mensajes de resultado que muestran las páginas (se eligen por clave: la URL nunca aporta texto). */
-export interface EventMessage { text: string; /** true: lo guardado todavía no se ve en la página, y la pantalla ofrece "Ver cómo queda" y "Terminé, quiero publicar". */ pending?: boolean }
+export interface EventMessage { text: string; /** true: aviso grande (letra de 24 px), para lo que se acaba de guardar. */ big?: boolean; /** true: lo guardado todavía no se ve en la página, y la pantalla ofrece "Ver cómo queda" y "Terminé, quiero publicar". */ pending?: boolean }
 export const EVENT_MESSAGES: Record<string, EventMessage> = {
-  creado_borrador: { text: 'Listo, lo guardaste. Todavía no se muestra en la página: cuando quieras, elegí "Sí" en "¿Mostrar en la página?".' },
-  creado_publicado: { text: 'Listo, lo guardaste. Todavía no se ve en la página: falta publicar.', pending: true },
+  creado_borrador: { text: 'Listo, lo guardaste. Todavía no se muestra en la página: cuando quieras, elegí "Sí" en "¿Mostrar en la página?".', big: true },
+  creado_publicado: { text: 'Listo, lo guardaste. Todavía no se ve en la página: falta publicar.', big: true, pending: true },
   duplicado: { text: 'Ese taller o feria ya estaba guardado (se apretó el botón dos veces). No pasa nada, no se repitió.' },
   guardado: { text: 'Listo, guardaste los cambios. Todavía no se ven en la página: falta publicar.', pending: true },
   estado: { text: 'Listo, lo cambiaste. Todavía no se ve en la página: falta publicar.', pending: true },
@@ -25,8 +25,8 @@ export const EVENT_MESSAGES: Record<string, EventMessage> = {
 
 /** Mensajes de resultado de Fotos y videos (mismas reglas que EVENT_MESSAGES). */
 export const MEDIA_MESSAGES: Record<string, EventMessage> = {
-  creado_borrador: { text: 'Listo, guardaste el archivo. Todavía no se muestra en la página: cuando quieras, elegí "Sí" en "¿Mostrar en la página?".' },
-  creado_publicado: { text: 'Listo, guardaste el archivo. Todavía no se ve en la página: falta publicar.', pending: true },
+  creado_borrador: { text: 'Listo, guardaste el archivo. Todavía no se muestra en la página: cuando quieras, elegí "Sí" en "¿Mostrar en la página?".', big: true },
+  creado_publicado: { text: 'Listo, guardaste el archivo. Todavía no se ve en la página: falta publicar.', big: true, pending: true },
   duplicado: { text: 'Ese archivo ya estaba guardado (se apretó el botón dos veces). No pasa nada, no se repitió.' },
   en_uso: { text: 'Ese archivo ya está en Fotos y videos. Elegí otro.' },
   guardado: { text: 'Listo, guardaste los cambios. Todavía no se ven en la página: falta publicar.', pending: true },

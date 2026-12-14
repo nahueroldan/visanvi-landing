@@ -4,7 +4,7 @@ import { helpLink, HELP_BUTTON, HELP_FALLBACK } from '../lib/admin-help';
 import { serverEnv } from '../lib/server-env';
 // `back`: a dónde vuelve el "← Volver" (la pantalla anterior lógica). Sin `back` (el Inicio) no se muestra.
 // `current`: pantalla actual; solo el Inicio se marca con aria-current en la barra.
-interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar'; back?: string; backLabel?: string }
+interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar' | 'ayuda'; back?: string; backLabel?: string }
 const { title, current = 'panel', back, backLabel = '← Volver' } = Astro.props;
 const help = helpLink(serverEnv(), title);
 ---
@@ -18,6 +18,7 @@ const help = helpLink(serverEnv(), title);
   <main id="main" class="adm-main">
     <slot />
     <aside class="adm-help" aria-label="Ayuda">
+      {current !== 'ayuda' && <a href="/admin/ayuda" class="btn btn-ghost adm-guide-link">Ayuda: guías paso a paso</a>}
       {help
         ? <a href={help} class="btn adm-help-btn" target="_blank" rel="noopener noreferrer" aria-label={`${HELP_BUTTON} (se abre en otra ventana)`}>{HELP_BUTTON}</a>
         : <p class="adm-help-text">{HELP_FALLBACK}</p>}
@@ -162,4 +163,48 @@ const help = helpLink(serverEnv(), title);
   .adm-live-body .pt-24 { padding-top: 1rem; }
   .adm-live-warn { font-weight: 800; color: #7a1f30; }
   .adm-live-empty { opacity: 0.55; }
+  /* Formularios cortos: opciones grandes en vez de listas desplegables, y "más datos" apartado y cerrado. */
+  .adm-fieldset { min-width: 0; margin: 0; padding: 0; border-width: 0; }
+  .adm-field legend { padding: 0; }
+  .adm-choices { display: grid; gap: 1rem; margin-top: 0.5rem; }
+  .adm-field .adm-choice { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; margin: 0; padding: 0.5rem 1rem; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 14px; background: #fff; color: var(--color-forest); font-weight: 800; cursor: pointer; }
+  .adm-field .adm-choice input { width: 1.75rem; min-width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; flex: none; accent-color: var(--color-forest); }
+  .adm-field .adm-choice:has(input:checked) { background: var(--color-forest); color: var(--color-cream); }
+  .adm-field .adm-choice:has(input:checked) input { accent-color: var(--color-cream); }
+  .adm-field .adm-choice:has(input:focus-visible) { box-shadow: 0 0 0 4px var(--color-rosa-deep); }
+  .adm-extra { border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 20px; background: var(--color-paper); }
+  .adm-extra > summary { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; padding: 0.5rem 1.25rem; font-weight: 800; color: var(--color-forest); cursor: pointer; list-style: none; border-radius: 20px; }
+  .adm-extra > summary::-webkit-details-marker { display: none; }
+  .adm-extra > summary::after { content: '+'; margin-left: auto; font-size: 1.75rem; line-height: 1; }
+  .adm-extra[open] > summary::after { content: '\2212'; }
+  .adm-extra-body { display: grid; gap: 1.5rem; padding: 0.5rem 1.25rem 1.25rem; }
+  .adm-extra-body > * { min-width: 0; }
+  /* Subir una foto: tres pasos, dos botones grandes y avisos en palabras. */
+  .adm-steps3 { margin: 1.25rem 0 0; padding: 0.75rem 1rem; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 16px; background: var(--color-paper); }
+  .adm-steps3 li { display: flex; align-items: center; gap: 0.5rem; }
+  .adm-steps3 .is-now .adm-step-n, .adm-steps3 .is-done .adm-step-n { background: var(--color-forest); color: var(--color-cream); }
+  .adm-main .adm-step-title { margin: 0; font-size: 1.375rem; }
+  .adm-picks { display: grid; gap: 1rem; margin-top: 1rem; }
+  .adm-field .adm-pick { display: flex; align-items: center; justify-content: center; min-height: 72px; margin: 0; font-size: 1.375rem; cursor: pointer; }
+  .adm-field .adm-pick.btn-primary { color: #fff; }
+  .adm-field .adm-sr { width: 1px; min-width: 0; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; opacity: 0; border-width: 0; }
+  .adm-field .adm-sr:focus-visible + .adm-pick { box-shadow: 0 0 0 4px var(--color-rosa-deep); }
+  .adm-retry { margin-top: 1rem; width: 100%; }
+  .adm-mov { margin-top: 1rem; padding: 1rem 1.25rem; border-radius: 16px; background: #f8dfe3; color: #5c1522; font-weight: 700; }
+  .adm-mov .adm-steps { margin-top: 0; }
+  .adm-main .adm-mov-btn { margin-top: 1rem; width: 100%; background: #14532d; color: #fff; }
+  .adm-note--big { padding: 1.25rem 1.5rem; font-size: 1.5rem; }
+  /* Ayuda y bienvenida. */
+  .adm-welcome { margin-top: 1.5rem; padding: 1.25rem; border-width: 3px; border-style: solid; border-color: var(--color-forest); border-radius: 20px; background: var(--color-paper); }
+  .adm-welcome h2 { margin: 0; font-size: 1.5rem; }
+  .adm-welcome h3 { margin: 1rem 0 0; font-size: 1.375rem; }
+  .adm-welcome p { margin: 0.25rem 0 0; }
+  .adm-guide { margin-top: 1.5rem; padding: 1.25rem; }
+  .adm-guide h2 { margin-top: 0; font-size: 1.5rem; }
+  .adm-guide-steps { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 1rem; }
+  .adm-guide-steps li { display: flex; align-items: flex-start; gap: 1rem; }
+  .adm-guide-steps img { flex: none; width: 64px; height: 64px; border-radius: 16px; background: var(--color-sage-soft); }
+  .adm-guide-steps p { margin: 0; min-width: 0; }
+  .adm-guide-n { display: block; font-weight: 800; color: var(--color-forest); }
+  .adm-main .adm-guide-link { width: 100%; margin-bottom: 1rem; }
 </style>
