@@ -1,6 +1,7 @@
 ---
 import Layout from './Layout.astro';
 import PublishModal from '../components/PublishModal.astro';
+import { previewHref, withFrom } from '../lib/back-targets';
 import { helpLink, HELP_BUTTON, HELP_FALLBACK } from '../lib/admin-help';
 import type { SiteState } from '../lib/publish';
 import { serverEnv } from '../lib/server-env';
@@ -8,8 +9,9 @@ import { serverEnv } from '../lib/server-env';
 // `current`: pantalla actual; solo el Inicio se marca con aria-current en la barra.
 // `bar`: pantallas de edición con la barra de acciones fija arriba ("Ver cómo queda" y "Publicar") y el título corto de la
 // pantalla (`short`) en la misma línea que "← Volver"; ese título es el h1 de la pantalla. `state` null: sin base (no se puede publicar).
-// `preview`: a dónde lleva "Ver cómo queda".
-interface Bar { state: SiteState | null; short: string; preview?: string }
+// `from`: el origen de esta pantalla en la lista blanca de src/lib/back-targets.ts; "Ver cómo queda" y "Publicar" lo llevan en
+// `?desde=` (y "Ver cómo queda" va al ancla de esa parte) para que el "← Volver" de allá regrese acá.
+interface Bar { state: SiteState | null; short: string; from?: string }
 interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar' | 'ayuda'; back?: string; backLabel?: string; bar?: Bar }
 const { title, current = 'panel', back, backLabel = '← Volver', bar } = Astro.props;
 const help = helpLink(serverEnv(), title);
@@ -24,9 +26,9 @@ const dirty = !!bar?.state?.dirty;
     </nav>
     {bar && (
       <div class="adm-tools" role="group" aria-label="Acciones">
-        <a href={bar.preview ?? '/admin/vista-previa'} class="btn btn-ghost">Ver cómo queda</a>
+        <a href={previewHref(bar.from)} class="btn btn-ghost">Ver cómo queda</a>
         {dirty
-          ? <a href="/admin/publicar" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>
+          ? <a href={withFrom('/admin/publicar', bar.from)} class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>
           : <button type="button" class="btn btn-primary adm-publish" disabled>Publicar</button>}
       </div>
     )}

@@ -39,9 +39,9 @@ const name = user.name?.trim() ?? '';
       <h3>Esto es tu panel</h3>
       <p>Desde acá cambiás los textos, las fotos y los talleres de tu página.</p>
       <h3>Así cambiás algo</h3>
-      <p>Tocá lo que querés hacer, por ejemplo "Cambiar un texto". Hacé el cambio y tocá Guardar.</p>
+      <p>Tocá lo que querés hacer, por ejemplo "Cambiar un texto". Los textos se guardan solos; las fotos y los talleres, con el botón Guardar.</p>
       <h3>Así lo publicás</h3>
-      <p>Lo que guardás todavía no se ve en la página. Cuando termines, tocá el botón de publicar que aparece en el inicio.</p>
+      <p>Lo que cambiás todavía no se ve en la página. Cuando termines, tocá el botón Publicar que está arriba.</p>
       <form method="post" action="/api/admin/bienvenida" class="adm-actions">
         <input type="hidden" name="accion" value="ocultar" />
         <button type="submit" class="btn btn-primary">Entendido, no mostrar más</button>
@@ -56,7 +56,7 @@ const name = user.name?.trim() ?? '';
       <h2 id="olvido">{pendingDaysText(days)}</h2>
       <p>No te olvides: lo que guardaste todavía no se ve en la página.</p>
       <div class="adm-actions">
-        <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Ir a publicar</a>
+        <a href="/admin/publicar?desde=inicio" class="btn btn-primary" data-publish-open>Ir a publicar</a>
       </div>
     </section>
   )}
@@ -71,7 +71,7 @@ const name = user.name?.trim() ?? '';
       )}
       <p>{changedSections.length > 0 ? 'También puede haber cambios en talleres o fotos.' : 'Hay cambios en talleres o fotos.'}</p>
       <div class="adm-actions">
-        <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>
+        <a href="/admin/publicar?desde=inicio" class="btn btn-primary" data-publish-open>Publicar en la página</a>
       </div>
     </section>
   )}
@@ -82,9 +82,9 @@ const name = user.name?.trim() ?? '';
   <h2 class="adm-ask">¿Qué querés hacer hoy?</h2>
   <ul class="adm-tasks">
     <li><a href="/admin/textos" class="adm-task"><strong>Cambiar un texto</strong><span>Títulos, frases y botones</span></a></li>
-    <li><a href="/admin/galeria/nueva" class="adm-task"><strong>Subir una foto o video</strong><span>Desde tu celular</span></a></li>
-    <li><a href="/admin/eventos/nuevo" class="adm-task"><strong>Agregar un taller o feria</strong><span>Con día, hora y lugar</span></a></li>
-    <li><a href="/admin/vista-previa" class="adm-task"><strong>Ver cómo queda</strong><span>Así lo ven tus clientas</span></a></li>
+    <li><a href="/admin/galeria/nueva?desde=inicio" class="adm-task"><strong>Subir una foto o video</strong><span>Desde tu celular</span></a></li>
+    <li><a href="/admin/eventos/nuevo?desde=inicio" class="adm-task"><strong>Agregar un taller o feria</strong><span>Con día, hora y lugar</span></a></li>
+    <li><a href="/admin/vista-previa?desde=inicio" class="adm-task"><strong>Ver cómo queda</strong><span>Así lo ven tus clientas</span></a></li>
   </ul>
 
   <h2>Ver lo que ya cargué</h2>

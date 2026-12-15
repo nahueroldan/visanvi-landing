@@ -283,7 +283,7 @@ describe('textos, mensajes y errores amigables', () => {
     expect(html).toContain('Mostrar en la página');
     expect(html).not.toMatch(/>Publicar<\/button>/);
     expect(html).not.toContain('Hiciste cambios que todavía no se ven');
-    expect(html).toContain('<a href="/admin/publicar" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
+    expect(html).toContain('<a href="/admin/publicar?desde=eventos" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
     expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
     const clean = (await render(IndexPage as never, '/admin/eventos')).html;

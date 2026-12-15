@@ -2,6 +2,7 @@
 import { getEntry } from 'astro:content';
 import HomePage from '../../components/HomePage.astro';
 import PreviewBar from '../../components/PreviewBar.astro';
+import { backTarget } from '../../lib/back-targets';
 import { getDb } from '../../lib/db';
 import { errorPage } from '../../lib/http';
 import { loadPreview } from '../../lib/preview-data';
@@ -21,8 +22,10 @@ const db = await getDb('rw', env);
 if (!db) return errorPage(503, 'El panel todavía no está listo', 'Falta terminar una configuración. Avisale a quien te armó la página.', { href: '/admin', label: '← Volver al inicio' });
 const entry = await getEntry('site', 'es');
 if (!entry) throw new Error('Falta src/content/site/es.json');
+// De dónde se llegó (lista blanca): el "← Volver" regresa ahí y "Publicar" lo conserva.
+const back = backTarget(Astro.url.searchParams.get('desde'));
 const p = await loadPreview(db, entry.data, hideMocks(env));
 ---
 <HomePage site={p.site} events={p.events} gallery={p.gallery} testimonials={p.testimonials} faq={p.faq} preview={p.marks}>
-  <PreviewBar slot="preview-bar" state={p.state} />
+  <PreviewBar slot="preview-bar" state={p.state} back={back} />
 </HomePage>
