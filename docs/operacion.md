@@ -201,7 +201,21 @@ Antes de dar el sitio por publicado:
 
 ## Notas de la tanda 2C (editor en línea y publicar con cartel)
 
-- **Cambiar textos:** al elegir una parte (por ejemplo Portada) se ve esa parte de la página y se toca el texto que se quiere cambiar. Se pueden cambiar varios y guardar todo junto con "Guardar"; si algún texto no es válido no se guarda ninguno y la pantalla marca cuál. Ya no hay formulario por texto: el editor en línea es el único camino (si el navegador tiene JavaScript apagado, la sección se ve pero no se puede cambiar).
+- **Cambiar textos:** al elegir una parte (por ejemplo Portada) se ve esa parte de la página y se toca el texto que se quiere cambiar. Cada texto se guarda solo al tocar "Listo" (ver "Guardado solo" más abajo); si un texto no es válido no se guarda y el cuadro marca cuál. Ya no hay formulario por texto: el editor en línea es el único camino (si el navegador tiene JavaScript apagado, la sección se ve pero no se puede cambiar).
 - **Después de guardar** se vuelve a la misma sección con un aviso corto (se cierra con "Cerrar"). "Ver cómo queda" y "Publicar" están siempre en la barra de arriba; "Publicar" se ve apagado si no hay nada para publicar y con un punto si hay cambios.
 - **Auditoría:** cada texto guardado deja su línea `text_update` en `audit_log` (`from` y `to`), igual que antes, aunque se guarden varios a la vez.
 - **Si algo falla al guardar varios** (pantalla vieja, dos personas a la vez): se muestra el aviso por texto y lo escrito queda en pantalla. No se pierde nada ya guardado.
+
+## Guardado solo en el editor de textos (tanda 4)
+
+Lo que ven las usuarias: "Lo que cambiás queda guardado solo. Tus clientas lo ven recién cuando tocás Publicar."
+
+- **No hay botón Guardar en los textos.** Cada cuadro de edición tiene "Listo" y eso guarda ese texto como borrador (todavía no se ve en la página). También guarda al tocar otro texto, con Enter (textos de una línea), al tocar "Ver cómo queda" o "Publicar" y al salir de la pantalla. Escape cancela y descarta ese cambio. La barra de abajo cuenta cómo va: "Guardando…", "Guardado. Tus clientas lo ven cuando tocás Publicar.", "Sin internet: lo guardamos apenas vuelva".
+- **"Ver cómo queda" y "Publicar"** esperan a que termine de guardarse lo escrito (hasta unos 8 segundos) y recién ahí navegan. Si no se pudo guardar (sin internet), no navegan y la barra lo dice. Si ya se guardó algo en la visita, "Publicar" lleva a la página completa `/admin/publicar` (que lee lo guardado en ese momento) en lugar del cartel armado al abrir la pantalla.
+- **Sin internet:** lo escrito se guarda en el celular (sessionStorage, por pantalla) y se manda apenas vuelve la conexión o a los pocos segundos (espera cada vez más larga, hasta 30 segundos). Si se cierra la pestaña antes, al volver a abrir la misma pantalla se recupera con el aviso "Recuperamos lo que escribiste." (sessionStorage dura mientras la pestaña esté abierta; no cubre cerrar el navegador).
+- **Sesión vencida:** la barra dice "Tu sesión se cerró. Lo que escribiste queda en este celular: tocá Entrar de nuevo." con el botón a `/api/auth/login`. Al volver a la pantalla con la sesión nueva, lo escrito se recupera y se guarda.
+- **Dos personas a la vez:** si otra persona cambió ese texto, se avisa junto al texto "Otra persona cambió este texto. Mirá lo último que hay." con el botón "Traer lo último". Lo escrito no se pisa ni se pierde hasta que se elige.
+- **Deshacer el último cambio** (botón de la barra): vuelve a guardar el valor anterior de lo último que se cambió en esta visita, también si ya estaba guardado; se puede repetir hacia atrás.
+- **Volver a como está en la página** (al final de cada sección, con confirmación): los textos sueltos de esa parte vuelven a lo publicado (o al original) de una vez, con el título y la palabra en verde juntos. Deja `text_discard` en `audit_log` con el valor anterior y marca cambios para publicar.
+- **Clientes y Preguntas:** la lista sigue con su "Guardar" por mensaje o pregunta (único guardado de la lista); el aviso "Listo, guardaste…" ahora aparece dentro del mensaje o la pregunta guardada.
+- **Si algo parece raro:** mirar `audit_log` (`text_update`, `text_discard`). Un reintento por corte de red no duplica nada: si el texto ya estaba guardado igual, el servidor responde que está bien. Más de 60 guardados por minuto por sesión devuelven 429 (el editor espera y reintenta).

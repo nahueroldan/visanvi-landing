@@ -58,6 +58,7 @@ const PROBLEMS: Record<number, { error: string; title: string; text: string; lin
 /** Error para el cliente: página amigable con link de vuelta si es un navegador, JSON si no. */
 export function problem(request: Request, status: number, headers: Record<string, string> = {}, link?: { href: string; label: string }): Response {
   const p = PROBLEMS[status] ?? PROBLEMS[500]!;
-  if (!wantsHtml(request)) return json(status, { error: p.error }, headers);
+  // Con la sesión vencida el cliente (el editor en línea) necesita un texto amable y a dónde ir para entrar de nuevo
+  if (!wantsHtml(request)) return json(status, status === 401 ? { error: p.error, message: 'Tu sesión se cerró. Entrá de nuevo para seguir.', login: '/api/auth/login' } : { error: p.error }, headers);
   return withHeaders(errorPage(status, p.title, p.text, link ?? p.link), headers);
 }

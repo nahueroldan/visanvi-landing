@@ -485,10 +485,10 @@ describe('endpoint de listas', () => {
 
   it('subir, bajar, ocultar y borrar redirigen con su aviso', async () => {
     const go = async (accion: string, id = 'o2') => (await post(itemsEndpoint, '/api/admin/textos/items', { lista: 'faq', accion, id })).res.headers.get('Location');
-    expect(await go('bajar')).toBe('/admin/textos/preguntas?ok=movido#i-o2');
-    expect(await go('subir')).toBe('/admin/textos/preguntas?ok=movido#i-o2');
-    expect(await go('ocultar')).toBe('/admin/textos/preguntas?ok=oculto#i-o2');
-    expect(await go('mostrar')).toBe('/admin/textos/preguntas?ok=visible#i-o2');
+    expect(await go('bajar')).toBe('/admin/textos/preguntas?ok=movido&i=o2#i-o2');
+    expect(await go('subir')).toBe('/admin/textos/preguntas?ok=movido&i=o2#i-o2');
+    expect(await go('ocultar')).toBe('/admin/textos/preguntas?ok=oculto&i=o2#i-o2');
+    expect(await go('mostrar')).toBe('/admin/textos/preguntas?ok=visible&i=o2#i-o2');
     expect(await go('borrar')).toBe('/admin/textos/preguntas?ok=borrado');
   });
 });

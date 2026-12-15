@@ -2,14 +2,14 @@
 // Editor en línea de una sección: la parte real de la página, dibujada con los MISMOS componentes del sitio (HomeSections,
 // en modo `live`) a tamaño natural de celular, y public/admin-editor.js deja tocar cada texto para cambiarlo en su lugar
 // (con un <textarea>, nunca contenteditable). Los datos de cada texto viajan en atributos `data-*` de elementos ocultos.
-// Es el único camino para cambiar textos sueltos. Sin JS la parte queda como imagen (inert) y la pantalla avisa que hace falta JS.
+// Cada texto se guarda solo (como borrador) al tocar "Listo"; la barra de abajo cuenta cómo va. Es el único camino para cambiar textos sueltos. Sin JS la parte queda como imagen (inert) y la pantalla avisa que hace falta JS.
 import { HOME_PART, type EditorField, type Section } from '../lib/editable-texts';
 import type { SiteData } from '../lib/schemas';
 import HomeSections from './HomeSections.astro';
 
 // `testimonials` y `faq`: las listas de Clientes y Preguntas se ven en la parte dibujada (se cambian más abajo, con su pantalla propia).
-interface Props { section: Section; site: SiteData; fields: EditorField[]; token: string; testimonials?: SiteData['clients']['items']; faq?: SiteData['faq']['items'] }
-const { section, site, fields, token, testimonials = [], faq = [] } = Astro.props;
+interface Props { section: Section; site: SiteData; fields: EditorField[]; testimonials?: SiteData['clients']['items']; faq?: SiteData['faq']['items'] }
+const { section, site, fields, testimonials = [], faq = [] } = Astro.props;
 const marks = { draftSections: [], draftEvents: [], draftMedia: [] };
 const bad = fields.filter((f) => f.error);
 ---
@@ -28,23 +28,13 @@ const bad = fields.filter((f) => f.error);
       <HomeSections part={HOME_PART[section.id]} site={site} events={[]} gallery={[]} testimonials={testimonials} faq={faq} preview={marks} live />
     </div>
   </div>
-  <form method="post" action="/api/admin/textos" class="adm-ed-bar" data-ed-bar hidden aria-label="Guardar los cambios">
-    <input type="hidden" name="modo" value="guardar-seccion" />
-    <input type="hidden" name="seccion" value={section.id} />
-    <input type="hidden" name="form_token" value={token} />
-    <p class="adm-ed-count" role="status" aria-live="polite" data-ed-count>Todavía no cambiaste nada.</p>
-    <div class="adm-ed-ask" data-ed-ask hidden>
-      <p>¿Volvemos todo a como estaba cuando abriste esta pantalla?</p>
-      <div class="adm-ed-btns">
-        <button type="button" class="btn btn-rosa" data-ed-undo-yes>Sí, deshacer</button>
-        <button type="button" class="btn btn-ghost" data-ed-undo-no>No, seguir</button>
-      </div>
-    </div>
+  <div class="adm-ed-bar" data-ed-bar hidden role="region" aria-label="Lo que cambiás">
+    <p class="adm-ed-count" role="status" aria-live="polite" data-ed-count>Lo que cambiás queda guardado solo. Tus clientas lo ven cuando tocás Publicar.</p>
+    <a href="/api/auth/login" class="btn btn-primary" data-ed-login hidden>Entrar de nuevo</a>
     <div class="adm-ed-btns" data-ed-btns>
-      <button type="button" class="btn btn-ghost" data-ed-undo disabled>Deshacer</button>
-      <button type="submit" class="btn btn-primary" data-ed-save disabled>Guardar</button>
+      <button type="button" class="btn btn-ghost" data-ed-undo disabled>Deshacer el último cambio</button>
     </div>
-  </form>
+  </div>
   <div class="adm-ed-pad" aria-hidden="true"></div>
 </section>
 <style is:global>
@@ -77,15 +67,15 @@ const bad = fields.filter((f) => f.error);
   @media (max-height: 34rem), (max-width: 16rem) { .adm-ed-bar { position: static; margin-top: 1.5rem; padding-left: 0; padding-right: 0; border-top-width: 2px; box-shadow: none; background: transparent; } .adm-ed-pad { display: none; } html:has(.adm-ed) { scroll-padding-bottom: 0; } }
   .adm-ed-bar > * { max-width: 40rem; margin-left: auto; margin-right: auto; }
   .adm-ed-count { margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 800; color: var(--color-forest); }
-  .adm-ed-ask { padding: 0.25rem 0; }
-  .adm-ed-ask p { margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 700; color: #7a1f30; }
-  .adm-ed-ask[hidden] { display: none; }
-  .adm-ed-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .adm-ed-count.adm-ed-count--bad { color: #7a1f30; }
+  .adm-ed-bar a.btn { display: flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; text-align: center; }
+  .adm-ed-bar a.btn[hidden] { display: none; }
+  .adm-ed-btns { display: grid; gap: 0.75rem; }
+  .adm-ed-box .adm-ed-note-text { font-weight: 800; color: #7a1f30; }
   .adm-ed-bar .btn { min-height: 56px; width: 100%; padding: 0.5rem 0.5rem; font-size: 1.25rem; }
   .adm-ed-bar .btn-primary { background: #7a3f0e; color: #fff; }
-  .adm-ed-bar .btn-rosa { background: #8f2a3d; color: #fff; }
   .adm-ed-bar .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
-  .adm-ed-pad { height: 9rem; }
+  .adm-ed-pad { height: 11rem; }
   /* La barra fija tapa el borde de abajo: al enfocar o desplazar a un texto, queda lugar libre debajo */
   html:has(.adm-ed) { scroll-padding-bottom: 10rem; }
 </style>

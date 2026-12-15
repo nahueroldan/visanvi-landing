@@ -43,6 +43,7 @@ export const TEXT_MESSAGES: Record<string, EventMessage> = {
   guardado: { text: 'Listo, guardaste el texto. Todavía no se ve en la página: falta publicar.', pending: true },
   original: { text: 'Listo: vuelve el texto de siempre. Todavía no se ve en la página: falta publicar.', pending: true },
   descartado: { text: 'Listo: volvió el texto que ya estaba en la página.' },
+  parte_descartada: { text: 'Listo: los textos de esta parte volvieron a como están en la página.' },
   anterior: { text: 'Listo, guardaste el texto anterior. Todavía no se ve en la página: cuando termines, publicá.' },
   sin_cambios: { text: 'No había nada para cambiar. No pasa nada.' },
   agregado: { text: 'Listo, lo agregaste. Todavía no se ve en la página: falta publicar.', pending: true },
