@@ -355,7 +355,7 @@ describe('B3: Ayuda y bienvenida', () => {
     };
     const anon = await go('/admin/ayuda', '/admin/ayuda');
     expect(anon.response.status).toBe(302);
-    expect(anon.response.headers.get('Location')).toBe('/api/auth/login');
+    expect(anon.response.headers.get('Location')).toBe('/api/auth/login?desde=%2Fadmin%2Fayuda');
     expect(anon.next).not.toHaveBeenCalled();
     const anonPost = await go('/api/admin/bienvenida', '/api/admin/bienvenida', 'POST');
     expect(anonPost.response.status).toBe(401);

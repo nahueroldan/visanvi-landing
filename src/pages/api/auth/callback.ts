@@ -3,6 +3,7 @@ import { Google, decodeIdToken } from 'arctic';
 import { authConfig, completeLogin, oauthCookieName, redirectUri } from '../../../lib/auth';
 import { getDb } from '../../../lib/db';
 import { errorPage } from '../../../lib/http';
+import { afterLoginPath, desdeCookieName } from '../../../lib/return-to';
 import { serverEnv } from '../../../lib/server-env';
 import { isLoopbackHttp, setSessionCookie } from '../../../lib/session';
 
@@ -20,6 +21,10 @@ export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) =
   const oauthCookie = cookies.get(cookieName)?.value;
   cookies.delete(cookieName, { path: '/', secure: !isLoopbackHttp(url), httpOnly: true, sameSite: 'lax' }); // de un solo uso
 
+  const desdeName = desdeCookieName(url);
+  const desde = cookies.get(desdeName)?.value;
+  if (desde !== undefined) cookies.delete(desdeName, { path: '/', secure: !isLoopbackHttp(url), httpOnly: true, sameSite: 'lax' }); // de un solo uso
+
   const now = new Date();
   const google = new Google(cfg.clientId, cfg.clientSecret, redirectUri(url));
   const result = await completeLogin({
@@ -34,7 +39,7 @@ export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) =
 
   if (result.ok) {
     setSessionCookie(cookies, url, result.token, result.expiresAt, now);
-    return redirect('/admin', 302);
+    return redirect(afterLoginPath(desde), 302);
   }
   // Mensajes genéricos: no se distingue entre email fuera de la lista, sin verificar o token inválido.
   if (result.status === 429) {

@@ -198,7 +198,7 @@ describe('/admin/vista-previa: acceso y cabeceras (guard)', () => {
   it('sin sesión: 302 al login, nunca llega a la página, no se cachea', async () => {
     const { response, next } = await run();
     expect(response.status).toBe(302);
-    expect(response.headers.get('Location')).toBe('/api/auth/login');
+    expect(response.headers.get('Location')).toBe('/api/auth/login?desde=%2Fadmin%2Fvista-previa'); // vuelve a la misma pantalla
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(next).not.toHaveBeenCalled();
     expect((await run({ db: null })).response.status).toBe(302);
