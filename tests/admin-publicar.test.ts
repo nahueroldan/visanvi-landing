@@ -133,7 +133,7 @@ describe('página de publicar: esto cambiaste', () => {
     const again = (await render(Step1, '/admin/publicar')).html;
     expect(/name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(again)![1]).not.toBe(/name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(html)![1]);
     // "Ver cómo queda" sigue existiendo, pero opcional
-    expect(html).toMatch(/<a href="\/admin\/vista-previa" class="btn btn-ghost">Ver cómo queda<\/a>/);
+    expect(html).toMatch(/<a href="\/admin\/vista-previa\?desde=publicar" class="btn btn-ghost">Ver cómo queda<\/a>/);
   });
 });
 
@@ -169,13 +169,14 @@ describe('modal "¿Publicamos los cambios?"', () => {
       expect(m, path).toContain('¿Publicamos los cambios?');
       expect(m, path).toContain('<li>Textos: Portada</li>');
       expect(m, path).toContain('Así lo van a ver tus clientas en unos minutos.');
-      expect(m, path).toMatch(/<form method="post" action="\/api\/admin\/publish"[^>]*data-once>/);
+      expect(m, path).toMatch(/<form method="post" action="\/api\/admin\/publish" class="pm-body">/);
+      expect(m, path).not.toContain('data-once'); // un aviso del navegador al salir no puede dejar "Sí, publicar" apagado
       expect(m, path).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
       expect(m, path).toContain('>Sí, publicar</button>');
       expect(m, path).toContain('data-publish-close>No, volver</button>');
       expect(html.match(/<dialog/g), path).toHaveLength(1);
       // el inicio y la vista previa traen el botón largo; las pantallas de edición, el "Publicar" corto de la barra de arriba
-      expect(html, path).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary(?: adm-publish)?" data-publish-open[^>]*>Publicar(?: en la página|<span class="adm-dot")/);
+      expect(html, path).toMatch(/<a href="\/admin\/publicar(?:\?desde=[a-z-]+)?" class="btn btn-primary(?: adm-publish| pv-publish)?" data-publish-open[^>]*>Publicar(?: en la página|<span class="(?:adm|pv)-dot")/);
       expect(html, path).toContain('<script src="/admin-publish.js" defer>');
       expect(html, path).not.toMatch(/Revisar y publicar|Terminé, quiero|Sí, publicar ahora/);
     }

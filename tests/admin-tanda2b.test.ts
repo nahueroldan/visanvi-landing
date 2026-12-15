@@ -436,7 +436,7 @@ describe('B4: olvidos y errores comunes', () => {
     const { html } = await render(Home, '/admin');
     const card = /<section class="adm-alert adm-remind"[\s\S]*?<\/section>/.exec(html)![0];
     expect(card).toContain('<h2 id="olvido">Tenés cambios sin publicar desde hace 3 días</h2>');
-    expect(card).toContain('href="/admin/publicar"');
+    expect(card).toContain('href="/admin/publicar?desde=inicio"');
     expectClean('olvido', card);
     // sigue estando la tarjeta de siempre, con un solo "Publicar en la página"
     expect(html.match(/Publicar en la página/g)).toHaveLength(1);

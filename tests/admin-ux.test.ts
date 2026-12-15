@@ -1,5 +1,6 @@
 // UX del panel para quienes lo usan desde el celular (tanda 1): ayuda por WhatsApp, vocabulario sin jerga, inicio por
 // tareas, "← Volver" en cada pantalla, confirmaciones sin JavaScript y CSS de lectura y toque.
+import { backTarget } from '../src/lib/back-targets';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -243,7 +244,7 @@ describe('inicio por tareas', () => {
     expect(html).toContain('<h1>Hola</h1>');
     expect(html).not.toContain('ana@example.com');
     expect(html).toContain('¿Qué querés hacer hoy?');
-    for (const [title, hint, href] of [['Cambiar un texto', 'Títulos, frases y botones', '/admin/textos'], ['Subir una foto o video', 'Desde tu celular', '/admin/galeria/nueva'], ['Agregar un taller o feria', 'Con día, hora y lugar', '/admin/eventos/nuevo'], ['Ver cómo queda', 'Así lo ven tus clientas', '/admin/vista-previa']] as const) {
+    for (const [title, hint, href] of [['Cambiar un texto', 'Títulos, frases y botones', '/admin/textos'], ['Subir una foto o video', 'Desde tu celular', '/admin/galeria/nueva?desde=inicio'], ['Agregar un taller o feria', 'Con día, hora y lugar', '/admin/eventos/nuevo?desde=inicio'], ['Ver cómo queda', 'Así lo ven tus clientas', '/admin/vista-previa?desde=inicio']] as const) {
       expect(html).toContain(`<a href="${href}" class="adm-task"><strong>${title}</strong><span>${hint}</span></a>`);
     }
     expect(html).toContain('Ver lo que ya cargué');
@@ -365,12 +366,12 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
 
   it('"Ver cómo queda" tiene su propio Volver al inicio y ofrece "Publicar en la página" y "Así lo ven tus clientas"', async () => {
     const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
-    const html = await c.renderToString(PreviewBar as never, { props: { state: { dirty: true, lastPublish: null, lastChange: null } } });
-    expect(html).toMatch(/<a href="\/admin" class="btn btn-ghost">← Volver<\/a>/);
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
-    expect(html).toContain('Así lo ven tus clientas.');
+    const html = await c.renderToString(PreviewBar as never, { props: { state: { dirty: true, lastPublish: null, lastChange: null }, back: backTarget(undefined) } });
+    expect(html).toMatch(/<a href="\/admin" class="btn btn-ghost pv-back">← Volver a Inicio<\/a>/);
+    expect(html).toMatch(/<a href="\/admin\/publicar\?desde=inicio" class="btn btn-primary pv-publish" data-publish-open[^>]*>Publicar<span/);
+    expect(html).toContain('Así lo ven tus clientas');
     expectClean('barra de ver cómo queda', html);
-    const clean = await c.renderToString(PreviewBar as never, { props: { state: { dirty: false, lastPublish: null, lastChange: null } } });
+    const clean = await c.renderToString(PreviewBar as never, { props: { state: { dirty: false, lastPublish: null, lastChange: null }, back: backTarget(undefined) } });
     expect(clean).not.toContain('Publicar en la página');
     expectClean('barra sin cambios', clean);
   });
@@ -456,7 +457,7 @@ describe('CSS del panel: lectura y toque', () => {
     expect(rule('.adm-task')).toContain('min-height: 56px');
     expect(rule('.adm-link')).toContain('min-height: 56px');
     expect(rule('.adm-confirm > summary')).toContain('min-height: 56px');
-    expect(rule('.pv-actions .btn', bar)).toContain('min-height: 56px');
+    expect(rule('.pv-bar .btn', bar)).toContain('min-height: 56px');
   });
 
   it('separación de 16 px o más entre botones y una sola columna en celular', () => {

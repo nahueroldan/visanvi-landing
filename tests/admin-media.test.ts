@@ -356,7 +356,7 @@ describe('páginas de la galería', () => {
     expect(html).toContain('alt="Maceta &quot;x&quot; onerror=alert(1) con flores"');
     expect(html).not.toMatch(/<img[^>]*" onerror=/);
     expect(html).toContain('Subir una foto o video');
-    expect(html).toContain('href="/admin/galeria/nueva"');
+    expect(html).toContain('href="/admin/galeria/nueva?desde=galeria"');
   });
 
   it('sin BLOB_READ_WRITE_TOKEN avisa que todavía no se puede subir, sin nombrar la configuración, y no rompe', async () => {

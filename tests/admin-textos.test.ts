@@ -515,7 +515,7 @@ describe('páginas de /admin/textos', () => {
     expect(html).toMatch(/data-key="hero\.subtitle"[^>]*data-base="Subtítulo nuevo"/);
     for (const w of ['Editar con formulario', 'Cambiar este texto', 'Cambiado, todavía no se ve', 'Texto 3 de 5', 'hero-subtitle"', 'href="/admin/textos/portada/']) expect(html, w).not.toContain(w);
     expect(html).not.toContain('<form method="post" action="/api/admin/textos" class="paper');
-    expect(html).toContain('href="/admin/vista-previa#hero-title"');
+    expect(html).toContain('href="/admin/vista-previa?desde=portada#hero-title"');
     expect(html).not.toContain('whatsapp.messages');
     expect(html).not.toMatch(/\sstyle=|<style/);
   });
