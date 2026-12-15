@@ -367,7 +367,7 @@ describe('guard: acceso a los pasos y al POST', () => {
     for (const [p, pattern] of [['/admin/publicar', '/admin/publicar'], ['/admin/publicar/mirar', '/admin/publicar/mirar'], ['/admin/publicar/confirmar', '/admin/publicar/confirmar'], ['/admin/publicar/listo?r=ok', '/admin/publicar/listo']] as const) {
       const { response, next } = await run(p, { pattern });
       expect([p, response.status]).toEqual([p, 302]);
-      expect(response.headers.get('Location')).toBe('/api/auth/login');
+      expect(response.headers.get('Location')).toBe(`/api/auth/login?desde=${encodeURIComponent(p)}`);
       expect(next).not.toHaveBeenCalled();
     }
     const r = await run('/api/admin/publish', { method: 'POST', pattern: '/api/admin/publish' });

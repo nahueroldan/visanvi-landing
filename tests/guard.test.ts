@@ -46,7 +46,7 @@ describe('rutas protegidas', () => {
       expect(next).not.toHaveBeenCalled();
       expect(response.headers.get('Cache-Control')).toBe('no-store');
       if (status === 401) expect(await response.json()).toEqual({ error: 'unauthorized', message: 'Tu sesión se cerró. Entrá de nuevo para seguir.', login: '/api/auth/login' });
-      else expect(response.headers.get('Location')).toBe(path.replace(/\/+$/, '') === '' ? '/api/auth/login' : `/api/auth/login?desde=${encodeURIComponent(path)}`);
+      else expect(response.headers.get('Location')).toBe(method === 'GET' ? `/api/auth/login?desde=${encodeURIComponent(path)}` : '/api/auth/login'); // un POST sin Referer: login a secas
     }
   });
 
