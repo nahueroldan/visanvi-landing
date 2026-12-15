@@ -19,7 +19,7 @@ if (!db) Astro.response.status = 503;
 const rows = db ? await loadTexts(db) : null;
 const state = db ? await getSiteState(db) : null;
 const changed = new Set(rows ? draftSections(rows.values()) : []);
-const bar = { state, short: 'Cambiar un texto' };
+const bar = { state, short: 'Cambiar un texto', from: 'textos' };
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
 ---

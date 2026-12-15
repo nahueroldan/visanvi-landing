@@ -1,32 +1,32 @@
 ---
+import { withFrom, type BackTarget } from '../lib/back-targets';
 import type { SiteState } from '../lib/publish';
 import PublishModal from './PublishModal.astro';
-interface Props { state: SiteState }
-const { state } = Astro.props;
+// `back`: el origen ya validado con la lista blanca de src/lib/back-targets.ts (nunca una dirección tomada del pedido).
+interface Props { state: SiteState; back: BackTarget }
+const { state, back } = Astro.props;
 ---
 <div class="pv-bar" role="region" aria-label="Ver cómo queda">
-  <p class="pv-msg"><strong>{state.dirty ? 'Estás viendo cómo queda. Todavía no se ve en la página.' : 'Así se ve la página ahora. No hay nada para publicar.'}</strong></p>
-  <div class="pv-actions">
-    <a href="/admin" class="btn btn-ghost">← Volver</a>
-    {state.dirty && <a href="/admin/publicar" class="btn btn-primary" data-publish-open>Publicar en la página</a>}
-  </div>
-  {state.dirty && <p class="pv-sub">Así lo ven tus clientas. Si está bien, tocá "Publicar en la página".</p>}
+  <a href={back.href} class="btn btn-ghost pv-back">← Volver a {back.label}</a>
+  {state.dirty && <a href={withFrom('/admin/publicar', back.id)} class="btn btn-primary pv-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="pv-dot" aria-hidden="true"></span></a>}
 </div>
+<p class="pv-note">{state.dirty ? 'Estás viendo cómo queda. Todavía no se ve en la página. Así lo ven tus clientas: si está bien, tocá "Publicar".' : 'Así se ve la página ahora. No hay nada para publicar.'}</p>
 <PublishModal dirty={state.dirty} />
 <style is:global>
   /* Ver cómo queda: hoja externa (la CSP no admite estilos inline). Sin palabras sueltas que Tailwind tome por clases.
-     La barra va en el flujo de la página (en pantallas chicas o con letra grande no tapa nada) y solo queda fija arriba
-     cuando hay lugar de sobra. El encabezado de la página deja de flotar para no pisarla. */
-  .pv-bar { position: relative; z-index: 100; display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; background: var(--color-paper); color: var(--color-forest); font-size: 1.25rem; border-bottom-width: 3px; border-bottom-style: solid; border-bottom-color: var(--color-rosa-deep); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18); }
-  .pv-msg { margin: 0; font-size: 1.25rem; line-height: 1.4; }
-  .pv-sub { margin: 0; font-size: 1.125rem; color: var(--color-ink); }
-  .pv-actions { display: flex; flex-direction: column; gap: 1rem; }
-  .pv-actions .btn { min-height: 56px; width: 100%; font-size: 1.25rem; padding: 0.5rem 1.5rem; }
-  .pv-actions .btn-primary { background: #7a3f0e; }
-  @media (min-width: 40rem) { .pv-actions { flex-direction: row; flex-wrap: wrap; } .pv-actions .btn { width: auto; } }
-  @media (min-width: 40rem) and (min-height: 40rem) { .pv-bar { position: sticky; top: 0; } }
+     La barra queda FIJA arriba en todos los tamaños y es de una sola línea: "← Volver a ..." y "Publicar" (las dos de 56 px
+     como mínimo; el texto del Volver puede ocupar hasta tres renglones con letra grande, así que nunca crece de más).
+     La nota explicativa va debajo, en el flujo de la página. El encabezado de la página deja de flotar para no pisar la barra. */
+  .pv-bar { position: sticky; top: 0; z-index: 100; display: flex; align-items: stretch; gap: 0.5rem; padding: 0.5rem; background: var(--color-paper); color: var(--color-forest); font-size: 1.25rem; border-bottom-width: 3px; border-bottom-style: solid; border-bottom-color: var(--color-rosa-deep); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18); }
+  .pv-bar .btn { min-height: 56px; font-size: 1.25rem; line-height: 1.2; padding: 0.25rem 0.75rem; }
+  .pv-bar .pv-back { flex: 1 1 0; min-width: 0; }
+  .pv-bar .pv-publish { flex: 0 0 auto; background: #7a3f0e; color: #fff; }
+  .pv-dot { display: inline-block; width: 0.875rem; height: 0.875rem; margin-left: 0.5rem; border-radius: 9999px; background: #fff; border-width: 3px; border-style: solid; border-color: #f4b6c0; flex: none; }
+  .pv-note { margin: 0; padding: 0.75rem 1rem 0; font-size: 1.25rem; line-height: 1.4; font-weight: 700; color: var(--color-forest); background: var(--color-cream); }
   .pv-bar ~ .site-header { position: relative; inset: auto; margin-top: 0.75rem; }
-  html { scroll-padding-top: 8rem; }
+  /* Que la página no "vuele" hasta el ancla (la hoja general suaviza el desplazamiento) y que el ancla quede debajo de la barra:
+     3 renglones de botón (3 x 1.5rem) + relleno y borde (1.2rem) + aire (3.3rem). */
+  html:has(.pv-bar) { scroll-behavior: auto; scroll-padding-top: calc(3 * 1.5rem + 4.5rem); }
   .pv-display { font-family: var(--font-display); font-weight: 400; }
   .pv-tag { display: inline-block; margin: 0 0 1rem; padding: 0.25rem 0.75rem; border-width: 2px; border-style: dashed; border-color: var(--color-rosa-deep); border-radius: 9999px; background: #fff5f6; color: #7a1f30; font-size: 1rem; font-weight: 800; }
   .chip.pv-draft { background: #fff5f6; color: #7a1f30; border-color: var(--color-rosa-deep); }

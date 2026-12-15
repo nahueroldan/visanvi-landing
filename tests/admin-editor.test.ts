@@ -321,7 +321,7 @@ describe('lo primero que se ve es la sección y la barra de arriba', () => {
     const { html } = await page(SectionPage, '/admin/textos/talleres', { seccion: 'talleres' });
     const hd = header(html);
     expect(hd).toMatch(/<nav class="adm-nav"[^>]*><a href="\/admin\/textos" class="adm-back">← Volver<\/a><h1 class="adm-bar-title">Talleres y ferias<\/h1><a href="\/admin" class="adm-home">Inicio<\/a><\/nav>/);
-    expect(hd).toContain('<a href="/admin/vista-previa#talleres" class="btn btn-ghost">Ver cómo queda</a>');
+    expect(hd).toContain('<a href="/admin/vista-previa?desde=talleres#talleres" class="btn btn-ghost">Ver cómo queda</a>');
     expect(hd.match(/<(a|button)\b[^>]*class="btn btn-primary adm-publish"/g)).toHaveLength(1);
     expect(hd).toContain('class="adm-bar adm-bar--tools"');
   });
@@ -333,7 +333,7 @@ describe('lo primero que se ve es la sección y la barra de arriba', () => {
     expect(clean).not.toContain('data-publish-dialog');
     await saveSection(t.db, A, [{ key: 'hero.cta', value: 'Hola', rev: 0 }], tok());
     const dirty = (await page(SectionPage, '/admin/textos/portada', { seccion: 'portada' })).html;
-    expect(header(dirty)).toContain('<a href="/admin/publicar" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
+    expect(header(dirty)).toContain('<a href="/admin/publicar?desde=portada" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
     expect(header(dirty)).not.toContain('disabled');
     expect(dirty.match(/<dialog/g)).toHaveLength(1);
     expect(dirty).toContain('data-publish-close>No, volver</button>');

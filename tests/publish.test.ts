@@ -202,7 +202,7 @@ describe('banner del panel', () => {
   it('con cambios pendientes muestra la tarjeta destacada con UN botón "Publicar en la página" que lleva a ver cómo queda', async () => {
     const html = await render();
     expect(html).toContain('Hiciste cambios que todavía NO se ven en la página');
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    expect(html).toMatch(/<a href="\/admin\/publicar\?desde=inicio" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
     expect(html.match(/Publicar en la página/g)).toHaveLength(1);
     expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
     expect(html).toContain('Todavía no se publicó desde el panel');

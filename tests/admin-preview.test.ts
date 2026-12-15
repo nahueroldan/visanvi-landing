@@ -67,10 +67,10 @@ describe('/admin/vista-previa: contenido', () => {
     expect(html).not.toContain('Todo hecho con cariño');
     expect(html).toContain('Hay textos que todavía no se ven en la página en esta parte');
     expect(html).toContain('Estás viendo cómo queda. Todavía no se ve en la página.');
-    expect(html).toMatch(/<a href="\/admin"[^>]*>← Volver<\/a>/);
-    expect(html).toMatch(/<a href="\/admin\/publicar" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
+    expect(html).toMatch(/<a href="\/admin"[^>]*>← Volver a Inicio<\/a>/);
+    expect(html).toMatch(/<a href="\/admin\/publicar\?desde=inicio" class="btn btn-primary pv-publish" data-publish-open[^>]*>Publicar<span/);
     expect(html.match(/<dialog/g)).toHaveLength(1); // la publicación pasa por el modal de confirmación
-    expect(html).toContain('Así lo ven tus clientas.');
+    expect(html).toContain('Así lo ven tus clientas');
   });
 
   it('sin cambios pendientes no ofrece publicar y no marca nada como pendiente', async () => {
