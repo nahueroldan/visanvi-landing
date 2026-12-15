@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import MediaForm from '../../../components/MediaForm.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { helpLinkWith } from '../../../lib/admin-help';
+import { backTarget } from '../../../lib/back-targets';
 import { blobConfigured } from '../../../lib/blob-store';
 import { takeFlash } from '../../../lib/flash';
 import { MOV_HELP_MESSAGE } from '../../../lib/media-client';
@@ -19,18 +20,20 @@ const canUpload = blobConfigured(serverEnv());
 const movHelp = helpLinkWith(serverEnv(), MOV_HELP_MESSAGE);
 const flash = takeFlash<MediaValues>(Astro.cookies, Astro.url, 'galeria-nueva');
 if (flash) Astro.response.status = 422;
+// Si se llegó desde el Inicio, "Volver" regresa al Inicio; si no, a la lista.
+const back = backTarget(Astro.url.searchParams.get('desde'), 'galeria');
 const NO_ERRORS = {};
 // Token de un solo uso: un reenvío o doble clic no guarda dos veces el mismo archivo
 const token = randomBytes(18).toString('base64url');
 ---
-<AdminLayout title="Subir una foto o video" current="galeria" back="/admin/galeria">
+<AdminLayout title="Subir una foto o video" current="galeria" back={back.href}>
   <h1>Subir una foto o video</h1>
   {canUpload ? (
     <>
       <noscript>
         <p class="adm-note adm-note--warn" role="alert">Para subir fotos y videos necesitás tener activado JavaScript.</p>
       </noscript>
-      <MediaForm create token={token} action="/api/admin/media" values={flash?.values ?? emptyMediaValues()} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" movHelp={movHelp} cancelHref="/admin/galeria" />
+      <MediaForm create token={token} action="/api/admin/media" values={flash?.values ?? emptyMediaValues()} errors={flash?.errors ?? NO_ERRORS} submit="Guardar" movHelp={movHelp} cancelHref={back.href} />
     </>
   ) : (
     <>

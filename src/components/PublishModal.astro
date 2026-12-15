@@ -1,7 +1,9 @@
 ---
 // Confirmación de "Publicar en la página": un <dialog> nativo que abre public/admin-publish.js al tocar cualquier botón con
 // `data-publish-open`. Sin JS el diálogo queda cerrado y esos botones son enlaces a /admin/publicar (la misma confirmación
-// en una página). "Sí, publicar" es un formulario normal con el token de un solo uso que ya usa la publicación.
+// en una página). "Sí, publicar" es un formulario normal con el token de un solo uso que ya usa la publicación. NO lleva
+// `data-once`: si el navegador avisa antes de salir (pantallas de edición) y la usuaria elige quedarse, el botón no puede
+// quedar apagado para siempre; el doble toque lo frena el token (la segunda vez responde "ya se publicó").
 // Solo se dibuja si hay algo para publicar. Va una vez por pantalla (lo dibuja PublishBanner o PreviewBar).
 import { randomBytes } from 'node:crypto';
 import { getDb } from '../lib/db';
@@ -15,7 +17,7 @@ const token = randomBytes(18).toString('base64url');
 ---
 {summary && (
   <dialog class="pm-dialog" data-publish-dialog aria-labelledby="pm-title" aria-describedby="pm-when">
-    <form method="post" action="/api/admin/publish" class="pm-body" data-once>
+    <form method="post" action="/api/admin/publish" class="pm-body">
       <input type="hidden" name="form_token" value={token} />
       <h2 id="pm-title" class="pm-title">¿Publicamos los cambios?</h2>
       <PendingList summary={summary} compact />

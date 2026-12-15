@@ -6,6 +6,11 @@ document.querySelectorAll('form[data-once]').forEach(function (form) {
     if (button) setTimeout(function () { button.disabled = true; }, 0);
   });
 });
+// Si la página vuelve desde la memoria del navegador (botón Atrás), los botones apagados al enviar se vuelven a encender.
+// (El cartel de publicar no usa data-once: ver PublishModal.astro.)
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-once] button[type="submit"]:disabled').forEach(function (b) { b.disabled = false; });
+});
 
 // Contador de letras en vivo (sin JS el formulario muestra el texto al cargar y el navegador respeta maxlength).
 document.querySelectorAll('[data-count]').forEach(function (field) {

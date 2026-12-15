@@ -21,7 +21,7 @@ const trash = db ? await listEvents(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(EVENT_MESSAGES, okKey) ? EVENT_MESSAGES[okKey] : null;
-const bar = { state, short: 'Talleres y ferias' };
+const bar = { state, short: 'Talleres y ferias', from: 'eventos' };
 const again = { href: '/admin/eventos/nuevo', label: 'Agregar otro' };
 const TYPE = { taller: 'Taller', feria: 'Feria' } as const;
 const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.date))}, ${e.start_time}${e.end_time ? ` a ${e.end_time}` : ''} hs`;
@@ -30,7 +30,7 @@ const when = (e: (typeof events)[number]) => `${capitalize(formatEventDate(e.dat
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {message && <AdminNote message={message} again={again} />}
   <div class="adm-actions">
-    <a href="/admin/eventos/nuevo" class="btn btn-primary">Agregar un taller o feria</a>
+    <a href="/admin/eventos/nuevo?desde=eventos" class="btn btn-primary">Agregar un taller o feria</a>
   </div>
 
   <h2 id="activos">Lo que ya cargué</h2>

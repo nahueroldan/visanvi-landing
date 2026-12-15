@@ -24,7 +24,7 @@ const trash = db ? await listMedia(db, 'trash') : [];
 const state = db ? await getSiteState(db) : null;
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(MEDIA_MESSAGES, okKey) ? MEDIA_MESSAGES[okKey] : null;
-const bar = { state, short: 'Fotos y videos' };
+const bar = { state, short: 'Fotos y videos', from: 'galeria' };
 const again = canUpload ? { href: '/admin/galeria/nueva', label: 'Subir otra foto o video' } : undefined;
 const thumb = (m: MediaRow) => m.thumb_src ?? m.poster ?? m.src;
 const name = (m: MediaRow) => m.caption ?? m.alt_es;
@@ -34,7 +34,7 @@ const name = (m: MediaRow) => m.caption ?? m.alt_es;
   {message && <AdminNote message={message} again={again} />}
   <div class="adm-actions">
     {canUpload
-      ? <a href="/admin/galeria/nueva" class="btn btn-primary">Subir una foto o video</a>
+      ? <a href="/admin/galeria/nueva?desde=galeria" class="btn btn-primary">Subir una foto o video</a>
       : <p class="adm-note adm-note--warn" role="alert">Todavía no se pueden subir fotos: falta terminar una configuración. Avisale a quien te armó la página. Lo que ya está subido se puede seguir cambiando.</p>}
   </div>
 
