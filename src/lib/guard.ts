@@ -8,6 +8,7 @@ import type { Db } from './db';
 import { problem, withHeaders } from './http';
 import { isSameOrigin, isSafeMethod } from './origin';
 import { rateLimit } from './ratelimit';
+import { loginHref, refererPath, safePathOf } from './return-to';
 import { panelHeaders } from './security-headers';
 import type { CookieJar } from './session';
 import { clearSessionCookie, deleteSessionsForEmail, getSession, readSessionToken, setSessionCookie } from './session';
@@ -127,10 +128,15 @@ export async function guard(ctx: GuardContext, deps: GuardDeps, next: () => Prom
   // El cron no lleva sesión: el endpoint exige CRON_SECRET (y responde 503 si no está configurado).
   if (isCronPath(ctx.request.method, ctx.url.pathname, rawPath, ctx.routePattern)) return done(await next());
 
-  const unauthorized = () =>
-    isApi
-      ? done(problem(ctx.request, 401))
-      : done(new Response(null, { status: mutating ? 303 : 302, headers: { Location: '/api/auth/login' } }));
+  // Tras entrar de nuevo la persona vuelve al mismo lugar: la página pedida (GET) o, si fue un guardado, la página
+  // de origen (Referer interno validado). Si no hay ninguna válida, el login a secas y luego el Inicio.
+  const unauthorized = () => {
+    const from = isApi || mutating ? refererPath(ctx.request, ctx.url) : safePathOf(ctx.url);
+    const login = loginHref(from);
+    return isApi
+      ? done(problem(ctx.request, 401, {}, { href: login, label: 'Entrar de nuevo' }))
+      : done(new Response(null, { status: mutating ? 303 : 302, headers: { Location: login } }));
+  };
 
   const token = readSessionToken(ctx.cookies, ctx.url);
   if (!token || !deps.db) return unauthorized();
