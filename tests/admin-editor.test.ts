@@ -337,8 +337,19 @@ describe('lo primero que se ve es la sección y la barra de arriba', () => {
     const dirty = (await page(SectionPage, '/admin/textos/portada', { seccion: 'portada' })).html;
     expect(header(dirty)).toContain('<a href="/admin/publicar?desde=portada" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
     expect(header(dirty)).not.toContain('disabled');
-    expect(dirty.match(/<dialog/g)).toHaveLength(1);
+    expect(dirty.match(/<dialog[^>]*data-publish-dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez (el cartel de ayuda es otro)
     expect(dirty).toContain('data-publish-close>No, volver</button>');
+  });
+
+  it('el editor no lleva botón flotante: "Ayuda" va dentro de su barra fija de abajo (y abre el cartel sin salir de la pantalla)', async () => {
+    const html = (await page(SectionPage, '/admin/textos/portada', { seccion: 'portada' })).html;
+    expect(html).not.toContain('adm-fab');
+    const bar = /<div class="adm-ed-bar"[\s\S]*?<div class="adm-ed-pad"/.exec(html)![0];
+    expect(bar).toContain('<a href="/admin/ayuda" class="btn btn-ghost adm-ed-help" data-help-open>Ayuda</a>');
+    expect(bar).toContain('data-ed-undo');
+    expect(html).toContain('data-help-dialog');
+    expect(html).not.toMatch(/<dialog[^>]* open/);
+    expect(read('public/admin-editor.js')).toContain("a.hasAttribute('data-help-open')"); // el editor no intercepta ese enlace
   });
 
   it('la barra está en inicio de textos, talleres y fotos; y el cartel grande queda solo en el inicio y en /admin/publicar', async () => {
@@ -354,7 +365,11 @@ describe('lo primero que se ve es la sección y la barra de arriba', () => {
       expect(html, path).not.toContain('Hiciste cambios que todavía no se ven');
       expect(html, path).not.toContain('adm-banner');
     }
-    expect((await page(Home, '/admin')).html).toContain('Hiciste cambios que todavía NO se ven en la página');
+    // el Inicio no lleva el cartel grande: dice lo mismo en una línea y la barra de arriba trae "Publicar"
+    const home = (await page(Home, '/admin')).html;
+    expect(home).not.toContain('Hiciste cambios');
+    expect(home).toContain('Hay cambios sin publicar');
+    expect(home).toContain('class="btn btn-primary adm-publish" data-publish-open');
     const pub = (await page(Publish, '/admin/publicar')).html;
     expect(pub).toContain('Esto es lo que cambiaste');
     expect(pub).not.toContain('adm-bar--tools'); // la pantalla de publicar ya es la confirmación: sin barra repetida
@@ -472,6 +487,6 @@ describe('CSP del panel con la barra de arriba y el aviso', () => {
   it('el editor y el aviso escriben solo con textContent / value y el aviso no usa temporizadores', () => {
     const js = read('public/admin.js');
     expect(js.replace(/\/\/.*$/gm, '')).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
-    expect(read('public/admin-editor.js')).not.toMatch(/data-help|data-example|m\.help|m\.example/);
+    expect(read('public/admin-editor.js')).not.toMatch(/data-help(?!-open)|data-example|m\.help|m\.example/);
   });
 });

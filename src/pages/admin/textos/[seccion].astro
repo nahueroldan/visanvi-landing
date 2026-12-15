@@ -58,7 +58,7 @@ const hide = hideMocks(serverEnv());
 const bar = { state, short: section.title, from: sectionOrigin(section.id) };
 const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuestas' } as const;
 ---
-<AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos" bar={bar}>
+<AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos" bar={bar} fab={false}>
   <noscript><p class="adm-note adm-note--warn" role="alert">Para cambiar textos necesitás tener activado JavaScript.</p></noscript>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
   {message && !noteHere && <AdminNote message={message} />}

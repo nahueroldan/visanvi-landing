@@ -21,4 +21,7 @@ export async function pendingDays(db: Db): Promise<number | null> {
   return h > REMIND_AFTER_HOURS ? Math.max(1, Math.floor(h / 24)) : null;
 }
 
-export const pendingDaysText = (days: number): string => `Tenés cambios sin publicar desde hace ${days} ${days === 1 ? 'día' : 'días'}`;
+/** "desde hace 3 días": lo que acompaña a la línea de estado del Inicio. */
+export const pendingSinceText = (days: number): string => `desde hace ${days} ${days === 1 ? 'día' : 'días'}`;
+
+export const pendingDaysText = (days: number): string => `Tenés cambios sin publicar ${pendingSinceText(days)}`;

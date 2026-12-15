@@ -243,9 +243,9 @@ describe('guías actualizadas', () => {
     expect(html).toContain('Tocá &quot;Publicar&quot;, el botón de arriba');
   });
 
-  it('la bienvenida habla del botón Publicar de arriba, no de uno que aparece a veces', async () => {
+  it('el cartel de ayuda habla del botón Publicar de arriba, no de uno que aparece a veces', async () => {
     const html = await render(Home, '/admin');
-    expect(html).toContain('Cuando termines, tocá el botón Publicar que está arriba.');
+    expect(html).toContain('Tocá Publicar, arriba. Tus clientas lo ven en unos minutos.');
     expect(html).not.toContain('que aparece en el inicio');
     expect(html).not.toContain('tocá Guardar.');
   });

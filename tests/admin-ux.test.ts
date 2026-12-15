@@ -124,33 +124,36 @@ describe('ayuda por WhatsApp (ADMIN_HELP_WHATSAPP)', () => {
     expect(helpMessage('Inicio')).toBe('Hola, necesito ayuda con el panel. Estoy en: Inicio');
   });
 
-  it('con la variable, TODAS las pantallas llevan el botón: nueva pestaña, rel seguro, nombre claro y 56 px', async () => {
+  it('con la variable, TODAS las pantallas llevan el enlace del cartel de ayuda: nueva pestaña, rel seguro y nombre claro (ya no hay pie repetido)', async () => {
     vi.stubEnv('ADMIN_HELP_WHATSAPP', FAKE_PHONE);
     await seed();
     const all = await screens();
     for (const [name, { html }] of Object.entries(all)) {
-      const a = [...html.matchAll(/<a [^>]*adm-help-btn[^>]*>[^<]*<\/a>/g)].map((m) => m[0]);
+      const dialog = /<dialog class="hd-dialog"[\s\S]*?<\/dialog>/.exec(html)![0];
+      const a = [...dialog.matchAll(/<a [^>]*wa\.me[^>]*>[^<]*<\/a>/g)].map((m) => m[0]);
       expect(a, name).toHaveLength(1);
       expect(a[0], name).toContain(`href="https://wa.me/${FAKE_PHONE}?text=`);
       expect(a[0], name).toContain('target="_blank"');
       expect(a[0], name).toContain('rel="noopener noreferrer"');
-      expect(a[0], name).toContain(`aria-label="${HELP_BUTTON} (se abre en otra ventana)"`);
-      expect(a[0], name).toContain(`>${HELP_BUTTON}</a>`);
-      expect(html, name).not.toContain(HELP_FALLBACK);
+      expect(a[0], name).toContain('aria-label="Escribinos por WhatsApp (se abre en otra ventana)"');
+      expect(a[0], name).toContain('>Escribinos por WhatsApp</a>');
+      expect(dialog, name).not.toContain(HELP_FALLBACK);
+      expect(html, name).not.toContain('adm-help-btn');
+      expect(html, name).not.toContain('<aside class="adm-help"'); // el pie repetido ya no existe
     }
     // el mensaje dice en qué pantalla está
     expect(decodeURIComponent(/wa\.me\/\d+\?text=([^"]*)"/.exec(all.inicio!.html)![1]!)).toBe('Hola, necesito ayuda con el panel. Estoy en: Inicio');
     expect(decodeURIComponent(/wa\.me\/\d+\?text=([^"]*)"/.exec(all.textos!.html)![1]!)).toContain('Estoy en: Cambiar un texto');
     const css = readFileSync(new URL('../src/layouts/AdminLayout.astro', import.meta.url), 'utf8');
     expect(css).toMatch(/\.adm-main \.btn \{[^}]*min-height: 56px/);
-    expect(css).toMatch(/\.adm-main \.adm-help-btn \{[^}]*width: 100%/);
   });
 
-  it('sin la variable muestra el texto y ningún enlace a wa.me', async () => {
+  it('sin la variable el cartel muestra el texto y ningún enlace a wa.me', async () => {
     vi.stubEnv('ADMIN_HELP_WHATSAPP', '');
     await seed();
     for (const [name, { html }] of Object.entries(await screens())) {
-      expect(html, name).toContain('Si necesitás ayuda, avisale a quien te armó la página.');
+      const dialog = /<dialog class="hd-dialog"[\s\S]*?<\/dialog>/.exec(html)![0];
+      expect(dialog, name).toContain('Si necesitás ayuda, avisale a quien te armó la página.');
       expect(withoutPreview(html), name).not.toContain('wa.me'); // la tarjeta "Así se va a ver" trae los enlaces del sitio
       expect(html, name).not.toContain('adm-help-btn');
     }
@@ -244,35 +247,38 @@ describe('inicio por tareas', () => {
     expect(html).toContain('<h1>Hola</h1>');
     expect(html).not.toContain('ana@example.com');
     expect(html).toContain('¿Qué querés hacer hoy?');
-    for (const [title, hint, href] of [['Cambiar un texto', 'Títulos, frases y botones', '/admin/textos'], ['Subir una foto o video', 'Desde tu celular', '/admin/galeria/nueva?desde=inicio'], ['Agregar un taller o feria', 'Con día, hora y lugar', '/admin/eventos/nuevo?desde=inicio'], ['Ver cómo queda', 'Así lo ven tus clientas', '/admin/vista-previa?desde=inicio']] as const) {
+    for (const [title, hint, href] of [['Cambiar un texto', 'Títulos, frases y botones', '/admin/textos'], ['Subir una foto o video', 'Desde tu celular', '/admin/galeria/nueva?desde=inicio'], ['Agregar un taller o feria', 'Con día, hora y lugar', '/admin/eventos/nuevo?desde=inicio']] as const) {
       expect(html).toContain(`<a href="${href}" class="adm-task"><strong>${title}</strong><span>${hint}</span></a>`);
     }
+    expect(html).not.toContain('Así lo ven tus clientas'); // "Ver cómo queda" vive en la barra de arriba, no como tarea
     expect(html).toContain('Ver lo que ya cargué');
     expect(html).toContain('<strong>Talleres y ferias</strong>');
     expect(html).toContain('<strong>Fotos y videos</strong>');
-    const card = /<section class="adm-alert"[\s\S]*?<\/section>/.exec(html)![0];
-    expect(card).toContain('Hiciste cambios que todavía NO se ven en la página');
-    expect(card).toContain('<li>Portada</li>');
-    expect(card).toContain('<li>Clientes</li>');
-    expect(card).toContain('También puede haber cambios en talleres o fotos.');
-    expect(html.match(/Publicar en la página/g)).toHaveLength(1);
+    // una sola línea de estado; sin tarjetas, ni lista de lo cambiado, ni botón largo de publicar
+    expect(html).toContain('<p class="adm-status adm-status--dirty" role="status"><span aria-hidden="true">● </span>Hay cambios sin publicar</p>');
+    for (const gone of ['adm-alert', 'adm-welcome', 'adm-remind', 'Hiciste cambios', 'Textos con cambios', 'Publicar en la página', '<li>Portada</li>']) expect(html, gone).not.toContain(gone);
     expect(html).not.toContain('Todo está al día');
     expect(html).not.toContain('Limpieza automática');
     expect(html).not.toContain('Sesiones');
   });
 
-  it('solo cambios de talleres o fotos: lo dice sin inventar secciones', async () => {
+  it('solo cambios de talleres o fotos: la misma línea de estado, sin inventar secciones', async () => {
     await t.pg.exec(`UPDATE site_state SET dirty = true`);
     const { html } = await render(Home, '/admin');
-    expect(html).toContain('Hay cambios en talleres o fotos.');
+    expect(html).toContain('Hay cambios sin publicar</p>');
+    expect(html).not.toContain('Hay cambios en talleres o fotos');
     expect(html).not.toContain('Textos con cambios');
   });
 
-  it('sin cambios: "Todo está al día" y ningún botón de publicar', async () => {
+  it('sin cambios: "Todo está al día" y "Publicar" apagado', async () => {
     const { html } = await render(Home, '/admin');
-    expect(html).toContain('Todo está al día. Lo que ves en la página es lo último que guardaste.');
+    expect(html).toContain('<p class="adm-status adm-status--ok" role="status">Todo está al día</p>');
+    expect(html).not.toContain('Todo está al día. Lo que ves');
     expect(html).not.toContain('Publicar en la página');
     expect(html).not.toContain('Hiciste cambios');
+    expect(html).not.toContain('Hay cambios sin publicar');
+    expect(html).toContain('<button type="button" class="btn btn-primary adm-publish" disabled>Publicar</button>');
+    expect(html).not.toContain('data-publish-open');
   });
 
   it('saluda por nombre solo si la sesión lo trae (nunca muestra el correo)', async () => {
@@ -285,8 +291,8 @@ describe('inicio por tareas', () => {
     expect(html).toMatch(/<a href="\/admin\/ajustes" class="adm-link">Más opciones<\/a>/);
     expect(html).toMatch(/<form method="post" action="\/api\/auth\/logout"[^>]*>\s*<button type="submit" class="btn btn-ghost">Cerrar sesión<\/button>/);
     expect(html.indexOf('adm-foot')).toBeGreaterThan(html.indexOf('Ver lo que ya cargué'));
-    const nav = /<nav[\s\S]*?<\/nav>/.exec(html)![0];
-    expect(nav).toBe('<nav class="adm-nav" aria-label="Menú"><a href="/admin" class="adm-home" aria-current="page">Inicio</a></nav>');
+    expect(html).not.toContain('<nav'); // el Inicio no repite "Inicio": solo lleva la barra con "Ver cómo queda" y "Publicar"
+    expect(html).toContain('<div class="adm-tools" role="group" aria-label="Acciones">');
   });
 });
 
@@ -334,7 +340,7 @@ describe('"← Volver" y aria-current en cada pantalla', () => {
   it('cada pantalla (salvo el inicio) tiene un Volver visible arriba, a la pantalla anterior lógica y como enlace común', async () => {
     await seed();
     for (const [name, { html, back }] of Object.entries(await screens())) {
-      const nav = /<nav[\s\S]*?<\/nav>/.exec(html)![0];
+      const nav = /<nav[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
       if (back === null) {
         expect(nav, name).not.toContain('adm-back');
         continue;
@@ -501,8 +507,9 @@ describe('CSS del panel: lectura y toque', () => {
       const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
       expect(scripts.filter((s) => !/\ssrc=/.test(s)), name).toEqual([]);
       expect(scripts, name).toContain('<script src="/admin.js" defer>');
-      // Solo scripts del panel (archivos propios): la tarjeta en vivo, el editor en línea y el modal de publicar
-      for (const s of scripts) expect(s, name).toMatch(/^<script src="\/(admin|admin-live|admin-editor|admin-publish)\.js" defer>$|^<script type="module" src=/);
+      expect(scripts, name).toContain('<script src="/admin-help.js" defer>'); // el cartel de ayuda
+      // Solo scripts del panel (archivos propios): la tarjeta en vivo, el editor en línea, el modal de publicar y el cartel de ayuda
+      for (const s of scripts) expect(s, name).toMatch(/^<script src="\/(admin|admin-live|admin-editor|admin-publish|admin-help)\.js" defer>$|^<script type="module" src=/);
     }
   });
 });

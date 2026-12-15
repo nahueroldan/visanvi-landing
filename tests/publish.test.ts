@@ -199,22 +199,22 @@ describe('banner del panel', () => {
     return c.renderToString(AdminIndex as never, { request: new Request(`http://localhost:4321/admin${query}`), locals: { user: { email: 'ana@example.com', tokenHash: 'h' } } });
   };
 
-  it('con cambios pendientes muestra la tarjeta destacada con UN botón "Publicar en la página" que lleva a ver cómo queda', async () => {
+  it('con cambios pendientes el Inicio no lleva tarjeta grande: la barra de arriba trae "Publicar" con punto y abre el cartel', async () => {
     const html = await render();
-    expect(html).toContain('Hiciste cambios que todavía NO se ven en la página');
-    expect(html).toMatch(/<a href="\/admin\/publicar\?desde=inicio" class="btn btn-primary" data-publish-open>Publicar en la página<\/a>/);
-    expect(html.match(/Publicar en la página/g)).toHaveLength(1);
-    expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
-    expect(html).toContain('Todavía no se publicó desde el panel');
+    expect(html).not.toContain('Hiciste cambios que todavía NO se ven en la página');
+    expect(html).not.toContain('Publicar en la página');
+    expect(html).toMatch(/<a href="\/admin\/publicar\?desde=inicio" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"><\/span><\/a>/);
+    expect(html.match(/<dialog[^>]*data-publish-dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
+    expect(html).toContain('Hay cambios sin publicar');
   });
 
-  it('sin cambios: "Todo está al día", último publicado en hora de Argentina y sin botón de publicar', async () => {
+  it('sin cambios: "Todo está al día" y sin botón de publicar', async () => {
     await setState(`dirty = false, last_publish_at = '2026-12-13 15:30:00+00'`);
     const html = await render();
-    expect(html).toContain('Todo está al día. Lo que ves en la página es lo último que guardaste.');
+    expect(html).toContain('Todo está al día');
     expect(html).not.toContain('Publicar en la página');
     expect(html).not.toContain('Hiciste cambios');
-    expect(html).toContain('Última vez que se publicó: 13/12/2026 12:30');
+    expect(html).not.toContain('data-publish-dialog');
   });
 
   it('muestra el resultado solo para claves conocidas', async () => {

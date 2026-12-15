@@ -4,6 +4,7 @@ import type { Env } from './auth';
 import { waLink } from './whatsapp';
 
 export const HELP_BUTTON = '¿Necesitás ayuda? Escribinos por WhatsApp';
+export const HELP_DIALOG_WHATSAPP = 'Escribinos por WhatsApp';
 export const HELP_FALLBACK = 'Si necesitás ayuda, avisale a quien te armó la página.';
 export const helpMessage = (screen: string): string => `Hola, necesito ayuda con el panel. Estoy en: ${screen}`;
 
