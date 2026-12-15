@@ -35,7 +35,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'u
 const EDITABLE = SECTIONS; // el editor en línea es el único camino para textos sueltos, también en Clientes y Preguntas (que además tienen su lista)
 const tok = () => 'tok' + Math.random().toString(36).slice(2).padEnd(22, 'x');
 const revOf = async (k: string) => (await loadTexts(t.db)).get(k)?.rev ?? 0;
-const stageOf = (html: string) => /<div class="adm-ed-stage"[\s\S]*?(?=<form method="post" action="\/api\/admin\/textos" class="adm-ed-bar")/.exec(html)![0];
+const stageOf = (html: string) => /<div class="adm-ed-stage"[\s\S]*?(?=<div class="adm-ed-bar")/.exec(html)![0];
 
 async function page(component: unknown, path: string, params: Record<string, string> = {}, cookie?: string) {
   const c = await AstroContainer.create({ astroConfig: { site: ORIGIN } as never });
@@ -76,12 +76,14 @@ describe('la pantalla de una sección es el editor en línea', () => {
         const m = new RegExp(`<div hidden data-ed-field data-key="${f.key.replaceAll('.', '\\.')}" data-label="([^"]+)" data-kind="${f.kind}" data-max="${f.max}" data-rev="0" data-base="([^"]*)"`).exec(html);
         expect(m, `${s.id}: ${f.key} datos`).not.toBeNull();
       }
-      // la barra de guardar existe, está oculta hasta que corre el script y trae token de un solo uso
-      expect(html, s.id).toMatch(/<form method="post" action="\/api\/admin\/textos" class="adm-ed-bar" data-ed-bar hidden aria-label="Guardar los cambios">/);
-      expect(html, s.id).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
-      expect(html, s.id).toContain('name="modo" value="guardar-seccion"');
+      // la barra de abajo existe y está oculta hasta que corre el script; no hay botón Guardar ni formulario de guardado
+      expect(html, s.id).toMatch(/<div class="adm-ed-bar" data-ed-bar hidden role="region" aria-label="Lo que cambiás">/);
+      expect(html, s.id).toContain('data-ed-undo disabled>Deshacer el último cambio</button>');
+      expect(html, s.id).toContain('Lo que cambiás queda guardado solo. Tus clientas lo ven cuando tocás Publicar.');
+      for (const w of ['data-ed-save', 'name="modo" value="guardar-seccion"', 'Guardar los cambios', 'adm-ed-ask']) expect(html, `${s.id}: ${w}`).not.toContain(w);
+      const editorHtml = html.slice(html.indexOf('data-editor'), html.indexOf('adm-ed-pad')); // las listas de Clientes y Preguntas siguen con su Guardar por ítem, fuera del editor
+      expect(editorHtml, s.id).not.toMatch(/>Guardar</);
       expect(html, s.id).toContain('<script src="/admin-editor.js" defer>');
-      expect(html, s.id).toContain('data-ed-save disabled');
     }
   });
 
@@ -202,7 +204,7 @@ describe('guardar varios textos a la vez (todo o nada)', () => {
     expect([rows.get('hero.title')!.draft, rows.get('hero.highlight')!.draft]).toEqual(['Plantas con alma', 'con alma']);
     // solo la palabra: se valida contra el título guardado, y si el título cambió entre tanto (rev) es conflicto
     await saveText(t.db, 'otra@example.com', 'hero.title', 'Plantas con alma y color');
-    const stale = await saveSection(t.db, A, [{ key: 'hero.highlight', value: 'alma', rev: 1 }, { key: 'hero.title', value: 'Plantas con alma y color', rev: 1 }], tok());
+    const stale = await saveSection(t.db, A, [{ key: 'hero.highlight', value: 'alma', rev: 1 }, { key: 'hero.title', value: 'Plantas con alma', rev: 1 }], tok());
     expect(stale).toMatchObject({ ok: false, reason: 'conflict' });
   });
 
@@ -376,14 +378,11 @@ describe('Deshacer, contador y aviso al salir (el script, en el archivo)', () =>
     expect(js.replace(/\/\/.*$/gm, '')).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|contenteditable|setAttribute\('style'|\.cssText/i);
   });
 
-  it('trae Deshacer con confirmación simple, el contador "Cambiaste N textos" y el aviso de beforeunload', () => {
-    expect(js).toContain("'Cambiaste ' + textos(n)");
-    expect(js).toContain("data-ed-undo-yes");
-    expect(js).toContain("window.addEventListener('beforeunload'");
-    expect(js).toContain('Tenés cambios sin guardar. Si salís, se pierden.');
-    expect(js).toContain("'Tocá para cambiar: '");
-    expect(js).toContain('Cambiar la palabra en verde (opcional)');
-    expect(js).toContain("'Te quedan '");
+  it('guarda solo: sin beforeunload ni botón Guardar, con Deshacer del último cambio, cola, reintento y copia en este celular', () => {
+    expect(js).not.toContain('beforeunload');
+    expect(js).not.toContain('data-ed-save');
+    expect(js).not.toContain("'Cambiaste '");
+    for (const w of ["'Guardando…'", 'Sin internet: lo guardamos apenas vuelva', 'Recuperamos lo que escribiste.', 'Tu sesión se cerró. Lo que escribiste queda en este celular: tocá Entrar de nuevo.', 'Otra persona cambió este texto. Mirá lo último que hay.', 'Traer lo último', "'Guardado. Tus clientas lo ven cuando tocás Publicar.'", "'Tocá para cambiar: '", 'Cambiar la palabra en verde (opcional)', "'Te quedan '", "'online'", "'pagehide'", "'visibilitychange'", 'keepalive: true', 'sessionStorage', "'Accept': 'application/json'"]) expect(js, w).toContain(w);
   });
 
   it('el vocabulario de lo que se le muestra a las dueñas no usa jerga', () => {
