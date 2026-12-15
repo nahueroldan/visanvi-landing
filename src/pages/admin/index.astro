@@ -1,14 +1,10 @@
 ---
-import PublishModal from '../../components/PublishModal.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { PUBLISH_MESSAGES } from '../../lib/admin-http';
 import { getDb } from '../../lib/db';
-import { draftSections, SECTIONS } from '../../lib/editable-texts';
-import { pendingDays, pendingDaysText } from '../../lib/pending-days';
+import { pendingDays, pendingSinceText } from '../../lib/pending-days';
 import { getSiteState } from '../../lib/publish';
 import { serverEnv } from '../../lib/server-env';
-import { loadTexts } from '../../lib/texts-repo';
-import { welcomeHidden } from '../../lib/welcome';
 
 export const prerender = false;
 
@@ -19,82 +15,38 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 
 const db = await getDb('rw', serverEnv());
 const state = db ? await getSiteState(db) : null;
-const texts = db ? await loadTexts(db) : null;
-// Qué textos tienen cambios sin publicar (para talleres, ferias y fotos solo se sabe si hay algo: `state.dirty`)
-const changedSections = texts ? draftSections(texts.values()).map((id) => SECTIONS.find((s) => s.id === id)?.title).filter((t): t is string => !!t) : [];
-// Olvidos: cambios guardados que siguen sin publicarse hace más de un día
+// Olvidos: cambios guardados que siguen sin publicarse hace más de un día (se dice en la línea de estado)
 const days = db ? await pendingDays(db) : null;
-// Bienvenida de primer uso: se ve hasta que se toca "Entendido, no mostrar más"
-const showWelcome = !welcomeHidden(Astro.cookies, Astro.url);
 const key = Astro.url.searchParams.get('p') ?? '';
 const result = Object.hasOwn(PUBLISH_MESSAGES, key) ? PUBLISH_MESSAGES[key] : null;
 // Solo se saluda por nombre si la sesión trae uno; el correo no se muestra.
 const name = user.name?.trim() ?? '';
+// El Inicio lleva la barra compacta con "Ver cómo queda" y "Publicar" (sin "Inicio" ni título: el h1 es el saludo)
+const bar = { state, from: 'inicio', home: true };
 ---
-<AdminLayout title="Inicio" current="panel">
+<AdminLayout title="Inicio" current="panel" bar={bar}>
   <h1>{name ? `Hola, ${name}` : 'Hola'}</h1>
-  {showWelcome && (
-    <section class="adm-welcome" aria-labelledby="bienvenida">
-      <h2 id="bienvenida">Te damos la bienvenida</h2>
-      <h3>Esto es tu panel</h3>
-      <p>Desde acá cambiás los textos, las fotos y los talleres de tu página.</p>
-      <h3>Así cambiás algo</h3>
-      <p>Tocá lo que querés hacer, por ejemplo "Cambiar un texto". Los textos se guardan solos; las fotos y los talleres, con el botón Guardar.</p>
-      <h3>Así lo publicás</h3>
-      <p>Lo que cambiás todavía no se ve en la página. Cuando termines, tocá el botón Publicar que está arriba.</p>
-      <form method="post" action="/api/admin/bienvenida" class="adm-actions">
-        <input type="hidden" name="accion" value="ocultar" />
-        <button type="submit" class="btn btn-primary">Entendido, no mostrar más</button>
-        <a href="/admin/ayuda" class="btn btn-ghost">Ver las guías paso a paso</a>
-      </form>
-    </section>
+  {state && (
+    <p class:list={['adm-status', state.dirty ? 'adm-status--dirty' : 'adm-status--ok']} role="status">
+      {state.dirty
+        ? <><span aria-hidden="true">● </span>Hay cambios sin publicar{days !== null && ` (${pendingSinceText(days)})`}</>
+        : 'Todo está al día'}
+    </p>
   )}
   {result && <p class:list={['adm-note', result.warn && 'adm-note--warn']} role={result.warn ? 'alert' : 'status'}>{result.text}</p>}
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
-  {days !== null && (
-    <section class="adm-alert adm-remind" aria-labelledby="olvido">
-      <h2 id="olvido">{pendingDaysText(days)}</h2>
-      <p>No te olvides: lo que guardaste todavía no se ve en la página.</p>
-      <div class="adm-actions">
-        <a href="/admin/publicar?desde=inicio" class="btn btn-primary" data-publish-open>Ir a publicar</a>
-      </div>
-    </section>
-  )}
-  {state?.dirty && (
-    <section class="adm-alert" aria-labelledby="pendiente">
-      <h2 id="pendiente">Hiciste cambios que todavía NO se ven en la página</h2>
-      {changedSections.length > 0 && (
-        <>
-          <p>Textos con cambios:</p>
-          <ul>{changedSections.map((t) => <li>{t}</li>)}</ul>
-        </>
-      )}
-      <p>{changedSections.length > 0 ? 'También puede haber cambios en talleres o fotos.' : 'Hay cambios en talleres o fotos.'}</p>
-      <div class="adm-actions">
-        <a href="/admin/publicar?desde=inicio" class="btn btn-primary" data-publish-open>Publicar en la página</a>
-      </div>
-    </section>
-  )}
-  {state?.dirty && <PublishModal dirty />}
-  {state && !state.dirty && <p class="adm-ok">Todo está al día. Lo que ves en la página es lo último que guardaste.</p>}
-  {state && <p class="adm-meta">{state.lastPublish ? `Última vez que se publicó: ${state.lastPublish} (hora de Argentina).` : 'Todavía no se publicó desde el panel.'}</p>}
 
   <h2 class="adm-ask">¿Qué querés hacer hoy?</h2>
   <ul class="adm-tasks">
     <li><a href="/admin/textos" class="adm-task"><strong>Cambiar un texto</strong><span>Títulos, frases y botones</span></a></li>
     <li><a href="/admin/galeria/nueva?desde=inicio" class="adm-task"><strong>Subir una foto o video</strong><span>Desde tu celular</span></a></li>
     <li><a href="/admin/eventos/nuevo?desde=inicio" class="adm-task"><strong>Agregar un taller o feria</strong><span>Con día, hora y lugar</span></a></li>
-    <li><a href="/admin/vista-previa?desde=inicio" class="adm-task"><strong>Ver cómo queda</strong><span>Así lo ven tus clientas</span></a></li>
   </ul>
 
   <h2>Ver lo que ya cargué</h2>
   <ul class="adm-tasks">
     <li><a href="/admin/eventos" class="adm-task adm-task--soft"><strong>Talleres y ferias</strong></a></li>
     <li><a href="/admin/galeria" class="adm-task adm-task--soft"><strong>Fotos y videos</strong></a></li>
-  </ul>
-
-  <ul class="adm-tasks">
-    <li><a href="/admin/ayuda" class="adm-task adm-task--soft"><strong>Ayuda</strong><span>Guías paso a paso</span></a></li>
   </ul>
 
   <div class="adm-foot">

@@ -13,7 +13,7 @@ import {
   offlineMessage, SLOW_UPLOAD_MS, UploadError, uploadErrorMessage, uploadPrepared, uploadProgressText, type PreparedMedia,
 } from '../src/lib/media-client';
 import { ALT_EXAMPLES, emptyMediaValues, mediaMoreOpen, parseCreateForm } from '../src/lib/media-form';
-import { pendingDays, pendingDaysText } from '../src/lib/pending-days';
+import { pendingDays, pendingDaysText, pendingSinceText } from '../src/lib/pending-days';
 import { createSession } from '../src/lib/session';
 import { hideWelcome, showWelcomeAgain, welcomeCookieName, welcomeHidden } from '../src/lib/welcome';
 import { fakeJar } from './helpers/http';
@@ -331,13 +331,16 @@ describe('B3: Ayuda y bienvenida', () => {
     expect(html).not.toContain('adm-guide-link');
   });
 
-  it('"Ayuda" se ve desde el inicio y desde el pie de cada pantalla, junto al botón de WhatsApp', async () => {
+  it('el botón "Ayuda" ya no es una tarea del inicio ni un pie repetido en cada pantalla: la ayuda vive en el botón flotante y en el cartel', async () => {
     vi.stubEnv('ADMIN_HELP_WHATSAPP', FAKE_PHONE);
-    const home = (await render(Home, '/admin')).html;
-    expect(home).toContain('<a href="/admin/ayuda" class="adm-task adm-task--soft"><strong>Ayuda</strong><span>Guías paso a paso</span></a>');
-    expect(home).toMatch(/<aside class="adm-help"[^>]*><a href="\/admin\/ayuda" class="btn btn-ghost adm-guide-link">Ayuda: guías paso a paso<\/a>/);
-    const form = (await render(NewEvent, '/admin/eventos/nuevo')).html;
-    expect(form).toContain('class="btn btn-ghost adm-guide-link"');
+    for (const [path, page] of [['/admin', Home], ['/admin/eventos/nuevo', NewEvent], ['/admin/galeria/nueva', NewMedia]] as const) {
+      const { html } = await render(page, path);
+      expect(html, path).not.toContain('adm-guide-link');
+      expect(html, path).not.toContain('adm-help-btn');
+      expect(html, path).not.toContain('<aside class="adm-help"');
+      expect(html, path).not.toContain('Guías paso a paso</span>');
+      expect(html.match(/href="\/admin\/ayuda"/g), path).toHaveLength(2); // el botón flotante y "Guías paso a paso" del cartel (el otro enlace del cartel lleva ancla)
+    }
   });
 
   it('la ruta está protegida: sin sesión redirige al login; con sesión pasa', async () => {
@@ -368,21 +371,22 @@ describe('B3: Ayuda y bienvenida', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('el inicio muestra la bienvenida de 3 mensajes con "Entendido, no mostrar más" (un formulario común, sin JavaScript)', async () => {
-    const { html } = await render(Home, '/admin');
-    const card = /<section class="adm-welcome"[\s\S]*?<\/section>/.exec(html)![0];
-    for (const m of ['Esto es tu panel', 'Así cambiás algo', 'Así lo publicás']) expect(card).toContain(`<h3>${m}</h3>`);
-    expect(card).toMatch(/<form method="post" action="\/api\/admin\/bienvenida" class="adm-actions">\s*<input type="hidden" name="accion" value="ocultar">\s*<button type="submit" class="btn btn-primary">Entendido, no mostrar más<\/button>/);
-    expect(card).not.toMatch(/<script|onclick|style=/);
-    expectClean('bienvenida', card);
-  });
-
-  it('con la cookie de bienvenida el inicio no la muestra; desde Ayuda se puede volver a ver', async () => {
+  it('el inicio ya no tiene la tarjeta de bienvenida: la primera vez se abre el cartel de ayuda, y "Entendido" lo deja cerrado', async () => {
+    const first = (await render(Home, '/admin')).html;
+    expect(first).not.toContain('adm-welcome');
+    expect(first).toMatch(/<dialog class="hd-dialog" data-help-dialog aria-labelledby="hd-title" open>/);
+    expect(first).toMatch(/<form method="post" action="\/api\/admin\/bienvenida" class="hd-actions" data-help-welcome>\s*<input type="hidden" name="accion" value="ocultar">\s*<button type="submit" class="btn btn-primary hd-ok">Entendido<\/button>/);
     const hidden = (await render(Home, '/admin', { cookie: 'welcome=1' })).html; // en local (http://localhost) la cookie no lleva prefijo
-    expect(hidden).not.toContain('adm-welcome');
-    expect((await render(Home, '/admin', { cookie: 'welcome=0' })).html).toContain('adm-welcome');
+    expect(hidden).not.toMatch(/<dialog[^>]* open/);
+    expect(hidden).not.toContain('data-help-welcome');
+    expect(hidden).toContain('<button type="button" class="btn btn-primary hd-ok" data-help-close>Entendido</button>');
+    expect((await render(Home, '/admin', { cookie: 'welcome=0' })).html).toMatch(/<dialog[^>]* open>/);
+    // en otras pantallas el cartel no se abre solo
+    expect((await render(NewEvent, '/admin/eventos/nuevo')).html).not.toMatch(/<dialog[^>]* open/);
+    // y la pantalla de Ayuda ya no tiene el botón "Ver la bienvenida otra vez": ese botón es "Ayuda"
     const help = (await render(Ayuda, '/admin/ayuda')).html;
-    expect(help).toMatch(/<form method="post" action="\/api\/admin\/bienvenida" class="adm-actions">\s*<input type="hidden" name="accion" value="ver">\s*<button type="submit" class="btn btn-ghost">Ver la bienvenida otra vez<\/button>/);
+    expect(help).not.toContain('Ver la bienvenida otra vez');
+    expect(help).not.toContain('/api/admin/bienvenida');
   });
 
   const post = async (accion: string | null, o: { url?: string; user?: object | null } = {}) => {
@@ -430,33 +434,34 @@ describe('B3: Ayuda y bienvenida', () => {
 describe('B4: olvidos y errores comunes', () => {
   const ago = (hours: number) => t.pg.exec(`UPDATE site_state SET dirty = true, last_change_at = now() - interval '${hours} hours'`);
 
-  it('con cambios sin publicar desde hace más de 1 día: "Tenés cambios sin publicar desde hace N días"', async () => {
+  it('con cambios sin publicar desde hace más de 1 día: la línea de estado dice "(desde hace N días)", sin tarjeta aparte', async () => {
     await ago(24 * 3 + 2);
     expect(await pendingDays(t.db)).toBe(3);
     const { html } = await render(Home, '/admin');
-    const card = /<section class="adm-alert adm-remind"[\s\S]*?<\/section>/.exec(html)![0];
-    expect(card).toContain('<h2 id="olvido">Tenés cambios sin publicar desde hace 3 días</h2>');
-    expect(card).toContain('href="/admin/publicar?desde=inicio"');
-    expectClean('olvido', card);
-    // sigue estando la tarjeta de siempre, con un solo "Publicar en la página"
-    expect(html.match(/Publicar en la página/g)).toHaveLength(1);
+    expect(html).toContain('<p class="adm-status adm-status--dirty" role="status"><span aria-hidden="true">● </span>Hay cambios sin publicar (desde hace 3 días)</p>');
+    expect(html).not.toContain('adm-remind');
+    expect(html).not.toContain('Tenés cambios sin publicar');
+    expect(html).not.toContain('Publicar en la página');
+    expectClean('olvido', html);
   });
 
-  it('el borde: 24 horas o menos no avisa; 25 horas dice "1 día"; sin cambios o ya publicado no avisa', async () => {
+  it('el borde: 24 horas o menos no dice los días; 25 horas dice "1 día"; sin cambios o ya publicado dice "Todo está al día"', async () => {
     await ago(23);
     expect(await pendingDays(t.db)).toBeNull();
+    expect((await render(Home, '/admin')).html).toMatch(/Hay cambios sin publicar<\/p>/);
     await ago(24);
     expect(await pendingDays(t.db)).toBeNull();
     await ago(25);
     expect(await pendingDays(t.db)).toBe(1);
     expect(pendingDaysText(1)).toBe('Tenés cambios sin publicar desde hace 1 día');
     expect(pendingDaysText(5)).toBe('Tenés cambios sin publicar desde hace 5 días');
-    expect((await render(Home, '/admin')).html).toContain('desde hace 1 día</h2>');
+    expect(pendingSinceText(1)).toBe('desde hace 1 día');
+    expect((await render(Home, '/admin')).html).toContain('Hay cambios sin publicar (desde hace 1 día)</p>');
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
     expect(await pendingDays(t.db)).toBeNull();
     const clean = (await render(Home, '/admin')).html;
-    expect(clean).not.toContain('Tenés cambios sin publicar');
-    expect(clean).toContain('Todo está al día');
+    expect(clean).not.toContain('Hay cambios sin publicar');
+    expect(clean).toContain('<p class="adm-status adm-status--ok" role="status">Todo está al día</p>');
     await t.pg.exec(`UPDATE site_state SET dirty = true, last_change_at = NULL`);
     expect(await pendingDays(t.db)).toBeNull();
   });
@@ -472,7 +477,9 @@ describe('B4: olvidos y errores comunes', () => {
   it('sin base no explota y no muestra el recordatorio', async () => {
     h.db = null;
     try {
-      expect((await render(Home, '/admin')).html).not.toContain('Tenés cambios sin publicar');
+      const html = (await render(Home, '/admin')).html;
+      expect(html).not.toContain('Tenés cambios sin publicar');
+      expect(html).not.toContain('adm-status');
     } finally { h.db = t.db; }
   });
 

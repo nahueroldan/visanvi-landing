@@ -553,6 +553,7 @@
     if (c && c === e.target) { e.preventDefault(); openEditor(c.getAttribute('data-ed-open')); }
   });
 
+  // (El botón "Ayuda" de la barra no navega: abre el cartel en esta misma pantalla.)
   // "Ver cómo queda" y "Publicar" (y cualquier otro enlace de la pantalla): primero se termina de guardar, después se navega.
   // Si "Publicar" se toca después de guardar algo en esta visita, lleva a la página completa de publicar (el cartel de arriba se
   // armó con la lista de antes).
@@ -560,7 +561,7 @@
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a');
     var href = a ? a.getAttribute('href') : null;
-    if (!a || !href || href.charAt(0) === '#' || stage.contains(a) || a.hasAttribute('data-ed-login')) return;
+    if (!a || !href || href.charAt(0) === '#' || stage.contains(a) || a.hasAttribute('data-ed-login') || a.hasAttribute('data-help-open')) return;
     if (a.getAttribute('target') === '_blank' || e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     var isPublish = a.classList.contains('adm-publish');
     if (!hasWork() && !going && !(isPublish && visitSaved)) return;

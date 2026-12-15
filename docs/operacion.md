@@ -180,7 +180,7 @@ Antes de dar el sitio por publicado:
 
 ## 9. Ayuda y vocabulario del panel (para quien lo mantiene)
 
-- **Botón de ayuda:** cada pantalla del panel termina con "¿Necesitás ayuda? Escribinos por WhatsApp", que abre `wa.me` con el número de `ADMIN_HELP_WHATSAPP` y el mensaje "Hola, necesito ayuda con el panel. Estoy en: <pantalla>". Sin la variable muestra "Si necesitás ayuda, avisale a quien te armó la página.". Cambiar el número: editar la variable en Vercel y redesplegar.
+- **Botón de ayuda:** todas las pantallas del panel (salvo la vista previa y la propia pantalla Ayuda) tienen un botón flotante "Ayuda", abajo a la derecha; en el editor de textos va dentro de su barra de abajo. Abre un cartel con tres mensajes, "Guías paso a paso", "Agregar a la pantalla de inicio" y "Escribinos por WhatsApp", que abre `wa.me` con el número de `ADMIN_HELP_WHATSAPP` y el mensaje "Hola, necesito ayuda con el panel. Estoy en: <pantalla>". Sin la variable el cartel muestra "Si necesitás ayuda, avisale a quien te armó la página.". Sin JavaScript el botón lleva a /admin/ayuda. Cambiar el número: editar la variable en Vercel y redesplegar.
 - **Nombres que ven las usuarias:** Inicio, Cambiar un texto, Fotos y videos, Talleres y ferias, Ver cómo queda, Publicar en la página, "Sacar de la página" (se recupera durante 30 días). En el código y en esta guía siguen los nombres internos (borrador, papelera, estado).
 - **Qué no sale en pantalla:** un test (`tests/admin-ux.test.ts`) falla si el panel muestra palabras técnicas (borrador, estado, papelera, caracteres, token, Vercel, deploy, base de datos, mp4, webm, px, slug, rev). Los mensajes de configuración faltante dicen "Avisale a quien te armó la página".
 - **Pantalla "Más opciones" (`/admin/ajustes`):** limpieza automática y cierre de sesiones. Está al final del Inicio, junto a "Cerrar sesión".
@@ -194,7 +194,7 @@ Antes de dar el sitio por publicado:
 ## Notas de la tanda 2B (para quien mantiene el panel)
 
 - **Talleres, ferias y fotos nuevos se muestran por defecto.** Ya no hace falta "pasarlos a publicados": se ven en la página en la próxima publicación. Para esconder uno, "No mostrar por ahora" o "Sacar de la página" desde la lista.
-- **Bienvenida del inicio.** Se oculta con una cookie del navegador (`__Host-welcome`); si alguien cambia de celular la vuelve a ver. Se puede ver de nuevo desde Ayuda.
+- **Primera vez.** El Inicio abre solo el cartel de ayuda hasta que se toca "Entendido": se recuerda con una cookie del navegador (`__Host-welcome`); si alguien cambia de celular lo vuelve a ver. Después se abre siempre con el botón "Ayuda".
 - **Recordatorio de cambios sin publicar.** Aparece en el inicio pasadas 24 horas del último cambio guardado. No publica nada solo.
 - **Video del iPhone (.mov).** Se rechaza a propósito; el aviso explica cómo grabarlo "Más compatible" y ofrece el WhatsApp de ayuda (`ADMIN_HELP_WHATSAPP`).
 - **Pendiente de probar en un celular real:** que "Sacar una foto ahora" abra la cámara con la cabecera `Permissions-Policy: camera=()` (no debería afectarla) en Android Chrome y iPhone Safari, y agregar el panel a la pantalla de inicio.

@@ -32,7 +32,7 @@ const GUIDES: Guide[] = [
     id: 'publicar',
     title: 'Publicar los cambios',
     steps: [
-      { icon: 'publicar', text: 'Tocá "Publicar", el botón de arriba (tiene un puntito cuando hay cambios). También está en el inicio.' },
+      { icon: 'publicar', text: 'Tocá "Publicar", el botón de arriba (tiene un puntito cuando hay cambios).' },
       { icon: 'ver', text: 'Se abre un cartel con lo que cambiaste. Si querés mirar cómo queda antes, tocá "No, volver" y después "Ver cómo queda", arriba.' },
       { icon: 'listo', text: 'Tocá "Sí, publicar". La página se actualiza en unos minutos.' },
     ],
@@ -78,7 +78,7 @@ const HOME_SCREEN: Guide[] = [
     </section>
   ))}
 
-  <h2>Agregar el panel a la pantalla de inicio del celular</h2>
+  <h2 id="pantalla-de-inicio">Agregar el panel a la pantalla de inicio del celular</h2>
   <p class="adm-lead">Así lo abrís con un toque, como cualquier otra aplicación.</p>
   {HOME_SCREEN.map((g) => (
     <section class="paper adm-guide" aria-labelledby={`g-${g.id}`}>
@@ -94,10 +94,4 @@ const HOME_SCREEN: Guide[] = [
     </section>
   ))}
 
-  <h2>La bienvenida</h2>
-  <p class="adm-lead">¿Querés volver a leer el mensaje de bienvenida del inicio?</p>
-  <form method="post" action="/api/admin/bienvenida" class="adm-actions">
-    <input type="hidden" name="accion" value="ver" />
-    <button type="submit" class="btn btn-ghost">Ver la bienvenida otra vez</button>
-  </form>
 </AdminLayout>

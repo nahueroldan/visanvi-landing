@@ -33,6 +33,7 @@ const bad = fields.filter((f) => f.error);
     <a href="/api/auth/login" class="btn btn-primary" data-ed-login hidden>Entrar de nuevo</a>
     <div class="adm-ed-btns" data-ed-btns>
       <button type="button" class="btn btn-ghost" data-ed-undo disabled>Deshacer el último cambio</button>
+      <a href="/admin/ayuda" class="btn btn-ghost adm-ed-help" data-help-open>Ayuda</a>
     </div>
   </div>
   <div class="adm-ed-pad" aria-hidden="true"></div>
@@ -70,7 +71,9 @@ const bad = fields.filter((f) => f.error);
   .adm-ed-count.adm-ed-count--bad { color: #7a1f30; }
   .adm-ed-bar a.btn { display: flex; align-items: center; justify-content: center; margin-bottom: 0.5rem; text-align: center; }
   .adm-ed-bar a.btn[hidden] { display: none; }
-  .adm-ed-btns { display: grid; gap: 0.75rem; }
+  .adm-ed-btns { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .adm-ed-btns .btn { flex: 1 1 9rem; min-width: 0; line-height: 1.15; }
+  .adm-ed-bar .adm-ed-btns a.btn.adm-ed-help { flex: 0 0 auto; width: auto; margin-bottom: 0; padding: 0.5rem 1.25rem; font-weight: 800; }
   .adm-ed-box .adm-ed-note-text { font-weight: 800; color: #7a1f30; }
   .adm-ed-bar .btn { min-height: 56px; width: 100%; padding: 0.5rem 0.5rem; font-size: 1.25rem; }
   .adm-ed-bar .btn-primary { background: #7a3f0e; color: #fff; }

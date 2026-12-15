@@ -1,5 +1,6 @@
 ---
 import Layout from './Layout.astro';
+import HelpDialog from '../components/HelpDialog.astro';
 import PublishModal from '../components/PublishModal.astro';
 import { previewHref, withFrom } from '../lib/back-targets';
 import { helpLink, HELP_BUTTON, HELP_FALLBACK } from '../lib/admin-help';
@@ -9,21 +10,27 @@ import { serverEnv } from '../lib/server-env';
 // `current`: pantalla actual; solo el Inicio se marca con aria-current en la barra.
 // `bar`: pantallas de edición con la barra de acciones fija arriba ("Ver cómo queda" y "Publicar") y el título corto de la
 // pantalla (`short`) en la misma línea que "← Volver"; ese título es el h1 de la pantalla. `state` null: sin base (no se puede publicar).
+// `home`: el Inicio: la barra lleva solo las dos acciones (sin "Inicio" ni título corto: el h1 es el saludo de la pantalla).
+// `fab`: false en el editor de textos, que lleva "Ayuda" dentro de su barra fija de abajo (un botón flotante la taparía).
+// La pantalla "Ayuda" no lleva ni botón ni cartel: ella misma es la ayuda.
 // `from`: el origen de esta pantalla en la lista blanca de src/lib/back-targets.ts; "Ver cómo queda" y "Publicar" lo llevan en
 // `?desde=` (y "Ver cómo queda" va al ancla de esa parte) para que el "← Volver" de allá regrese acá.
-interface Bar { state: SiteState | null; short: string; from?: string }
-interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar' | 'ayuda'; back?: string; backLabel?: string; bar?: Bar }
-const { title, current = 'panel', back, backLabel = '← Volver', bar } = Astro.props;
+interface Bar { state: SiteState | null; short?: string; from?: string; home?: boolean }
+interface Props { title: string; current?: 'panel' | 'eventos' | 'galeria' | 'textos' | 'ajustes' | 'publicar' | 'ayuda'; back?: string; backLabel?: string; bar?: Bar; fab?: boolean }
+const { title, current = 'panel', back, backLabel = '← Volver', bar, fab = true } = Astro.props;
 const help = helpLink(serverEnv(), title);
 const dirty = !!bar?.state?.dirty;
+const isHelp = current === 'ayuda';
 ---
 <Layout title={`${title} | Visanvi`} description="Panel de administración" noindex panel>
   <header class:list={['adm-bar', bar && 'adm-bar--tools']}>
-    <nav class="adm-nav" aria-label="Menú">
-      {back && <a href={back} class="adm-back">{backLabel}</a>}
-      {bar && <h1 class="adm-bar-title">{bar.short}</h1>}
-      <a href="/admin" class="adm-home" aria-current={current === 'panel' ? 'page' : undefined}>Inicio</a>
-    </nav>
+    {!bar?.home && (
+      <nav class="adm-nav" aria-label="Menú">
+        {back && <a href={back} class="adm-back">{backLabel}</a>}
+        {bar?.short && <h1 class="adm-bar-title">{bar.short}</h1>}
+        <a href="/admin" class="adm-home" aria-current={current === 'panel' ? 'page' : undefined}>Inicio</a>
+      </nav>
+    )}
     {bar && (
       <div class="adm-tools" role="group" aria-label="Acciones">
         <a href={previewHref(bar.from)} class="btn btn-ghost">Ver cómo queda</a>
@@ -36,15 +43,19 @@ const dirty = !!bar?.state?.dirty;
   {bar && dirty && <PublishModal dirty />}
   <main id="main" class="adm-main">
     <slot />
-    <aside class="adm-help" aria-label="Ayuda">
-      {current !== 'ayuda' && <a href="/admin/ayuda" class="btn btn-ghost adm-guide-link">Ayuda: guías paso a paso</a>}
-      {help
-        ? <a href={help} class="adm-help-btn" target="_blank" rel="noopener noreferrer" aria-label={`${HELP_BUTTON} (se abre en otra ventana)`}>{HELP_BUTTON}</a>
-        : <p class="adm-help-text">{HELP_FALLBACK}</p>}
-    </aside>
+    {isHelp && (
+      <aside class="adm-help" aria-label="Ayuda">
+        {help
+          ? <a href={help} class="adm-help-btn" target="_blank" rel="noopener noreferrer" aria-label={`${HELP_BUTTON} (se abre en otra ventana)`}>{HELP_BUTTON}</a>
+          : <p class="adm-help-text">{HELP_FALLBACK}</p>}
+      </aside>
+    )}
   </main>
+  {!isHelp && <HelpDialog screen={title} autoOpen={current === 'panel'} />}
+  {!isHelp && fab && <a href="/admin/ayuda" class="adm-fab" data-help-open>Ayuda</a>}
   <!-- Script externo (public/admin.js), dentro del body: la CSP del panel no admite scripts inline. -->
   <script slot="scripts" is:inline src="/admin.js" defer></script>
+  {!isHelp && <script slot="scripts" is:inline src="/admin-help.js" defer></script>}
 </Layout>
 <style is:global>
   /* Panel: pensado para leerse y tocarse desde el celular. Texto base de 20 px (1.25rem), ayudas de 18 px, chips de 16 px,
@@ -68,7 +79,7 @@ const dirty = !!bar?.state?.dirty;
   /* Pantalla muy baja o muy angosta (celular de costado, letra al 200 %): un encabezado fijo taparía media pantalla */
   @media (max-height: 34rem), (max-width: 16rem) { .adm-bar--tools { position: static; } .adm-bar--tools .adm-nav { flex-wrap: wrap; } .adm-tools { flex-direction: column; } .adm-bar-title { flex: 1 1 100%; text-align: left; } }
   html:has(.adm-bar--tools) { scroll-padding-top: 9rem; }
-  .adm-main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; font-size: 1.25rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .adm-main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 7rem; font-size: 1.25rem; line-height: 1.55; overflow-wrap: anywhere; }
   .adm-main :is(h1, h2, h3):where(:not(.adm-ed-stage *)) { font-family: var(--font-sans); font-weight: 800; line-height: 1.2; color: var(--color-forest); }
   .adm-main h1:where(:not(.adm-ed-stage *)) { font-size: 2rem; margin-top: 0.5rem; overflow-wrap: anywhere; }
   .adm-main h2:where(:not(.adm-ed-stage *)) { font-size: 1.5rem; margin-top: 2.5rem; }
@@ -99,6 +110,9 @@ const dirty = !!bar?.state?.dirty;
   .adm-alert p { margin: 0.75rem 0 0; }
   .adm-ok { margin-top: 1.5rem; padding: 1.25rem; border-radius: 20px; background: var(--color-sage-soft); color: var(--color-forest); font-weight: 700; }
   .adm-ok p { margin: 0; }
+  .adm-status { margin: 0.5rem 0 0; font-weight: 800; }
+  .adm-status--dirty { color: #7a1f30; }
+  .adm-status--ok { color: var(--color-forest); }
   .adm-ask { margin: 2rem 0 0; font-size: 1.75rem; }
   .adm-tasks { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 1rem; }
   .adm-task { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; min-height: 56px; padding: 1rem 1.25rem; border-radius: 20px; background: #7a3f0e; color: #fff; }
@@ -209,11 +223,7 @@ const dirty = !!bar?.state?.dirty;
   .adm-note-close { flex: none; min-height: 56px; min-width: 56px; padding: 0 1rem; border-width: 2px; border-style: solid; border-color: var(--color-forest); border-radius: 9999px; background: transparent; color: var(--color-forest); font: inherit; font-weight: 800; cursor: pointer; }
   .adm-note-close:hover { background: #fff; }
   .adm-note-close[hidden] { display: none; }
-  /* Ayuda y bienvenida. */
-  .adm-welcome { margin-top: 1.5rem; padding: 1.25rem; border-width: 3px; border-style: solid; border-color: var(--color-forest); border-radius: 20px; background: var(--color-paper); }
-  .adm-welcome h2 { margin: 0; font-size: 1.5rem; }
-  .adm-welcome h3 { margin: 1rem 0 0; font-size: 1.375rem; }
-  .adm-welcome p { margin: 0.25rem 0 0; }
+  /* Pantalla de Ayuda. */
   .adm-guide { margin-top: 1.5rem; padding: 1.25rem; }
   .adm-guide h2 { margin-top: 0; font-size: 1.5rem; }
   .adm-guide-steps { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 1rem; }
@@ -221,5 +231,4 @@ const dirty = !!bar?.state?.dirty;
   .adm-guide-steps img { flex: none; width: 64px; height: 64px; border-radius: 16px; background: var(--color-sage-soft); }
   .adm-guide-steps p { margin: 0; min-width: 0; }
   .adm-guide-n { display: block; font-weight: 800; color: var(--color-forest); }
-  .adm-main .adm-guide-link { width: 100%; margin-bottom: 1rem; }
 </style>

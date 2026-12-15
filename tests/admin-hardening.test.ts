@@ -33,7 +33,7 @@ describe('cerrar las sesiones de todas', () => {
     expect(html).toContain('No, volver');
     expect(html.match(/href="\/admin\/ajustes"/g)).toHaveLength(2); // el "← Volver" de arriba y la salida del "No"
     expect(html).toContain('todas las personas');
-    expect(html.match(/<script/g)).toHaveLength(1); // solo /admin.js
+    expect([...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(['/admin.js', '/admin-help.js']); // solo los dos archivos externos del panel
   });
 
   it('sin usuario redirige al login', async () => {

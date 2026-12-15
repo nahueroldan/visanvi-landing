@@ -170,10 +170,10 @@ describe('páginas', () => {
   const evil = '<script>alert(1)</script><img src=x onerror=alert(2)>';
   // Etiquetas reales del HTML (el tokenizador respeta las comillas: `<` dentro de un atributo entre comillas es inerte)
   const tags = (html: string) => [...html.matchAll(/<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g)].map((m) => m[1]!.toLowerCase());
-  // El layout trae un solo script propio (/admin.js, externo); cualquier otro, o un img/b/svg, vendría del contenido
+  // El layout trae dos scripts propios (/admin.js y /admin-help.js, externos); cualquier otro, o un img/b/svg, vendría del contenido
   const noInjected = (html: string) => {
     const names = tags(html);
-    expect(names.filter((n) => n === 'script')).toHaveLength(1);
+    expect(names.filter((n) => n === 'script')).toHaveLength(2);
     for (const n of ['img', 'b', 'svg', 'iframe']) expect(names).not.toContain(n);
   };
 
@@ -284,11 +284,11 @@ describe('textos, mensajes y errores amigables', () => {
     expect(html).not.toMatch(/>Publicar<\/button>/);
     expect(html).not.toContain('Hiciste cambios que todavía no se ven');
     expect(html).toContain('<a href="/admin/publicar?desde=eventos" class="btn btn-primary adm-publish" data-publish-open aria-label="Publicar: hay cambios sin publicar">Publicar<span class="adm-dot" aria-hidden="true"></span></a>');
-    expect(html.match(/<dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
+    expect(html.match(/<dialog[^>]*data-publish-dialog/g)).toHaveLength(1); // el modal de confirmación, una sola vez
     await t.pg.exec(`UPDATE site_state SET dirty = false`);
     const clean = (await render(IndexPage as never, '/admin/eventos')).html;
     expect(clean).toContain('<button type="button" class="btn btn-primary adm-publish" disabled>Publicar</button>');
-    expect(clean).not.toContain('<dialog');
+    expect(clean).not.toContain('data-publish-dialog');
   });
 
   it('fecha fuera de rango: el formulario vuelve con el error asociado al campo', async () => {

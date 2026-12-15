@@ -1,0 +1,74 @@
+---
+// Cartel de ayuda: un <dialog> nativo que dibuja el servidor en todas las pantallas del panel y abre public/admin-help.js al
+// tocar cualquier enlace con `data-help-open` (el botón flotante "Ayuda", o el de la barra del editor). Sin JS el diálogo
+// queda cerrado y esos enlaces llevan a /admin/ayuda. La primera vez (sin la marca de bienvenida) se dibuja ABIERTO y, con JS,
+// el script lo abre como cartel; "Entendido" manda el formulario de bienvenida para no volver a abrirlo solo (con JS, sin
+// salir de la pantalla). Sin JS ese formulario es el único botón visible. Lleva su propia hoja (la CSP no admite estilos inline).
+import { helpLink, HELP_DIALOG_WHATSAPP, HELP_FALLBACK } from '../lib/admin-help';
+import { serverEnv } from '../lib/server-env';
+import { welcomeHidden } from '../lib/welcome';
+// `screen`: nombre de la pantalla para el mensaje de WhatsApp. `autoOpen`: se abre solo si es la primera vez (solo el Inicio).
+interface Props { screen: string; autoOpen?: boolean }
+const { screen, autoOpen = false } = Astro.props;
+const wa = helpLink(serverEnv(), screen);
+const first = autoOpen && !welcomeHidden(Astro.cookies, Astro.url);
+---
+<dialog class="hd-dialog" data-help-dialog aria-labelledby="hd-title" open={first}>
+  <div class="hd-body">
+    <div class="hd-head">
+      <h2 id="hd-title" class="hd-title">Ayuda</h2>
+      <button type="button" class="btn btn-ghost hd-close" data-help-close hidden>Cerrar</button>
+    </div>
+    <h3 class="hd-sub">Esto es tu panel</h3>
+    <p class="hd-text">Desde acá cambiás los textos, las fotos y los talleres de tu página.</p>
+    <h3 class="hd-sub">Así cambiás algo</h3>
+    <p class="hd-text">Tocá el texto, escribilo y tocá Listo. Se guarda solo.</p>
+    <h3 class="hd-sub">Así lo publicás</h3>
+    <p class="hd-text">Tocá Publicar, arriba. Tus clientas lo ven en unos minutos.</p>
+    <ul class="hd-links">
+      <li><a href="/admin/ayuda" class="hd-link">Guías paso a paso</a></li>
+      <li><a href="/admin/ayuda#pantalla-de-inicio" class="hd-link">Agregar a la pantalla de inicio</a></li>
+      <li>
+        {wa
+          ? <a href={wa} class="hd-link" target="_blank" rel="noopener noreferrer" aria-label={`${HELP_DIALOG_WHATSAPP} (se abre en otra ventana)`}>{HELP_DIALOG_WHATSAPP}</a>
+          : <p class="hd-text">{HELP_FALLBACK}</p>}
+      </li>
+    </ul>
+    {first
+      ? (
+        <form method="post" action="/api/admin/bienvenida" class="hd-actions" data-help-welcome>
+          <input type="hidden" name="accion" value="ocultar" />
+          <button type="submit" class="btn btn-primary hd-ok">Entendido</button>
+        </form>
+      )
+      : (
+        <div class="hd-actions">
+          <button type="button" class="btn btn-primary hd-ok" data-help-close>Entendido</button>
+        </div>
+      )}
+  </div>
+</dialog>
+<style is:global>
+  /* Cartel de ayuda y botón flotante. Texto de 20 px o más y botones de 56 px o más. */
+  .hd-dialog { position: fixed; inset: 0; z-index: 60; margin: auto; height: fit-content; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 0; border-width: 3px; border-style: solid; border-color: var(--color-forest); border-radius: 20px; background: var(--color-paper); color: var(--color-ink); font-size: 1.25rem; line-height: 1.5; overflow: auto; overflow-wrap: anywhere; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35); }
+  .hd-dialog:not([open]) { display: none; }
+  .hd-dialog::backdrop { background: rgba(20, 30, 20, 0.6); }
+  .hd-body { display: grid; gap: 0.5rem; padding: 1.25rem; }
+  .hd-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .hd-title { margin: 0; font-family: var(--font-sans); font-size: 1.75rem; font-weight: 800; line-height: 1.2; color: var(--color-forest); }
+  .hd-sub { margin: 0.5rem 0 0; font-family: var(--font-sans); font-size: 1.25rem; font-weight: 800; line-height: 1.3; color: var(--color-forest); }
+  .hd-text { margin: 0; font-size: 1.25rem; color: var(--color-ink); }
+  .hd-links { list-style: none; margin: 0.75rem 0 0; padding: 0.75rem 0 0; border-top: 2px solid var(--color-line); display: grid; gap: 0.25rem; }
+  .hd-link { display: flex; align-items: center; min-height: 56px; font-size: 1.25rem; font-weight: 800; color: var(--color-forest); text-decoration: underline; text-underline-offset: 4px; }
+  /* "Entendido" queda siempre a la vista al pie del cartel, aunque haya que desplazarlo (celular chico o letra grande) */
+  .hd-actions { position: sticky; bottom: -1.25rem; margin: 0.5rem -1.25rem -1.25rem; padding: 0.75rem 1.25rem 1.25rem; display: grid; background: var(--color-paper); border-top: 2px solid var(--color-line); }
+  .hd-dialog .btn { min-height: 56px; padding: 0.5rem 1.25rem; font-size: 1.25rem; }
+  .hd-dialog .hd-ok { width: 100%; background: #7a3f0e; color: #fff; }
+  .hd-dialog .hd-close[hidden] { display: none; }
+  /* Botón flotante: la palabra "Ayuda", siempre a mano abajo a la derecha. Fondo marrón con letra blanca (contraste mayor a 7 a 1). */
+  .adm-fab { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 45; display: inline-flex; align-items: center; justify-content: center; min-height: 64px; min-width: 64px; padding: 0 1.5rem; border-radius: 9999px; border-width: 3px; border-style: solid; border-color: #fff; background: #7a3f0e; color: #fff; font-family: var(--font-sans); font-size: 1.25rem; font-weight: 800; line-height: 1; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+  .adm-fab:hover { background: #5f300a; }
+  .adm-fab:focus-visible { outline-style: solid; outline-width: 4px; outline-offset: 2px; outline-color: #14532d; }
+  /* No tapa lo que se escribe: con un cuadro de texto enfocado (y el teclado abierto) el botón se esconde */
+  html:has(textarea:focus, input:focus:not([type='radio'], [type='checkbox'], [type='file'], [type='submit'])) .adm-fab { display: none; }
+</style>

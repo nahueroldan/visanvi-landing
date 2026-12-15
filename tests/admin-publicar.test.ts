@@ -129,7 +129,8 @@ describe('página de publicar: esto cambiaste', () => {
     expect(html).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
     expect(html).toContain('Así lo van a ver tus clientas en unos minutos.');
     expect(html).not.toMatch(/\sstyle=|<style/);
-    expect(html.match(/<script/g)).toHaveLength(1); // solo admin.js
+    expect([...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(['/admin.js', '/admin-help.js']); // solo los dos archivos externos del panel
+    expect(html.match(/<script/g)).toHaveLength(2);
     const again = (await render(Step1, '/admin/publicar')).html;
     expect(/name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(again)![1]).not.toBe(/name="form_token" value="([A-Za-z0-9_-]{22,})"/.exec(html)![1]);
     // "Ver cómo queda" sigue existiendo, pero opcional
@@ -174,7 +175,7 @@ describe('modal "¿Publicamos los cambios?"', () => {
       expect(m, path).toMatch(/name="form_token" value="[A-Za-z0-9_-]{22,}"/);
       expect(m, path).toContain('>Sí, publicar</button>');
       expect(m, path).toContain('data-publish-close>No, volver</button>');
-      expect(html.match(/<dialog/g), path).toHaveLength(1);
+      expect(html.match(/<dialog[^>]*data-publish-dialog/g), path).toHaveLength(1);
       // el inicio y la vista previa traen el botón largo; las pantallas de edición, el "Publicar" corto de la barra de arriba
       expect(html, path).toMatch(/<a href="\/admin\/publicar(?:\?desde=[a-z-]+)?" class="btn btn-primary(?: adm-publish| pv-publish)?" data-publish-open[^>]*>Publicar(?: en la página|<span class="(?:adm|pv)-dot")/);
       expect(html, path).toContain('<script src="/admin-publish.js" defer>');
@@ -185,7 +186,7 @@ describe('modal "¿Publicamos los cambios?"', () => {
   it('sin cambios no hay modal ni botón de publicar', async () => {
     for (const [page, path] of [[Home, '/admin'], [TextsHome, '/admin/textos'], [Preview, '/admin/vista-previa']] as const) {
       const { html } = await render(page, path);
-      expect(html, path).not.toContain('<dialog');
+      expect(html, path).not.toContain('data-publish-dialog');
       expect(html, path).not.toContain('data-publish-open');
     }
   });
@@ -316,7 +317,7 @@ describe('pantalla de resultado', () => {
     for (const k of Object.keys(PUBLISH_SCREENS)) {
       const { html } = await render(Done, `/admin/publicar/listo?r=${k}`);
       expect(visible(html), k).not.toMatch(FORBIDDEN);
-      expect(html, k).toContain('adm-help-btn');
+      expect(html, k).toContain('href="https://wa.me/5491100001234');
       expect(html.match(/<h1/g), k).toHaveLength(1);
       expect(html, k).toContain('Volver al inicio');
       if (!PUBLISH_SCREENS[k]!.ok) expect(html, k).not.toContain('Ver la página');
