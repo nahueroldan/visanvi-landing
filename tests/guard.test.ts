@@ -45,7 +45,7 @@ describe('rutas protegidas', () => {
       expect([method, path, response.status]).toEqual([method, path, status]);
       expect(next).not.toHaveBeenCalled();
       expect(response.headers.get('Cache-Control')).toBe('no-store');
-      if (status === 401) expect(await response.json()).toEqual({ error: 'unauthorized' });
+      if (status === 401) expect(await response.json()).toEqual({ error: 'unauthorized', message: 'Tu sesión se cerró. Entrá de nuevo para seguir.', login: '/api/auth/login' });
       else expect(response.headers.get('Location')).toBe('/api/auth/login');
     }
   });

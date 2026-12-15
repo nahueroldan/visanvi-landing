@@ -10,7 +10,7 @@ import type { EditorField, TextRow } from '../../../lib/editable-texts';
 import { applyTextOverrides, effectiveRows } from '../../../lib/editable-texts';
 import { alignHighlight } from '../../../lib/texts-repo';
 import { lettersLeft } from '../../../lib/admin-help';
-import { effectiveList, effectiveText, fieldsOf, LISTS, parseSection, SECTIONS, statusOf } from '../../../lib/editable-texts';
+import { effectiveList, effectiveText, fieldsOf, LISTS, parseItemId, parseSection, SECTIONS, statusOf } from '../../../lib/editable-texts';
 import { hideMocks, isPendingText, visibleFaq, visibleItems } from '../../../lib/visibility';
 import { takeFlash } from '../../../lib/flash';
 import { errorPage } from '../../../lib/http';
@@ -36,9 +36,12 @@ const errors: Record<string, string> = flash?.errors ?? {};
 const sent: Record<string, string> = (flash?.values as Record<string, string> | undefined) ?? {};
 const okKey = Astro.url.searchParams.get('ok') ?? '';
 const message = Object.hasOwn(TEXT_MESSAGES, okKey) ? TEXT_MESSAGES[okKey] : null;
+// El aviso de una lista se ve junto al ítem que se guardó (el endpoint manda `i=<id>`); sin ítem (agregar, borrar) va arriba
+const noteItem = parseItemId(Astro.url.searchParams.get('i'));
 const listSpec = section.id === 'clientes' ? LISTS.clients : section.id === 'preguntas' ? LISTS.faq : null;
 const listRow = listSpec ? rows.get(listSpec.key) : undefined;
 const items = listSpec ? effectiveList(listSpec.id, listRow, 'draft') : [];
+const noteHere = !!(message && noteItem && items.some((it) => it.id === noteItem));
 const listStatus = statusOf(listRow);
 // Título y frase destacada incoherentes (solo pasa si dos personas los cambiaron a la vez): publicar los dejaría en borrador
 const pairBroken = section.id === 'portada' && !alignHighlight(effectiveText('hero.title', rows.get('hero.title'), 'draft'), effectiveText('hero.highlight', rows.get('hero.highlight'), 'draft'));
@@ -57,11 +60,26 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
 <AdminLayout title={`Cambiar textos: ${section.title}`} current="textos" back="/admin/textos" bar={bar}>
   <noscript><p class="adm-note adm-note--warn" role="alert">Para cambiar textos necesitás tener activado JavaScript.</p></noscript>
   {!db && <p class="adm-note adm-note--warn" role="alert">El panel todavía no está listo. Avisale a quien te armó la página.</p>}
-  {message && <AdminNote message={message} />}
+  {message && !noteHere && <AdminNote message={message} />}
   {pairBroken && <p class="adm-note adm-note--warn" role="alert">El título principal y la palabra en verde no coinciden: la palabra tiene que estar escrita igual dentro del título. Mientras no lo arregles, esos dos textos no se publican.</p>}
 
-  {site && <SectionEditor section={section} site={site} fields={editorFields} token={token} testimonials={listSpec?.id === 'clients' ? visibleItems(site.clients.items, hide) : []} faq={listSpec?.id === 'faq' ? visibleFaq(site.faq.items, hide) : []} />}
+  {site && <SectionEditor section={section} site={site} fields={editorFields} testimonials={listSpec?.id === 'clients' ? visibleItems(site.clients.items, hide) : []} faq={listSpec?.id === 'faq' ? visibleFaq(site.faq.items, hide) : []} />}
   {site && <script is:inline src="/admin-editor.js" defer></script>}
+
+  {site && (
+    <section aria-labelledby="volver-a-la-pagina">
+      <h2 id="volver-a-la-pagina">Dejar esta parte como en la página</h2>
+      <div class="adm-danger">
+        <div class="adm-actions">
+          <details class="adm-confirm">
+            <summary>Volver a como está en la página</summary>
+            <p>Los textos de esta parte vuelven a como están ahora en la página. Se pierde lo que cambiaste y todavía no publicaste.</p>
+            <form method="post" action="/api/admin/textos" class="adm-actions" data-ed-discard><input type="hidden" name="accion" value="descartar-seccion" /><input type="hidden" name="seccion" value={section.id} /><button type="submit" class="btn btn-rosa">Sí, volver a como está en la página</button></form>
+          </details>
+        </div>
+      </div>
+    </section>
+  )}
 
   {listSpec && (
     <section aria-labelledby="lista">
@@ -88,6 +106,7 @@ const LIST_TITLE = { clients: 'Mensajes de clientes', faq: 'Preguntas y respuest
           const who = String(it[listSpec.fields[0]!.name]).slice(0, 40);
           return (
           <li class="paper adm-card" id={`i-${it.id}`}>
+            {noteHere && it.id === noteItem && message && <AdminNote message={message} />}
             <div class="adm-chips">
               <span class="chip">{n + 1} de {items.length}</span>
               {it.hidden && <span class="chip chip-mock">No se muestra por ahora</span>}

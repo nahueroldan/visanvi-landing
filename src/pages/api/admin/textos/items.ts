@@ -22,7 +22,8 @@ export const POST: APIRoute = adminPost(async ({ request, db, email, cookies, ur
   const id = parseItemId(idRaw);
   const needsId = ['guardar', 'subir', 'bajar', 'ocultar', 'mostrar', 'borrar'].includes(accion);
   if (needsId && !id) return problem(request, 400);
-  const back = (ok: string, anchor = '') => see(`/admin/textos/${spec.section}?ok=${ok}${anchor}`);
+  // Con `i=<id>` la pantalla dibuja el aviso junto al ítem (el `#i-<id>` no llega al servidor)
+  const back = (ok: string, anchor = '') => see(`/admin/textos/${spec.section}?ok=${ok}${anchor ? `&i=${anchor.slice(3)}` : ''}${anchor}`);
 
   const fields = Object.fromEntries(spec.fields.map((fl) => [fl.name, form.get(fl.name)]));
   let op: ListOp;

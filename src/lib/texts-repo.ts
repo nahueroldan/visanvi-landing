@@ -4,8 +4,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Db } from './db';
 import {
-  effectiveList, effectiveText, getField, LISTS, toItem, validateField, validateItemFields,
-  type ListId, type ListItem, type TextRow,
+  effectiveList, effectiveText, fieldsOf, getField, LISTS, toItem, validateField, validateItemFields,
+  type ListId, type ListItem, type SectionId, type TextRow,
 } from './editable-texts';
 
 const trail = (actorP: string, actionP: string, detailP: string) => `
@@ -108,8 +108,16 @@ export async function savePair(db: Db, actor: string, rawTitle: unknown, rawHigh
 export interface SectionEntry { key: string; value: unknown; rev: number }
 export type SectionResult =
   | { ok: true; saved: string[] }
-  | { ok: false; reason: 'invalid' | 'conflict'; errors: Record<string, string> }
+  | { ok: false; reason: 'invalid'; errors: Record<string, string> }
+  | { ok: false; reason: 'conflict'; errors: Record<string, string>; latest: Record<string, { value: string; rev: number }> }
   | { ok: false; reason: 'duplicate' };
+
+/** Lo último que hay guardado de esos textos (con el par título / palabra en verde junto): para que el editor pueda traerlo. */
+function latestOf(rows: Map<string, TextRow>, keys: Iterable<string>): Record<string, { value: string; rev: number }> {
+  const out: Record<string, { value: string; rev: number }> = {};
+  for (const k of keys) for (const x of keysOf(k)) out[x] = { value: effectiveText(x, rows.get(x), 'draft'), rev: rows.get(x)?.rev ?? 0 };
+  return out;
+}
 
 const CONFLICT = 'Otra persona cambió este texto mientras editabas. Mirá lo último que hay y volvé a hacer tu cambio.';
 
@@ -149,14 +157,18 @@ export async function saveSection(db: Db, actor: string, entries: SectionEntry[]
     if (errors[k]) continue;
     // Del par se necesita la versión de los dos: sin ella no se puede saber si el otro cambió
     if (asked === undefined) errors[k] = 'Faltan datos de este texto. Recargá la página y volvé a escribirlo.';
-    else if ((rows.get(k)?.rev ?? 0) !== asked) errors[k] = CONFLICT;
+    // Reintento tras un corte de internet: la versión cambió porque el primer envío SÍ llegó, y el texto guardado es igual al enviado
+    else if ((rows.get(k)?.rev ?? 0) !== asked && clean.get(k) !== effectiveText(k, rows.get(k), 'draft')) errors[k] = CONFLICT;
   }
-  const conflict = Object.values(errors).includes(CONFLICT);
-  if (Object.keys(errors).length) return { ok: false, reason: conflict ? 'conflict' : 'invalid', errors };
+  const conflicts = Object.keys(errors).filter((k) => errors[k] === CONFLICT);
+  if (Object.keys(errors).length) {
+    return conflicts.length ? { ok: false, reason: 'conflict', errors, latest: latestOf(rows, conflicts) } : { ok: false, reason: 'invalid', errors };
+  }
 
   const writes = [...clean].filter(([k, v]) => v !== effectiveText(k, rows.get(k), 'draft'));
   if (writes.length === 0) return { ok: true, saved: [] };
-  const checkKeys = [...checked];
+  // Solo se compara la versión de los textos que siguen en la que se leyó (los iguales a lo enviado no hace falta)
+  const checkKeys = [...checked].filter((k) => (rows.get(k)?.rev ?? 0) === revs.get(k));
   const res = await db.query<{ hit: number | string; claimed: number | string }>(
     `WITH claim AS (
        INSERT INTO form_tokens (token_hash) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1
@@ -181,7 +193,9 @@ export async function saveSection(db: Db, actor: string, entries: SectionEntry[]
   if (Number(res[0]?.hit) > 0) return { ok: true, saved: writes.map(([k]) => k) };
   if (Number(res[0]?.claimed) === 0) return { ok: false, reason: 'duplicate' }; // el mismo envío ya se había procesado
   await db.query('DELETE FROM form_tokens WHERE token_hash = $1', [hash]); // el token era nuestro: se libera para reintentar
-  return { ok: false, reason: 'conflict', errors: Object.fromEntries(checkKeys.filter((k) => clean.has(k)).map((k) => [k, CONFLICT])) };
+  const fresh = await loadTexts(db);
+  const clashed = checkKeys.filter((k) => clean.has(k));
+  return { ok: false, reason: 'conflict', errors: Object.fromEntries(clashed.map((k) => [k, CONFLICT])), latest: latestOf(fresh, clashed) };
 }
 
 /** El título y la frase destacada se restablecen y se deshacen juntos: cada uno solo tiene sentido con el otro. */
@@ -209,12 +223,21 @@ export async function resetText(db: Db, actor: string, key: string): Promise<boo
 /** Deshace el cambio sin publicar y vuelve a lo que está publicado (título y frase, juntos). */
 export async function discardText(db: Db, actor: string, key: string): Promise<boolean> {
   if (!getField(key) && key !== LISTS.clients.key && key !== LISTS.faq.key) return false;
+  return discardKeys(db, actor, keysOf(key));
+}
+
+/** "Volver a como está en la página": los textos sueltos de una sección vuelven a lo publicado (o al original), en una sola sentencia. */
+export async function discardSection(db: Db, actor: string, section: string): Promise<boolean> {
+  return discardKeys(db, actor, fieldsOf(section as SectionId).map((f) => f.key));
+}
+
+async function discardKeys(db: Db, actor: string, keys: string[]): Promise<boolean> {
   const rows = await db.query(
     `WITH ${OLD}, hit AS (
        UPDATE site_texts SET draft = NULL, has_draft = false, rev = rev + 1, updated_at = now(), updated_by = $2
        WHERE key = ANY($1::text[]) AND has_draft RETURNING key
      ), ${trail('$2', `'text_discard'`, `jsonb_build_object('before', ${BEFORE})`)}`,
-    [keysOf(key), actor],
+    [keys, actor],
   );
   return rows.length > 0;
 }
