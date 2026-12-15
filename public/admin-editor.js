@@ -168,11 +168,18 @@
   // El botón "Publicar" de arriba: se prende apenas se guarda algo, sin recargar (con el cartel viejo no: lleva a /admin/publicar)
   var tools = document.querySelector('.adm-tools');
   var pub = tools ? tools.querySelector('.adm-publish') : null;
+  // A /admin/publicar se va con el mismo `?desde=` que lleva "Ver cómo queda" (así el "No, volver" de allá regresa a esta parte)
+  function publishHref() {
+    if (pub && pub.tagName === 'A' && pub.getAttribute('href')) return pub.getAttribute('href');
+    var pv = tools ? Array.prototype.filter.call(tools.querySelectorAll('a'), function (x) { return !x.classList.contains('adm-publish'); })[0] : null;
+    var m = pv && /[?&]desde=([\w-]+)/.exec(pv.getAttribute('href') || '');
+    return '/admin/publicar' + (m ? '?desde=' + m[1] : '');
+  }
   function ensurePublish(dot) {
     if (!pub) return;
     if (pub.tagName === 'BUTTON') {
       var a = document.createElement('a');
-      a.setAttribute('href', '/admin/publicar');
+      a.setAttribute('href', publishHref());
       a.className = pub.className;
       a.textContent = 'Publicar';
       pub.parentNode.replaceChild(a, pub);
@@ -567,7 +574,7 @@
     flush(8000).then(function (ok) {
       going = false;
       refresh();
-      if (ok || !strict) window.location.assign(isPublish ? '/admin/publicar' : href);
+      if (ok || !strict) window.location.assign(isPublish ? publishHref() : href);
     });
   }, true);
 

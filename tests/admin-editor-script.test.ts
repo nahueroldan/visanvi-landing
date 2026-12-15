@@ -16,15 +16,15 @@ const FIELDS = [
   { key: 'hero.subtitle', label: 'Subtítulo', kind: 'paragraph', max: '300', base: 'Un subtítulo', rev: '0' },
   { key: 'hero.cta', label: 'Botón', kind: 'line', max: '40', base: 'Escribinos', rev: '0' },
 ];
-function build(body: El, o: { dirtyAtLoad?: boolean; data?: Record<string, Record<string, string>> } = {}) {
+function build(body: El, o: { dirtyAtLoad?: boolean; desde?: string; data?: Record<string, Record<string, string>> } = {}) {
   const field = (f: (typeof FIELDS)[number]) => {
     const d = o.data?.[f.key] ?? {};
     return el('div', { hidden: '', 'data-ed-field': '', 'data-key': f.key, 'data-label': f.label, 'data-kind': f.kind, 'data-max': f.max, 'data-rev': d.rev ?? f.rev, 'data-base': d.base ?? f.base, 'data-value': d.value ?? d.base ?? f.base, 'data-error': '' });
   };
   const header = el('header', {}, el('div', { class: 'adm-tools' },
-    el('a', { href: '/admin/vista-previa#hero-title', class: 'btn btn-ghost' }, 'Ver cómo queda'),
+    el('a', { href: o.desde ? `/admin/vista-previa?desde=${o.desde}#hero-title` : '/admin/vista-previa#hero-title', class: 'btn btn-ghost' }, 'Ver cómo queda'),
     o.dirtyAtLoad
-      ? el('a', { href: '/admin/publicar', class: 'btn btn-primary adm-publish', 'data-publish-open': '' }, 'Publicar')
+      ? el('a', { href: o.desde ? `/admin/publicar?desde=${o.desde}` : '/admin/publicar', class: 'btn btn-primary adm-publish', 'data-publish-open': '' }, 'Publicar')
       : el('button', { type: 'button', class: 'btn btn-primary adm-publish', disabled: '' }, 'Publicar')));
   const stage = el('div', { 'data-ed-stage': '', inert: '' },
     el('h1', { 'data-live-key': 'hero.title' }, 'Macetas pintadas a mano'),
@@ -394,6 +394,23 @@ describe('"Ver cómo queda", "Publicar" y salir', () => {
     u.doc.visibilityState = 'hidden';
     (u.doc.listeners.get('visibilitychange') ?? []).forEach((l) => l.fn({} as never));
     expect(u.calls[0]!.body.get('v.hero.cta')).toBe('A medio escribir');
+  });
+});
+
+describe('enlaces con ?desde= (Volver con origen)', () => {
+  it('"Ver cómo queda" navega con su ?desde= y el ancla; "Publicar" va a /admin/publicar?desde= (encendido sin recargar o ya encendido)', async () => {
+    for (const dirtyAtLoad of [false, true]) {
+      const t = start({ desde: 'portada', dirtyAtLoad });
+      t.edit('hero.subtitle', 'Con origen');
+      fire(t.q('.adm-tools a'), 'click');
+      await t.settle();
+      t.calls[0]!.answer(200, ok({ 'hero.subtitle': 1 }));
+      await t.settle();
+      expect(t.assigned).toEqual(['/admin/vista-previa?desde=portada#hero-title']);
+      fire(t.q('.adm-publish'), 'click');
+      await t.settle();
+      expect(t.assigned[1]).toBe('/admin/publicar?desde=portada');
+    }
   });
 });
 
