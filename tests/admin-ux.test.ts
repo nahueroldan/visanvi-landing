@@ -327,7 +327,7 @@ describe('/admin/ajustes ("Más opciones")', () => {
     };
     const anon = await go();
     expect(anon.response.status).toBe(302);
-    expect(anon.response.headers.get('Location')).toBe('/api/auth/login');
+    expect(anon.response.headers.get('Location')).toBe('/api/auth/login?desde=%2Fadmin%2Fajustes');
     expect(anon.next).not.toHaveBeenCalled();
     const s = await createSession(t.db, A, now);
     const logged = await go(s.token);

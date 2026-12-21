@@ -66,6 +66,16 @@ describe('GET /api/auth/login', () => {
     expect(c.jar.sets[0]).toMatchObject({ name: '__Host-oauth', options: { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 600 } });
     expect(c.jar.sets[0]!.value).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43,}$/);
   });
+  it('?desde= válido: lo guarda en la cookie __Host-desde; inválido o ausente: no guarda nada', async () => {
+    const ok = ctx('/api/auth/login?desde=%2Fadmin%2Feventos%2F12');
+    await login(ok.api);
+    expect(ok.jar.sets.find((c) => c.name === '__Host-desde')).toMatchObject({ value: '/admin/eventos/12', options: { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 600 } });
+    for (const q of ['', '?desde=', '?desde=%2F%2Fevil.com', '?desde=https%3A%2F%2Fevil.com', '?desde=%2Fadmin%2F..%2Fx', '?desde=%2F%5Cevil']) {
+      const c = ctx(`/api/auth/login${q}`);
+      expect((await login(c.api)).status, q).toBe(302);
+      expect(c.jar.sets.some((s) => s.name === '__Host-desde'), q).toBe(false);
+    }
+  });
   it('sin configuración: 503 "El panel todavía no está listo"', async () => {
     vi.stubEnv('GOOGLE_CLIENT_ID', '');
     const res = await login(ctx('/api/auth/login').api);
@@ -90,6 +100,26 @@ describe('GET /api/auth/callback', () => {
     expect(await sessions()).toBe(1);
     const stored = JSON.stringify(await t.db.query('SELECT * FROM sessions'));
     expect(stored).not.toContain(c.jar.sets[0]!.value);
+  });
+
+  it('tras el login redirige a la ruta guardada en __Host-desde y borra esa cookie', async () => {
+    const c = cb({ cookies: { '__Host-oauth': `${state}.${verifier}`, '__Host-desde': '/admin/eventos/12' } });
+    const res = await callback(c.api);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/admin/eventos/12');
+    expect(c.jar.deletes.map((d) => d.name)).toContain('__Host-desde');
+  });
+  it('una cookie __Host-desde inválida (open redirect) o ausente lleva al Inicio', async () => {
+    for (const bad of ['//evil.com', '/\\evil.com', 'https://evil.com', '/admin/../x', '/admin%2f..%2fx', '/administrador', '']) {
+      const res = await callback(cb({ cookies: { '__Host-oauth': `${state}.${verifier}`, '__Host-desde': bad } }).api);
+      expect(res.headers.get('Location'), bad).toBe('/admin');
+      await t.pg.exec('TRUNCATE sessions, rate_limits, audit_log');
+    }
+  });
+  it('si el login falla no redirige a ningún lado', async () => {
+    h.claims = 'throw';
+    const res = await callback(cb({ cookies: { '__Host-oauth': `${state}.${verifier}`, '__Host-desde': '/admin/eventos' } }).api);
+    expect(res.headers.get('Location')).toBeNull();
   });
 
   it('el verificador PKCE de la cookie llega al intercambio', async () => {
