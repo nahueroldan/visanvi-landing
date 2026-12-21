@@ -95,6 +95,11 @@ describe('guard: la sesión vencida conserva el origen', () => {
     }
     expect((await run('/admin/eventos', { method: 'POST', referer: 'https://evil.com/admin' })).headers.get('Location')).toBe('/api/auth/login');
   });
+  it('un GET con % en el query (%2f) no es un destino válido: login a secas', async () => {
+    const res = await run('/admin/eventos?q=%2f');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/api/auth/login');
+  });
   it('un POST a una página del panel vuelve al Referer, no a la ruta del POST', async () => {
     const res = await run('/admin/eventos', { method: 'POST', referer: `${ORIGIN}/admin/eventos/nuevo` });
     expect(res.status).toBe(303);

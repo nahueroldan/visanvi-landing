@@ -247,6 +247,26 @@ describe('sin internet, sesión vencida y conflictos', () => {
     expect(fire(t.q('[data-ed-login]'), 'click').defaultPrevented).toBe(false);
   });
 
+  it('401: el botón "Entrar de nuevo" usa el login con ?desde= que trae la respuesta, si es interno', async () => {
+    const t = start();
+    t.edit('hero.subtitle', 'Escrito a las apuradas');
+    await t.advance(500);
+    t.calls[0]!.answer(401, { error: 'unauthorized', message: 'x', login: '/api/auth/login?desde=%2Fadmin%2Ftextos%2Fportada' });
+    await t.settle();
+    expect(t.q('[data-ed-login]').getAttribute('href')).toBe('/api/auth/login?desde=%2Fadmin%2Ftextos%2Fportada');
+  });
+
+  it('401: un login ajeno, raro o ausente en la respuesta se ignora y queda el link fijo', async () => {
+    for (const login of ['https://evil.com/api/auth/login', '//evil.com', '/api/auth/login/../x', '/api/auth/loginx', '/api/auth/login?desde=//evil.com', '/api/auth/login\\evil', 'javascript:alert(1)', 42, null, undefined]) {
+      const t = start();
+      t.edit('hero.subtitle', 'Escrito a las apuradas');
+      await t.advance(500);
+      t.calls[0]!.answer(401, { error: 'unauthorized', ...(login === undefined ? {} : { login }) });
+      await t.settle();
+      expect(t.q('[data-ed-login]').getAttribute('href'), String(login)).toBe('/api/auth/login');
+    }
+  });
+
   it('al volver con la sesión nueva se recupera lo guardado en el celular y se avisa; no pisa lo que el servidor tiene más nuevo', async () => {
     const storage = { 'adm-ed:portada': JSON.stringify({ 'hero.subtitle': { v: 'Lo que escribí', r: 0 }, 'hero.cta': { v: 'Mi botón', r: 0 } }) };
     const t = start({ data: { 'hero.cta': { base: 'El de otra persona', rev: '3' } } }, { storage });

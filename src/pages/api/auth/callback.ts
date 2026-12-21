@@ -3,13 +3,11 @@ import { Google, decodeIdToken } from 'arctic';
 import { authConfig, completeLogin, oauthCookieName, redirectUri } from '../../../lib/auth';
 import { getDb } from '../../../lib/db';
 import { errorPage } from '../../../lib/http';
-import { afterLoginPath, desdeCookieName } from '../../../lib/return-to';
+import { afterLoginPath, desdeCookieName, loginHref, safeAdminPath } from '../../../lib/return-to';
 import { serverEnv } from '../../../lib/server-env';
 import { isLoopbackHttp, setSessionCookie } from '../../../lib/session';
 
 export const prerender = false;
-
-const retry = { href: '/api/auth/login', label: 'Intentar de nuevo' };
 
 export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) => {
   const env = serverEnv();
@@ -24,6 +22,9 @@ export const GET: APIRoute = async ({ url, cookies, clientAddress, redirect }) =
   const desdeName = desdeCookieName(url);
   const desde = cookies.get(desdeName)?.value;
   if (desde !== undefined) cookies.delete(desdeName, { path: '/', secure: !isLoopbackHttp(url), httpOnly: true, sameSite: 'lax' }); // de un solo uso
+
+  // "Intentar de nuevo" conserva el destino (revalidado: la cookie es un dato no confiable).
+  const retry = { href: loginHref(safeAdminPath(desde)), label: 'Intentar de nuevo' };
 
   const now = new Date();
   const google = new Google(cfg.clientId, cfg.clientSecret, redirectUri(url));

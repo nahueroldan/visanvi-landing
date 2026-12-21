@@ -263,6 +263,15 @@
     else net = 'later';
     later();
   }
+  // El 401 trae `login` (el login con `?desde=` de esta página). Solo se usa si sigue siendo un link interno al login:
+  // si no, queda el link fijo. Nunca se toma otra dirección del servidor ni del cliente.
+  var LOGIN = '/api/auth/login';
+  function setLoginHref(d) {
+    if (!loginBtn) return;
+    var l = d && d.login;
+    var ok = typeof l === 'string' && (l === LOGIN || l.indexOf(LOGIN + '?') === 0) && l.indexOf('//') < 0 && l.indexOf('\\') < 0;
+    loginBtn.setAttribute('href', ok ? l : LOGIN);
+  }
   function handle(r) {
     var sent = inflight || {};
     var d = r.data;
@@ -280,7 +289,7 @@
       return;
     }
     inflight = null;
-    if (r.status === 401) { requeue(sent); blocked = 'login'; refresh(); notify(); return; }
+    if (r.status === 401) { requeue(sent); blocked = 'login'; setLoginHref(d); refresh(); notify(); return; }
     if (r.status === 409 && d.conflict) {
       Object.keys(d.conflict).forEach(function (k) { if (meta[k]) meta[k].conflict = { value: String(d.conflict[k].value), rev: Number(d.conflict[k].rev) || 0 }; });
       requeue(sent);
