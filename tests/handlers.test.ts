@@ -76,6 +76,33 @@ describe('GET /api/auth/login', () => {
       expect(c.jar.sets.some((s) => s.name === '__Host-desde'), q).toBe(false);
     }
   });
+  it('sin ?desde= válido borra la cookie __Host-desde vieja (mismos atributos); con uno válido la reemplaza', async () => {
+    const attrs = { path: '/', secure: true, httpOnly: true, sameSite: 'lax' };
+    for (const q of ['', '?desde=%2F%2Fevil.com', '?desde=%2Fadmin%2F..%2Fx']) {
+      const c = ctx(`/api/auth/login${q}`, { cookies: { '__Host-desde': '/admin/eventos/viejo' } });
+      await login(c.api);
+      expect(c.jar.deletes.find((d) => d.name === '__Host-desde'), q).toEqual({ name: '__Host-desde', options: attrs });
+      expect(c.jar.values.has('__Host-desde'), q).toBe(false);
+    }
+    const ok = ctx('/api/auth/login?desde=%2Fadmin%2Ftextos%2Fportada', { cookies: { '__Host-desde': '/admin/eventos/viejo' } });
+    await login(ok.api);
+    expect(ok.jar.deletes.some((d) => d.name === '__Host-desde')).toBe(false);
+    expect(ok.jar.values.get('__Host-desde')).toBe('/admin/textos/portada');
+  });
+  it('en localhost http la cookie se llama desde y no lleva Secure (fijarla y borrarla)', async () => {
+    const local = (path: string, cookies: Record<string, string> = {}) => {
+      const c = ctx(path, { cookies });
+      (c.api as { url: URL }).url = new URL(`http://localhost:4321${path}`);
+      return c;
+    };
+    const set = local('/api/auth/login?desde=%2Fadmin%2Feventos');
+    await login(set.api);
+    expect(set.jar.sets.find((s) => s.name === 'desde')).toMatchObject({ value: '/admin/eventos', options: { secure: false, httpOnly: true, sameSite: 'lax', path: '/' } });
+    expect(set.jar.sets.some((s) => s.name === '__Host-desde')).toBe(false);
+    const del = local('/api/auth/login', { desde: '/admin/viejo' });
+    await login(del.api);
+    expect(del.jar.deletes.find((d) => d.name === 'desde')).toEqual({ name: 'desde', options: { path: '/', secure: false, httpOnly: true, sameSite: 'lax' } });
+  });
   it('sin configuración: 503 "El panel todavía no está listo"', async () => {
     vi.stubEnv('GOOGLE_CLIENT_ID', '');
     const res = await login(ctx('/api/auth/login').api);
@@ -120,6 +147,41 @@ describe('GET /api/auth/callback', () => {
     h.claims = 'throw';
     const res = await callback(cb({ cookies: { '__Host-oauth': `${state}.${verifier}`, '__Host-desde': '/admin/eventos' } }).api);
     expect(res.headers.get('Location')).toBeNull();
+  });
+
+  it('si el login falla, la cookie __Host-desde también se borra con sus atributos', async () => {
+    h.claims = 'throw';
+    const c = cb({ cookies: { '__Host-oauth': `${state}.${verifier}`, '__Host-desde': '/admin/eventos' } });
+    expect((await callback(c.api)).status).toBe(403);
+    expect(c.jar.deletes.find((d) => d.name === '__Host-desde')).toEqual({ name: '__Host-desde', options: { path: '/', secure: true, httpOnly: true, sameSite: 'lax' } });
+  });
+  it('en localhost http la cookie del destino es desde, sin Secure, y se usa y se borra', async () => {
+    const local = ctx(`/api/auth/callback?code=abc&state=${state}`, { cookies: { oauth: `${state}.${verifier}`, desde: '/admin/eventos/12' } });
+    (local.api as { url: URL }).url = new URL(`http://localhost:4321/api/auth/callback?code=abc&state=${state}`);
+    const res = await callback(local.api);
+    expect(res.headers.get('Location')).toBe('/admin/eventos/12');
+    expect(local.jar.deletes.find((d) => d.name === 'desde')).toEqual({ name: 'desde', options: { path: '/', secure: false, httpOnly: true, sameSite: 'lax' } });
+  });
+  it('400: "Intentar de nuevo" conserva el destino válido; uno inválido o ausente deja el login a secas', async () => {
+    const link = async (desde?: string) => {
+      const cookies: Record<string, string> = { '__Host-oauth': `${state}.${verifier}` };
+      if (desde !== undefined) cookies['__Host-desde'] = desde;
+      const res = await callback(cb({ cookies }, 'code=abc&state=otro').api);
+      expect(res.status).toBe(400);
+      return res.text();
+    };
+    expect(await link('/admin/eventos/12')).toContain('href="/api/auth/login?desde=%2Fadmin%2Feventos%2F12"');
+    for (const bad of [undefined, '//evil.com', 'https://evil.com', '/admin/../x']) {
+      const html = await link(bad);
+      expect(html, String(bad)).toContain('href="/api/auth/login"');
+      expect(html).not.toContain('evil');
+    }
+  });
+  it('429: "Intentar de nuevo" conserva el destino', async () => {
+    for (let i = 0; i < 10; i++) await callback(cb({}, 'code=abc&state=mal').api);
+    const res = await callback(cb({ cookies: { '__Host-oauth': `${state}.${verifier}`, '__Host-desde': '/admin/textos/portada' } }).api);
+    expect(res.status).toBe(429);
+    expect(await res.text()).toContain('href="/api/auth/login?desde=%2Fadmin%2Ftextos%2Fportada"');
   });
 
   it('el verificador PKCE de la cookie llega al intercambio', async () => {
